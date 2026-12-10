@@ -72,6 +72,7 @@ EDIT-held FX page is a placeholder for R4's RIFF & FX page; FX tap tempo at 140 
 ### R5 — Riff sequencer
 - 64 steps; 1-finger power-chord mode; per-step palm-mute gate; ratchets for gallop/d-beat; tempo / swing / gate; auto drum patterns follow tempo.
 - Sequencer/drums screen: the drum kit from `drums-tombstone.jpeg`, one tombstone beside it per buried patch (R6's delete).
+- **Design constraint (for R8):** the step grid round-trips to a text grammar — no encoding that can't serialize.
 - Verify: step-grid tests, deterministic tempo changes in the host sim.
 
 ### R6 — Patches, persistence, MIDI, ship
@@ -82,7 +83,13 @@ EDIT-held FX page is a placeholder for R4's RIFF & FX page; FX tap tempo at 140 
 ### R7 — The play page (added 2026-12-09; references: the Felucca rainbow try-page, CoralFlower's play) — ✅ first pass
 - The emulator page themed for the app in the fork's own `web/emu/index.html` (the theme block is marked fork-local): Departure Mono (SIL OFL 1.1 — full woff2, its licence file, FROM.txt sha256 provenance, LICENSING.md row) on the panel SVG and the page; none-more-black tokens with **red as the only accent** (Switch-on gate, lit buttons, focus rings); the LCD in a red-glow frame; a visible keyboard-hint strip for the shortcuts the page already had; a credit footer. Verified in the browser: font loads, the panel goes live (the lock flag lights SEL red), 1% of the computer's time.
 - To serve: `python3 -m http.server 8123 -d spinal-synth/build`, then `http://127.0.0.1:8123/emu/` — `build/`, not `build/emu/`, or `../fonts` misses.
-- Later inside R7: a pixel favicon (the flame), the thrash logo as the page's header mark (rides with R4's sprite pass), and the site landing page in the same language.
+- Later inside R7: a pixel favicon (the flame), the thrash logo as the page's header mark (drafts kept: `art/splash-type.*`, `art/splash-base.*`), and the site landing page in the same language.
+
+### R8 — The Bootleg Crate (records) — planned, after R6
+- A record is a playable pattern: a tune (64 steps), the band (macro positions, scale lock, tempo/swing) and a 1-bit cover, in one small file. Crate in flash, **PLAY puts the needle down**, a tombstone per buried slot, store/maker web pages over Web MIDI, `tools/track.py` / `tools/crate.py`.
+- **Clean-room rule:** fm1-lofm (the inspiration) is GPL-3.0-only — concepts and their README only, never their code; our format is our own (`.spn`). LICENSING.md discipline.
+- Pulled forward: **R5** must make the step grid round-trip to text; **R6** measures the crate budget (4 KB/8 KB envelopes; data windows vs the `resources =` partition).
+- Full spec: `spinal-synth/docs/RECORDS.md`.
 
 ## Platform constraints (verified — the app must live inside these)
 
