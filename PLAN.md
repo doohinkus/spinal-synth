@@ -41,7 +41,9 @@ Phase 0 is done (clean fm1-base fork, template renamed and building). Everything
 ## Milestones
 
 _R1 done (2026-12-09, host tests green, device builds — the CPU gate still needs a hardware run).
-R2 done (2026-12-09, host tests green incl. bounded self-oscillation; K1–K4 placeholder macros live)._
+R2 done (2026-12-09, host tests green incl. bounded self-oscillation; K1–K4 placeholder macros live).
+R3 done (2026-12-09, host tests green: FX-zero passthrough exact, bounded wall at 11, pool 254040/344064;
+EDIT-held FX page is a placeholder for R4's RIFF & FX page; FX tap tempo at 140 bpm until R5 owns it)._
 
 ### R1 — Voice engine skeleton ✅
 - Static voice allocator: 6 poly + 3-voice Big Bottom unison/legato mono with exponential glide.
