@@ -1,0 +1,303 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 Charles Vestal */
+/* The Spinal Synth voice engine, R1: oscillators, the Big Bottom unison, amp envelopes, the
+ * allocator. See dsp/engine.h for the contract; the tube drive and filter are R2, the FX R3.
+ *
+ * One render pass: for each live voice, NIGEL (osc 1: a PolyBLEP saw morphing to a square, with
+ * a metallic-FM tap bending its phase), DAVID (osc 2: the detunable companion, ring/cross into
+ * osc 1, hard-syncing it when asked) and DEREK (the sub, an octave or two below), times the
+ * snappy envelope, summed. 27 keys and MIDI in find their note here; in Big Bottom the top
+ * struck note moves the three-voice unison, gliding between notes so nothing ever restarts.
+ *
+ * The maths is float on the FM-1's FPU through fastmath.h, the same code on the host so a
+ * scripted simulator run and a device run compute the same samples. Nothing here allocates:
+ * nine voices, static. No int64 products in the loop (bsp/docs/CPU.md), and a multiply near a
+ * load stays a float one. */
+#include "engine.h"
+#include "fastmath.h"
+
+#define SR 44100.0f                     /* nominal; the physical 44,117.6 is the platform's problem */
+#define NK (ENG_POLY + ENG_UNI)
+
+/* one voice: its note, its three oscillator phases, its envelope */
+typedef struct {
+    int32_t note;                       /* MIDI, -1 = free */
+    uint32_t age;                       /* struck order, for stealing */
+    uint8_t held;                       /* its key is down */
+    float vel;                          /* the strike's velocity, 0..1: the envelope's ceiling */
+    float f1, f2, fs;                   /* osc 1 / osc 2 / sub frequency, Hz */
+    float ft;                           /* osc 1's target: the glide rides f1 to it, f2 and fs follow */
+    float p1, p2, ps;                   /* phases, 0..1 turns */
+    float env, env_a;                   /* the amp envelope, and its attack step (per sample) */
+    uint8_t st;                         /* 0 attack, 1 decay, 2 sustain, 3 release */
+    float sus;                          /* the sustain level this note aims at */
+    uint8_t uni;                        /* in the Big Bottom group */
+    float spread;                       /* its unison detune, cents */
+} voice_t;
+
+static voice_t vs[NK];
+static uint32_t age_cnt;
+static float par[NP];                   /* the parameters, 0..1 */
+static int32_t held[NK];                /* the struck notes, in order: the top one last */
+static int nheld;
+static uint8_t uni_on;                  /* Big Bottom as the render last saw it */
+static float gain_now;                  /* MASTER, glided: no step at a block's edge */
+
+void eng_init(void)
+{
+    int32_t i;
+    for (i = 0; i < NK; i++) {
+        vs[i].note = -1;
+        vs[i].uni = (uint8_t)(i >= ENG_POLY);
+        vs[i].spread = vs[i].uni ? (float)(i - ENG_POLY - 1) * 24.0f : 0.0f;   /* cents at full detune */
+    }
+    par[P_SHAPE] = 0.15f;               /* a touch of square in the saw: the bite */
+    par[P_DETUNE] = 0.35f;
+    par[P_XMOD] = 0.1f;
+    par[P_SUB] = 0.3f;
+    par[P_SYNC] = 0.0f;
+    par[P_GLIDE] = 0.3f;
+    par[P_UNI] = 0.0f;
+    uni_on = 0;
+    nheld = 0;
+    gain_now = 0.0f;
+}
+
+void eng_param(uint8_t id, float v) { if (id < NP) par[id] = fm_clampf(v, 0.0f, 1.0f); }
+float eng_get(uint8_t id) { return id < NP ? par[id] : 0.0f; }
+
+/* ---------------- the oscillators: PolyBLEP saw and square ---------------- */
+/* the correction for a naive wave's jump of 2: over the ramp dt, first half up, second half down */
+static inline float pblep(float t, float dt)
+{
+    if (t < dt) {
+        t /= dt;
+        return t + t - t * t - 1.0f;
+    }
+    if (t > 1.0f - dt) {
+        t = (t - 1.0f) / dt;
+        return t * t + t + t - 1.0f;
+    }
+    return 0.0f;
+}
+
+static inline float osc_saw(float ph, float dt) { return 2.0f * ph - 1.0f - pblep(ph, dt); }
+
+/* the square: it jumps up at the wrap and down at the pulse width */
+static inline float osc_sq(float ph, float dt, float pw)
+{
+    float u = ph - pw, v = ph < pw ? 1.0f : -1.0f;
+    v += pblep(ph, dt);
+    v -= pblep(u < 0.0f ? u + 1.0f : u, dt);
+    return v;
+}
+
+/* ---------------- the voice ---------------- */
+/* the frequencies for a note, from the parameters: DAVID a detune away, DEREK under it */
+static void voice_freqs(voice_t *v, float f)
+{
+    v->f1 = f;
+    /* DAVID: a detune of up to a semitone at full dial, plus the unison's own spread */
+    v->f2 = f * fm_exp2f((par[P_DETUNE] * 100.0f + v->spread * par[P_DETUNE] * 4.0f) / 1200.0f);
+    /* DEREK: -1 octave, and -2 once the sub dial passes its middle */
+    v->fs = par[P_SUB] > 0.5f ? f * 0.25f : f * 0.5f;
+}
+
+static void voice_strike(voice_t *v, int32_t note, uint32_t vel, int glide)
+{
+    float f = 440.0f * fm_exp2f((float)(note - 69) / 12.0f);
+    if (!glide) {                       /* a fresh strike starts clean; a legato one aims and rides */
+        v->p1 = v->p2 = v->ps = 0.0f;
+        v->env = 0.0f;
+    }
+    v->note = note;
+    v->age = ++age_cnt;
+    v->held = 1;
+    v->vel = (float)vel / 127.0f;
+    v->sus = 0.6f + 0.35f * v->vel;
+    v->ft = f;
+    voice_freqs(v, glide && v->f1 > 0.0f ? v->f1 : f);   /* a legato strike keeps the pitch and rides to f */
+    v->st = 0;
+    v->env_a = 1.0f / (2.0e-3f * SR);   /* 2 ms attack, linear: snappy and click-free */
+}
+
+/* the struck note that rules the unison: the top of the held list */
+static int32_t top_note(void) { return nheld ? held[nheld - 1] : -1; }
+
+static void hold_push(int32_t note)
+{
+    int32_t i;
+    for (i = 0; i < nheld; i++)
+        if (held[i] == note)
+            return;                     /* it is already on the list */
+    if (nheld < NK)
+        held[nheld++] = note;
+    else
+        held[NK - 1] = note;            /* more notes than slots: the top is what matters */
+}
+
+void eng_note_on(int32_t note, uint32_t vel)
+{
+    voice_t *v = 0;
+    int32_t i;
+    if (note < 0 || note > 127)
+        return;
+    hold_push(note);
+    if (par[P_UNI] >= 0.5f) {
+        if (!uni_on) {                  /* the mode switched under playing notes: let go of the poly */
+            for (i = 0; i < ENG_POLY; i++)
+                if (vs[i].note >= 0)
+                    vs[i].st = 3, vs[i].held = 0;
+            uni_on = 1;
+        }
+        for (i = 0; i < ENG_UNI; i++)
+            if (vs[ENG_POLY + i].note == note)
+                v = &vs[ENG_POLY + i];  /* the unison is on it already */
+        if (v && v->st != 3)
+            return;                     /* and still riding it: legato, nothing to do */
+        for (i = 0; i < ENG_UNI; i++) { /* else the group turns to the new note as one, gliding from the old */
+            voice_t *u = &vs[ENG_POLY + i];
+            voice_strike(u, note, vel, (uint8_t)(u->note >= 0));
+        }
+        return;
+    }
+    if (uni_on) {
+        uni_on = 0;
+        for (i = 0; i < ENG_UNI; i++)
+            if (vs[ENG_POLY + i].note >= 0)
+                vs[ENG_POLY + i].st = 3, vs[ENG_POLY + i].held = 0;
+    }
+    for (i = 0; i < ENG_POLY; i++)      /* the same note: re-trigger it where it stands */
+        if (vs[i].note == note)
+            v = &vs[i];
+    if (v) {
+        voice_strike(v, note, vel, 0);
+        return;
+    }
+    for (i = 0; i < ENG_POLY; i++)      /* a free voice... */
+        if (vs[i].note < 0)
+            v = &vs[i];
+    if (!v)
+        for (i = 0; i < ENG_POLY; i++)  /* ...else the oldest released... */
+            if (vs[i].st == 3 && (!v || vs[i].age < v->age))
+                v = &vs[i];
+    if (!v)
+        for (i = 0; i < ENG_POLY; i++)  /* ...else the oldest held: the riff's own hand */
+            if (!v || vs[i].age < v->age)
+                v = &vs[i];
+    voice_strike(v, note, vel, 0);
+}
+
+void eng_note_off(int32_t note)
+{
+    int32_t i, j;
+    for (i = 0; i < nheld; i++)
+        if (held[i] == note) {
+            for (j = i; j + 1 < nheld; j++)
+                held[j] = held[j + 1];  /* the list closes up: the note above becomes the top */
+            nheld--;
+            break;
+        }
+    for (i = 0; i < NK; i++)
+        if (vs[i].note == note)
+            vs[i].held = 0, vs[i].st = 3;
+    if (nheld && par[P_UNI] >= 0.5f && vs[ENG_POLY].note != top_note())
+        for (i = 0; i < ENG_UNI; i++)   /* the unison follows the note that remains on top */
+            voice_strike(&vs[ENG_POLY + i], top_note(), 100u, (uint8_t)(vs[ENG_POLY + i].note >= 0));
+}
+
+void eng_all_off(void)
+{
+    int32_t i;
+    nheld = 0;
+    for (i = 0; i < NK; i++)
+        vs[i].st = 3, vs[i].held = 0;
+}
+
+int eng_live(void)
+{
+    int32_t i, n = 0;
+    for (i = 0; i < NK; i++)
+        if (vs[i].note >= 0)
+            n++;
+    return n;
+}
+
+int eng_top_note(void) { return top_note(); }
+
+/* ---------------- the render ---------------- */
+/* one sample of one voice: the three oscillators, their modulations, before the envelope */
+static inline float voice_sample(voice_t *v)
+{
+    float d1 = v->f1 / SR, d2 = v->f2 / SR;
+    float sh = par[P_SHAPE], xm = par[P_XMOD];
+    float p = v->p1 + xm * 0.35f * fm_sin_turns(v->p2), s1, s2, ss;
+    if (p >= 1.0f)
+        p -= 1.0f;
+    else if (p < 0.0f)
+        p += 1.0f;                      /* the bend can leave 0..1; the wave wants it back inside */
+    s1 = osc_saw(p, d1) + (osc_sq(p, d1, 0.5f) - osc_saw(p, d1)) * sh;
+    s2 = osc_saw(v->p2, d2);
+    ss = fm_sin_turns(v->ps);           /* DEREK reads as fat under all this: a plain sine is its own filter */
+    return s1 * (1.0f - xm * 0.5f) + s1 * s2 * xm * 0.5f + ss * par[P_SUB] * 0.7f;
+}
+
+void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
+{
+    uint32_t i;
+    int32_t vi;
+    float gain = (float)master_q12 / 4096.0f * 8300000.0f;
+    float glide = 4.5e-3f - par[P_GLIDE] * 4.1e-3f;     /* the per-sample approach: ~36 ms .. ~490 ms */
+    for (i = 0; i < n; i++) {
+        float mix = 0.0f;
+        for (vi = 0; vi < NK; vi++) {
+            voice_t *v = &vs[vi];
+            float dt;
+            if (v->note < 0)
+                continue;
+            if (v->f1 != v->ft) {       /* the glide: exponential toward the struck note, per sample */
+                v->f1 += (v->ft - v->f1) * glide;
+                if (fm_fabsf(v->ft - v->f1) < v->ft * 1.0e-4f)
+                    v->f1 = v->ft;      /* close enough: land, or the comparison runs the loop forever */
+                voice_freqs(v, v->f1);
+            }
+            dt = v->f1 / SR;
+            if (v->st == 0) {           /* attack: linear up, 2 ms */
+                v->env += v->env_a;
+                if (v->env >= 1.0f)
+                    v->env = 1.0f, v->st = 1;
+            } else if (v->st == 1) {    /* decay: exponential down to the sustain, ~250 ms */
+                v->env += (v->sus - v->env) * 2.0e-4f;
+                if (v->env <= v->sus + 0.001f)
+                    v->env = v->sus, v->st = 2;
+            } else if (v->st == 3) {    /* release: ~28 ms time constant; under 1/8192 the voice is free */
+                v->env -= v->env * 6.0e-4f + 2.0e-6f;   /* the riff's hand needs short notes */
+                if (v->env < 1.0f / 8192.0f) {
+                    v->env = 0.0f;
+                    v->note = -1;
+                    continue;
+                }
+            }                           /* st 2: sustain, the level holds */
+            v->p1 += dt;
+            if (v->p1 >= 1.0f)
+                v->p1 -= 1.0f;
+            v->p2 += v->f2 / SR;
+            if (v->p2 >= 1.0f) {
+                v->p2 -= 1.0f;
+                if (par[P_SYNC] >= 0.5f)
+                    v->p1 = 0.0f;       /* DAVID resets NIGEL each cycle: the sync lead */
+            }
+            v->ps += v->fs / SR;
+            if (v->ps >= 1.0f)
+                v->ps -= 1.0f;
+            mix += voice_sample(v) * v->env * v->vel;
+        }
+        gain_now += (gain - gain_now) * 2.0e-3f;        /* ~5 ms: turning MASTER does not click */
+        {
+            float out = mix * 0.28f * gain_now;
+            int32_t o = (int32_t)out;
+            lr[2 * i] = o > 8388607 ? 8388607 : o < -8388608 ? -8388608 : o;
+            lr[2 * i + 1] = lr[2 * i];                  /* stereo widening is R3's 11 stage */
+        }
+    }
+}

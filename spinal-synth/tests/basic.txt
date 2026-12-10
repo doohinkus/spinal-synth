@@ -42,7 +42,43 @@ expect peak_db_min -30
 midi 80 3C 00
 listen
 wait 100
-said SPINAL SYNTH. OCTAVE +1. WAVE TRIANGLE
+said SPINAL SYNTH. OCTAVE +1. WAVE BOTTOM
+# the engine (R1): BOTTOM strikes every note as a three-voice Big Bottom unison, and glides
+key 7 down
+wait 150
+expect live 3
+expect uni 1
+key 9 down
+wait 200
+expect live 3
+key 9 up
+key 7 up
+wait 500
+expect live 0
+turn PRESET 1
+wait 60
+expect uni 0
+# RIFF: six poly voices at once
+key 0 down
+key 2 down
+key 4 down
+key 5 down
+key 7 down
+key 9 down
+wait 150
+expect live 6
+wav poly.wav
+wait 120
+wavstop
+expect peak_db_min -20
+key 0 up
+key 2 up
+key 4 up
+key 5 up
+key 7 up
+key 9 up
+wait 500
+expect live 0
 tap ARP
 wait 30
 said BUTTON ARP

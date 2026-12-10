@@ -76,9 +76,11 @@ Phase 0 is done (clean fm1-base fork, template renamed and building). Everything
 
 - All hardware access goes through `plat.h` (fm1-base). No direct register work in the app; no new HAL.
 - Audio: stereo frames of two `int32_t` Q23 samples; physical rate ≈ 44,117.6 Hz (nominal 44.1 k family; 48 kHz is not supported); `APP_BLOCK` = 256 frames (~5.8 ms).
+- **DSP is single-precision float, not fixed point** (corrected 2026-12-09): the FM-1's FPU is float-only (`-mfprev1`) and `include/fastmath.h` IS the maths library — `fm_sinf`, `fm_tanhf`, `fm_exp2f`, `fm_sin_turns`, no libm. Host and device compute the same samples (host builds with `-ffp-contract=off`). No LUTs, no `int64` arithmetic in the audio path — the crash trap below is avoided by construction.
+- Heavy app DSP goes in its own unit at -O2: fm1.toml `o2 = ["dsp/engine.c"]` (the unity build keeps app.c at -Os).
 - Controls: 27 keys with velocity + pressure (`APP_TOUCH`), ~14 buttons, 7 encoders (`EN_SELECT, EN_ALGO, EN_PRESET, EN_K1..K4` — the first three belong to base screens), MASTER pot 0–4096.
 - Display: 240×240 ST7789, RGB565, via base `gfx`/`lcd`; UI renders in low-priority context, dirty rects, never starving audio.
-- **AC79 pi32v2 64-bit-multiply crash** (bsp/docs/CPU.md): every inline `int64` multiply near 16-bit loads can corrupt registers. All fixed-point helpers must be `noinline` (e.g. `mul_q31`). Budget for the ~2× cost this carries in heavy loops.
+- **AC79 pi32v2 64-bit-multiply crash** (bsp/docs/CPU.md): inline `int64` multiplies near 16-bit loads corrupt registers; helpers must be `noinline`. Float signal paths never hit this — one more reason the engine is float.
 - Second core exists (`plat_cpu2_*`, docs/SECOND-CORE.md) but is experimental — not in scope unless R1's gate fails hard.
 
 ## Top risk
