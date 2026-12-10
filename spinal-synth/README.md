@@ -2,7 +2,8 @@
 
 The metal riff machine for the FM-1: mono lead, one-finger power chords, palm-mute and pinch-harmonic toggles,
 gallop drums that follow you, a key-and-mode lock so no note is wrong, and a master volume that goes up to 11.
-Strict black-and-white pixel art with one red accent.
+A Marshall-stack glow UI — amber to 10, crimson and cyan past 11 — with a black-on-black *SMELL THE GLOVE* mode.
+See the repo-root [PLAN.md](../PLAN.md) for the engine and milestones.
 
 Started from fm1-base's `template/`; `app.c` still plays the template's voice until the riff engine lands.
 

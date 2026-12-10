@@ -6,20 +6,23 @@ riff machine for the M-VAVE FM-1, built on
 (the base is kept as the `upstream` remote; `template/` in this repo is its
 starting app).
 
-The idea: **nothing can sound wrong.** Lock a key and a mode (natural minor,
-harmonic minor, Phrygian) and all 27 keys snap to the scale. Low keys are
-one-finger power chords, high keys are the lead. A palm-mute toggle and a
-pinch-harmonic button get you from chord to riff. Gallop and d-beat drums
-follow your tempo. The master volume goes up to **11**.
+The idea: **nothing can sound wrong.** Lock a key and a mode (minor pentatonic,
+natural minor, Phrygian dominant, harmonic minor, Dorian, blues) and all 27 keys
+snap to the scale. Low keys are one-finger power chords, high keys are the lead.
+A palm-mute toggle and a pinch-harmonic button get you from chord to riff.
+Gallop and d-beat drums follow your tempo. Every macro reads 0.0–11.0 and the
+master volume goes up to **11** ("one louder").
 
-The look: strict black-and-white pixel art with one red accent — a heavy
-metal logo, a burning candle, an amp stack, a tombstone for every buried
-patch.
+The look: a Marshall-stack glow — warm amber/gold up to 10, then crimson and
+electric-cyan past **11**, with a giant chicken-head dial and VU needle on the
+home screen. A toggleable black-on-black stealth theme: *SMELL THE GLOVE*.
 
 ## Status
 
-Phase 0: the repo is a clean fm1-base fork; the app is the template, renamed
-and building. Riff engine next.
+Phase 0 done: the repo is a clean fm1-base fork; the app is the template,
+renamed and building. The design decisions and the R1–R6 milestone plan live in
+[PLAN.md](PLAN.md). Next: **R1, the voice engine** — PolyBLEP oscillators, the
+6-voice + Big Bottom unison allocator, and a CPU-headroom measurement gate.
 
 ## Building
 
