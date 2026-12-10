@@ -193,3 +193,32 @@ tap REC
 wait 100
 expect ble_dev 0
 expect room_ble_dev 0
+# R2: K1..K4 are the stack's basics until R4's pages: eleven steps apiece, and the filter
+# takes what the knobs give it even wide open and fully driven
+turn K1 -6
+wait 60
+expect cut 3
+turn K3 5
+wait 60
+expect drv 11
+spin K4 1
+wait 60
+expect fmode 1
+spin K4 1
+wait 60
+expect fmode 2
+spin K4 1
+wait 60
+expect fmode 0
+turn K2 9
+wait 60
+expect reso 11
+peakreset
+wav stack.wav
+key 7 down 127
+wait 300
+key 7 up
+wait 600
+wavstop
+expect peak_db_max -1
+expect peak_db_min -30

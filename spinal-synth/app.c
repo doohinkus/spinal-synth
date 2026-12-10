@@ -31,16 +31,32 @@ static const char *const ENC_NAME[NE] = {"SELECT", "ALGO", "PRESET", "K1", "K2",
 static volatile int32_t voice_note = -1;     /* MIDI note the header shows, -1 = nothing held */
 static volatile uint32_t voice_vel = 127;    /* its velocity: shown on the key */
 
+/* R2's placeholder macros: until R4's page UI lands, K1..K4 are the stack's four basics, in
+ * steps of eleven (0..11, the house scale). PERSISTENCE (saving them) is R6's. */
+static int8_t kpos[4] = {9, 2, 6, 0};        /* CUTOFF, RESONANCE, DRIVE, FILTER: seeded by apply_preset */
+static const uint8_t KMAP_PAR[3] = {P_CUT, P_RES, P_DRIVE};
+static const char *const KMAP_NAME[3] = {"CUTOFF", "RESONANCE", "DRIVE"};
+static const char *const FMODE_NAME[3] = {"LADDER", "BAND", "HIGH"};
+
 /* the two presets the PRESET knob picks: the riff, and the Big Bottom unison */
 static void apply_preset(void)
 {
     if (set.wave) {
         eng_param(P_UNI, 1.0f); eng_param(P_SHAPE, 0.6f); eng_param(P_SUB, 0.85f);
         eng_param(P_DETUNE, 0.5f); eng_param(P_GLIDE, 0.6f); eng_param(P_XMOD, 0.1f);
+        eng_param(P_CUT, 6.0f / 11.0f); eng_param(P_RES, 4.0f / 11.0f); eng_param(P_DRIVE, 8.0f / 11.0f);
+        eng_param(P_E2, 0.55f); eng_param(P_NOISE, 0.1f);
     } else {
         eng_param(P_UNI, 0.0f); eng_param(P_SHAPE, 0.15f); eng_param(P_SUB, 0.3f);
         eng_param(P_DETUNE, 0.35f); eng_param(P_GLIDE, 0.3f); eng_param(P_XMOD, 0.1f);
+        eng_param(P_CUT, 9.0f / 11.0f); eng_param(P_RES, 2.0f / 11.0f); eng_param(P_DRIVE, 6.0f / 11.0f);
+        eng_param(P_E2, 0.35f); eng_param(P_NOISE, 0.3f);
     }
+    eng_param(P_FMODE, (float)(kpos[3] % 3) / 2.0f);
+    eng_param(P_WAH, 0.0f); eng_param(P_SNH, 0.0f); eng_param(P_VIB, 0.0f); eng_param(P_GRATE, 0.2f);
+    kpos[0] = set.wave ? 6 : 9;
+    kpos[1] = set.wave ? 4 : 2;
+    kpos[2] = set.wave ? 8 : 6;
 }
 
 static void note_on(int32_t note, uint32_t vel)
@@ -105,6 +121,7 @@ void app_init(void)
 {
     settings_load();
     eng_init();
+    eng_tempo(140.0f);                    /* the rehearsal tempo until the sequencer (R5) owns it */
     apply_preset();
 }
 
@@ -342,6 +359,17 @@ static void input(void)
             set_dirty = 1;
             apply_preset();
             app_say("WAVE", WAVE_NAME[set.wave]);
+        } else if (k >= EN_K1 && k <= EN_K4) {   /* R2's placeholder macros */
+            int32_t j = (int32_t)k - EN_K1;
+            kpos[j] = (int8_t)clamp(kpos[j] + e, 0, 11);
+            if (j == 3) {
+                eng_param(P_FMODE, (float)(kpos[3] % 3) / 2.0f);
+                app_say("FILTER", FMODE_NAME[kpos[3] % 3]);
+            } else {
+                eng_param(KMAP_PAR[j], (float)kpos[j] / 11.0f);
+                int_text(kpos[j], t);
+                app_say(KMAP_NAME[j], t);
+            }
         } else {
             int_text(ui.turns[k], t);
             app_say(ENC_NAME[k], t);
@@ -534,6 +562,14 @@ int app_expect(const char *what, int *got)
         *got = eng_live();
     else if (!strcmp(what, "uni"))
         *got = eng_get(P_UNI) >= 0.5f;
+    else if (!strcmp(what, "cut"))
+        *got = kpos[0];                      /* R2's placeholder macros, in steps of eleven */
+    else if (!strcmp(what, "reso"))
+        *got = kpos[1];
+    else if (!strcmp(what, "drv"))
+        *got = kpos[2];
+    else if (!strcmp(what, "fmode"))
+        *got = kpos[3] % 3;
     else if (!strcmp(what, "vel"))           /* the last key's velocity and pressure */
         *got = ui.vel[ui.last_key];
     else if (!strcmp(what, "prs"))

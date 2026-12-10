@@ -33,6 +33,12 @@ typedef struct {
     float sus;                          /* the sustain level this note aims at */
     uint8_t uni;                        /* in the Big Bottom group */
     float spread;                       /* its unison detune, cents */
+    float lo, bd, z3, z4;               /* R2 the filter: the state-variable core and the ladder's two further poles */
+    float dcp, dcs;                     /* R2 the DC blocker after the tube stage's asymmetry */
+    float e2, e2a;                      /* R2 env 2: the pluck that bends the cutoff, and its attack step */
+    uint8_t e2st;                       /* R2 0 attack, 1 decay, 2 done */
+    uint32_t rnd;                       /* R2 the Exploding Drummer's noise state */
+    int16_t nlen;                       /* R2 the burst's samples left (~3 ms at the strike) */
 } voice_t;
 
 static voice_t vs[NK];
@@ -42,6 +48,18 @@ static int32_t held[NK];                /* the struck notes, in order: the top o
 static int nheld;
 static uint8_t uni_on;                  /* Big Bottom as the render last saw it */
 static float gain_now;                  /* MASTER, glided: no step at a block's edge */
+static float eighth_hz = 140.0f / 120.0f;   /* the tempo's eighth: LFO 1's step (140 bpm until the app says else) */
+static float lph1, lph2;                /* LFO 1 (wah, tempo) and LFO 2 (vibrato/growl, audio-rate) phases */
+static float sh_val;                    /* LFO 1's held step when it is a sample-and-hold */
+static uint32_t lfo_rng = 20261209u;    /* the S&H and the bursts' shared noise state */
+
+static float rnd01(void)                /* xorshift32: the cheapest noise that passes as random */
+{
+    lfo_rng ^= lfo_rng << 13;
+    lfo_rng ^= lfo_rng >> 17;
+    lfo_rng ^= lfo_rng << 5;
+    return (float)(lfo_rng & 0xFFFFu) / 65536.0f;
+}
 
 void eng_init(void)
 {
@@ -58,9 +76,25 @@ void eng_init(void)
     par[P_SYNC] = 0.0f;
     par[P_GLIDE] = 0.3f;
     par[P_UNI] = 0.0f;
+    par[P_DRIVE] = 0.35f;               /* R2: the tube at a gentle rumble */
+    par[P_CUT] = 0.85f;                 /* wide open until the player bites it */
+    par[P_RES] = 0.15f;
+    par[P_E2] = 0.3f;
+    par[P_FMODE] = 0.0f;                /* the ladder */
+    par[P_WAH] = 0.0f;
+    par[P_SNH] = 0.0f;
+    par[P_VIB] = 0.0f;
+    par[P_GRATE] = 0.2f;
+    par[P_NOISE] = 0.25f;               /* the drummer is armed; velocity decides how hard */
     uni_on = 0;
     nheld = 0;
     gain_now = 0.0f;
+    lph1 = lph2 = sh_val = 0.0f;
+}
+
+void eng_tempo(float bpm)
+{
+    eighth_hz = fm_clampf(bpm, 30.0f, 300.0f) / 120.0f;   /* the eighth in Hz */
 }
 
 void eng_param(uint8_t id, float v) { if (id < NP) par[id] = fm_clampf(v, 0.0f, 1.0f); }
@@ -119,6 +153,10 @@ static void voice_strike(voice_t *v, int32_t note, uint32_t vel, int glide)
     voice_freqs(v, glide && v->f1 > 0.0f ? v->f1 : f);   /* a legato strike keeps the pitch and rides to f */
     v->st = 0;
     v->env_a = 1.0f / (2.0e-3f * SR);   /* 2 ms attack, linear: snappy and click-free */
+    v->e2 = 0.0f; v->e2st = 0;          /* env 2: the pluck re-plucks with every strike */
+    v->e2a = 1.0f / (5.0e-3f * SR);     /* 5 ms to the top */
+    v->nlen = 132;                       /* the burst: 3 ms, its loudness decided by velocity at play */
+    v->rnd = (uint32_t)note * 2654435761u + v->age * 40503u + 12345u;
 }
 
 /* the struck note that rules the unison: the top of the held list */
@@ -226,11 +264,11 @@ int eng_live(void)
 int eng_top_note(void) { return top_note(); }
 
 /* ---------------- the render ---------------- */
-/* one sample of one voice: the three oscillators, their modulations, before the envelope */
-static inline float voice_sample(voice_t *v)
+/* one sample of one voice: the three oscillators and their modulations, before everything else */
+static inline float voice_sample(voice_t *v, const float *pp)
 {
     float d1 = v->f1 / SR, d2 = v->f2 / SR;
-    float sh = par[P_SHAPE], xm = par[P_XMOD];
+    float sh = pp[P_SHAPE], xm = pp[P_XMOD];
     float p = v->p1 + xm * 0.35f * fm_sin_turns(v->p2), s1, s2, ss;
     if (p >= 1.0f)
         p -= 1.0f;
@@ -239,20 +277,82 @@ static inline float voice_sample(voice_t *v)
     s1 = osc_saw(p, d1) + (osc_sq(p, d1, 0.5f) - osc_saw(p, d1)) * sh;
     s2 = osc_saw(v->p2, d2);
     ss = fm_sin_turns(v->ps);           /* DEREK reads as fat under all this: a plain sine is its own filter */
-    return s1 * (1.0f - xm * 0.5f) + s1 * s2 * xm * 0.5f + ss * par[P_SUB] * 0.7f;
+    return s1 * (1.0f - xm * 0.5f) + s1 * s2 * xm * 0.5f + ss * pp[P_SUB] * 0.7f;
+}
+
+/* R2 the stack, in order: the tube stage's asymmetric clip, the filter, the DC blocker.
+ * The filter is a state-variable core (resonant, and self-oscillating near the top of RES) with
+ * two further poles for the ladder mode: four in all, 24 dB down the page of it. */
+static inline float voice_stack(voice_t *v, float x, const float *pp, float wah)
+{
+    float e2amt = pp[P_E2] * (v->e2 - 0.6f) * 5.0f;
+    float oct = 1.0f + pp[P_CUT] * 8.0f + e2amt + (pp[P_WAH] * 3.0f - 0.0f) * wah;
+    float fc = 32.0f * fm_exp2f(fm_clampf(oct, -1.5f, 8.6f));      /* 18 Hz .. 17.3 kHz */
+    float f_ = 2.0f * fm_sin_pi(FM_PI * fm_minf(fc, 0.215f * SR) / SR);
+    if (f_ > 0.98f)
+        f_ = 0.98f;                     /* the state-variable core wants this under one or it rings forever */
+    float damp = 2.0f - 1.85f * pp[P_RES], hp, out, d = pp[P_DRIVE];
+    if (d > 0.0f) {                     /* asymmetry first: the even harmonics from the square term,
+                                           the odd ones and the soft top from the tanh */
+        x = fm_tanhf(x * (1.0f + 6.0f * d) + 2.2f * d * x * x) * (1.0f - 0.45f * d);
+        x += 0.12f * d * fm_tanhf(x * 3.0f);   /* a second, gentler stage: the sag of a pushed pair */
+    }
+    if (v->nlen > 0) {                  /* the Exploding Drummer: a velocity-scaled hit on the attack */
+        v->nlen--;
+        v->rnd ^= v->rnd << 13; v->rnd ^= v->rnd >> 17; v->rnd ^= v->rnd << 5;
+        x += ((float)(v->rnd & 0xFFFFu) / 65536.0f - 0.5f) * pp[P_NOISE] * v->vel
+             * (float)v->nlen / 132.0f * 0.9f;
+    }
+    v->lo += f_ * v->bd;
+    hp = x - v->lo - damp * v->bd;
+    v->bd += f_ * hp;
+    v->lo = fm_clampf(v->lo, -3.0f, 3.0f);   /* the states in the loop must be bounded or resonance at
+                                               the top rings the whole output, not the cutoff */
+    v->bd = fm_clampf(v->bd, -3.0f, 3.0f);
+    if (pp[P_FMODE] < 0.34f) {          /* the 4-pole: the SVF's low passes two more poles */
+        v->z3 += f_ * 0.8f * (v->lo - v->z3);
+        v->z4 += f_ * 0.8f * (v->z3 - v->z4);
+        v->z3 = fm_clampf(v->z3, -3.0f, 3.0f);
+        out = v->z4 * 1.4f;
+    } else if (pp[P_FMODE] < 0.67f)
+        out = v->bd;                    /* the 2-pole band */
+    else
+        out = hp;                       /* the 2-pole high */
+    v->dcs = out - v->dcp + 0.997f * v->dcs;   /* the tube's DC rides off before the mix */
+    v->dcp = out;
+    return fm_clampf(v->dcs, -2.5f, 2.5f);   /* limiter last, on the blocked signal: nothing upstream reaches the clamp */
 }
 
 void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     uint32_t i;
     int32_t vi;
+    float pp[NP];
     float gain = (float)master_q12 / 4096.0f * 8300000.0f;
-    float glide = 4.5e-3f - par[P_GLIDE] * 4.1e-3f;     /* the per-sample approach: ~36 ms .. ~490 ms */
+    float glide, grate, vib_c, e1a, snh;
+    for (vi = 0; vi < NP; vi++)         /* one copy per block: the render never reads par again */
+        pp[vi] = par[vi];
+    glide = 4.5e-3f - pp[P_GLIDE] * 4.1e-3f;          /* the per-sample approach: ~36 ms .. ~490 ms */
+    grate = 2.0f * fm_powf(200.0f, pp[P_GRATE]);      /* LFO 2: 2 Hz .. 400 Hz */
+    vib_c = pp[P_VIB] * 100.0f;                       /* its depth in cents */
+    snh = pp[P_SNH] >= 0.5f;
+    e1a = 4.0e-5f;                                    /* env 2's decay: ~300 ms to the floor */
     for (i = 0; i < n; i++) {
-        float mix = 0.0f;
+        float mix = 0.0f, wah, vsin;
+        lph1 += eighth_hz / SR;                       /* LFO 1: the tempo's eighths */
+        if (lph1 >= 1.0f) {
+            lph1 -= 1.0f;
+            if (snh)
+                sh_val = rnd01() * 2.0f - 1.0f;
+        }
+        wah = snh ? sh_val : fm_sin_turns(lph1);      /* -1..1 */
+        lph2 += grate / SR;                           /* LFO 2: audio-rate when the growl is up */
+        if (lph2 >= 1.0f)
+            lph2 -= 1.0f;
+        vsin = vib_c > 0.0f ? fm_sin_turns(lph2) : 0.0f;
         for (vi = 0; vi < NK; vi++) {
             voice_t *v = &vs[vi];
-            float dt;
+            float dt, x;
             if (v->note < 0)
                 continue;
             if (v->f1 != v->ft) {       /* the glide: exponential toward the struck note, per sample */
@@ -278,19 +378,34 @@ void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     continue;
                 }
             }                           /* st 2: sustain, the level holds */
-            v->p1 += dt;
-            if (v->p1 >= 1.0f)
-                v->p1 -= 1.0f;
-            v->p2 += v->f2 / SR;
-            if (v->p2 >= 1.0f) {
-                v->p2 -= 1.0f;
-                if (par[P_SYNC] >= 0.5f)
-                    v->p1 = 0.0f;       /* DAVID resets NIGEL each cycle: the sync lead */
+            if (v->e2st == 0) {         /* env 2: the pluck, up in 5 ms and down in ~300 */
+                v->e2 += v->e2a;
+                if (v->e2 >= 1.0f)
+                    v->e2 = 1.0f, v->e2st = 1;
+            } else if (v->e2st == 1) {
+                v->e2 -= v->e2 * e1a;
+                if (v->e2 < 0.01f)
+                    v->e2 = 0.0f, v->e2st = 2;
+            }
+            {                           /* the vibrato/growl: NIGEL and DAVID bend together, DEREK holds */
+                float k = 1.0f;
+                if (vsin != 0.0f)
+                    k = fm_exp2f(vsin * vib_c / 1200.0f);
+                v->p1 += dt * k;
+                if (v->p1 >= 1.0f)
+                    v->p1 -= 1.0f;
+                v->p2 += v->f2 / SR * k;
+                if (v->p2 >= 1.0f) {
+                    v->p2 -= 1.0f;
+                    if (pp[P_SYNC] >= 0.5f)
+                        v->p1 = 0.0f;   /* DAVID resets NIGEL each cycle: the sync lead */
+                }
             }
             v->ps += v->fs / SR;
             if (v->ps >= 1.0f)
                 v->ps -= 1.0f;
-            mix += voice_sample(v) * v->env * v->vel;
+            x = voice_stack(v, voice_sample(v, pp), pp, wah);
+            mix += x * v->env * v->vel;
         }
         gain_now += (gain - gain_now) * 2.0e-3f;        /* ~5 ms: turning MASTER does not click */
         {

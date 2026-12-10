@@ -27,12 +27,23 @@ enum {
     P_SYNC,                            /* osc 2 hard-syncs osc 1: the sweep lead */
     P_GLIDE,                           /* the unison's portamento time (and poly re-trigger glide) */
     P_UNI,                             /* 0.5 up: Big Bottom mode — the unison follows the top note */
+    P_DRIVE,                           /* R2: the tube stage: asymmetry and how hard NIGEL pushes it */
+    P_CUT,                             /* R2: the filter's cutoff floor to ceiling, 0..11's 0..10 */
+    P_RES,                             /* R2: resonance; at the top the filter sings on its own */
+    P_E2,                                /* R2: env 2's depth on the cutoff, in octaves either way */
+    P_FMODE,                           /* R2: 0 the 4-pole ladder LP, 1 the 2-pole band, 2 the 2-pole high */
+    P_WAH,                             /* R2: LFO 1's depth on the cutoff, tempo-synced, sine or sample-hold */
+    P_SNH,                             /* R2: LFO 1 holds a random step (0.5 up) instead of sweeping */
+    P_VIB,                             /* R2: LFO 2's depth on pitch in cents: vibrato low, growl high */
+    P_GRATE,                           /* R2: LFO 2's rate: 0 ~ 2 Hz .. 1 ~ 400 Hz */
+    P_NOISE,                           /* R2: the Exploding Drummer: a velocity-scaled burst at the attack */
     NP
 };
 
 void eng_init(void);
 void eng_param(uint8_t id, float v);
 float eng_get(uint8_t id);
+void eng_tempo(float bpm);                   /* LFO 1 rides this: a quarter's eighth in Hz */
 void eng_note_on(int32_t note, uint32_t vel);   /* MIDI note, velocity 0..127 */
 void eng_note_off(int32_t note);
 void eng_all_off(void);                          /* panic: every envelope to release, now */
