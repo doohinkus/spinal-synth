@@ -63,10 +63,9 @@ EDIT-held FX page is a placeholder for R4's RIFF & FX page; FX tap tempo at 140 
 - The 10.0→11.0 saturation/widening boost; master-to-11 on the physical pot.
 - Verify: null test (FX at minimum = passthrough); limiter behavior on hot input.
 
-### R4 — Candle UI + live riff features
-- Sprites authored 1-bit from `docs/img/references/` (Aseprite pipeline, redone not downscaled): the logo splash, the candle meter, the drum kit + tombstone.
-- Home: the candle meter as the level/macro readout (chunky pixels ~4 px grid on the 240×240), 30 FPS, dirty rects; past-11 flame flare + the one red accent, screen shake, LEDs (`plat_leds`).
-- SMELL THE GLOVE (SHIFT+K4): the inverted mode. SPONTANEOUS COMBUSTION (SHIFT+K1): mutate.
+### R4 — Candle UI + live riff features — ✅ (host 2026-12-09) except the sprite pass
+- Done procedurally: macro pages 1–5 on K1–K4 (EDIT walks, HOME returns), candle meter with two-frame flame, red past ten, screen shake (past-11 + combustion), SMELL THE GLOVE invert (GLO), COMBUSTION (LFO), filter mode (SEQ), scale lock (SEL) + modes (ENV) + key (SELECT), power chords, palm-mute gate, pinch squeal, VOLUME trim under the pot. Settings SPN2; splash white.
+- Remains inside R4: author the three sprites properly in Aseprite from `docs/img/references/` (the thrash logo splash; candle with separate wax segments; the metal type) and swap them in; the flame currently reads a diamond at 2x.
 - Live play: 6-mode scale lock across 27 keys, low-key power chords, high-key lead, palm-mute + pinch-harmonic toggles.
 - Verify: scripted host-sim tests for every macro mapping and scale membership (27 keys × 6 modes); `tests/screens.txt` for the pages.
 
