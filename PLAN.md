@@ -5,7 +5,7 @@ Phase 0 is done (clean fm1-base fork, template renamed and building). Everything
 
 ## Settled decisions (2026-12-09)
 
-1. **Look**: Marshall-stack glow palette — warm amber/gold up to 10.0, crimson + electric-cyan past 11 ("One Louder"). "SMELL THE GLOVE" is a toggleable black-on-dark-gray stealth theme. This replaces the earlier strict black-and-white-with-one-red idea.
+1. **Look — DECIDED 2026-12-09 (supersedes the earlier amber/crimson/cyan choice)**: strict **1-bit black-and-white pixel art**, to the references now in `spinal-synth/docs/img/references/`: `candle-meter-11.jpeg` (a vertical scale 0–9 with stacked numerals, the bar filling a burning candle — the home screen's level/macro meter, the flame marking the 10/11 territory above the numerals) and `drums-tombstone.jpeg` (the drum kit with a tombstone beside it — the drums/sequencer screen, a tombstone per buried patch). One red accent is allowed, only in the past-11 moment ("ONE LOUDER" flash) — a nod to the base README's original line. SMELL THE GLOVE becomes the inverted mode (white-on-black flips to black-on-white: *none more bright*). Replaces: chicken-head dial, VU needle, amber glow palette.
 2. **Scales**: six — minor pentatonic, natural minor, Phrygian dominant, harmonic minor, Dorian, blues. Key lock across all 27 keys.
 3. **Live first**: the 27-key split (low keys = one-finger power chords, high keys = lead) + palm-mute and pinch-harmonic toggles ship before the sequencer.
 4. **Engine — "Full Tap"**: the FM heritage is retired as the sound source. All patches come from the new PolyBLEP + tube-drive + ZDF-filter engine; FM survives only as one waveform inside OSC1 ("Metallic FM"). The template's FM voice and its ALGO-encoder behavior are dropped; EN_ALGO is remapped by the R4 UI.
@@ -13,7 +13,7 @@ Phase 0 is done (clean fm1-base fork, template renamed and building). Everything
 ## Core concept
 
 - **Sound**: massive dual-oscillator analog growl, tube-amp saturation, shredded FM leads, stadium bass, arena reverb. 6-voice polyphony + a 3-voice "BIG BOTTOM" Super-Unison mono/legato path with glide.
-- **UI**: every major macro reads **0.0–11.0**; 5 pages on encoders EN_K1–K4; giant chicken-head amp dial + VU needle on the home screen; past-11 triggers screen shake, color flip, extra saturation + stereo width, and all chassis LEDs.
+- **UI**: every major macro reads **0.0–11.0**, shown as the **candle meter** (the reference art: stacked numerals, the bar is the candle, flame above at 10/11); 5 pages on encoders EN_K1–K4, all in 1-bit black-and-white pixel art; past-11 triggers screen shake, the one red accent, extra saturation + stereo width, and all chassis LEDs.
 - **Signature features**: SMELL THE GLOVE blackout (SHIFT+K4), SPONTANEOUS COMBUSTION mutate (SHIFT+K1), built-in 64-step riff sequencer with power-chord mode, palm-mute gate and ratchets, scale lock, 64 factory patches ("The Setlist").
 
 ## The signal path (per voice)
@@ -62,14 +62,15 @@ EDIT-held FX page is a placeholder for R4's RIFF & FX page; FX tap tempo at 140 
 - The 10.0→11.0 saturation/widening boost; master-to-11 on the physical pot.
 - Verify: null test (FX at minimum = passthrough); limiter behavior on hot input.
 
-### R4 — Amp Stack UI + live riff features
-- Home: chicken-head dial + VU needle, 30 FPS, dirty rects; amber→crimson past-11 animation, screen shake, LEDs (`plat_leds`).
-- The 5-page EN_K1–K4 mapping above; SMELL THE GLOVE (SHIFT+K4); SPONTANEOUS COMBUSTION (SHIFT+K1).
+### R4 — Candle UI + live riff features
+- Home: the candle meter as the level/macro readout (author the sprites 1-bit black-and-white to `docs/img/references/`, chunky pixels ~4 px grid on the 240×240), 30 FPS, dirty rects; past-11 flame flare + the one red accent, screen shake, LEDs (`plat_leds`).
+- SMELL THE GLOVE (SHIFT+K4): the inverted mode. SPONTANEOUS COMBUSTION (SHIFT+K1): mutate.
 - Live play: 6-mode scale lock across 27 keys, low-key power chords, high-key lead, palm-mute + pinch-harmonic toggles.
 - Verify: scripted host-sim tests for every macro mapping and scale membership (27 keys × 6 modes); `tests/screens.txt` for the pages.
 
 ### R5 — Riff sequencer
 - 64 steps; 1-finger power-chord mode; per-step palm-mute gate; ratchets for gallop/d-beat; tempo / swing / gate; auto drum patterns follow tempo.
+- Sequencer/drums screen: the drum kit from `drums-tombstone.jpeg`, one tombstone beside it per buried patch (R6's delete).
 - Verify: step-grid tests, deterministic tempo changes in the host sim.
 
 ### R6 — Patches, persistence, MIDI, ship

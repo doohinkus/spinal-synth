@@ -13,9 +13,9 @@ A palm-mute toggle and a pinch-harmonic button get you from chord to riff.
 Gallop and d-beat drums follow your tempo. Every macro reads 0.0–11.0 and the
 master volume goes up to **11** ("one louder").
 
-The look: a Marshall-stack glow — warm amber/gold up to 10, then crimson and
-electric-cyan past **11**, with a giant chicken-head dial and VU needle on the
-home screen. A toggleable black-on-black stealth theme: *SMELL THE GLOVE*.
+The look: strict 1-bit black-and-white pixel art — a burning candle that is the
+volume meter (it goes to 11 and the flame is above the nine), a drum kit with a
+tombstone for every buried patch, and one red flash only when you cross ten.
 
 ## Status
 
