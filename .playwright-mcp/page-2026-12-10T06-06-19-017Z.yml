@@ -1,0 +1,418 @@
+- generic [active] [ref=e1]:
+  - link "Skip to content" [ref=e2] [cursor=pointer]:
+    - /url: "#main"
+  - banner [ref=e3]:
+    - generic [ref=e4]:
+      - link "CoralFlower, home" [ref=e5] [cursor=pointer]:
+        - /url: ../
+        - generic [ref=e6]: CoralFlower
+      - navigation "Sections" [ref=e7]:
+        - link "Features" [ref=e8] [cursor=pointer]:
+          - /url: ../#features
+        - link "Garden" [ref=e9] [cursor=pointer]:
+          - /url: ../#garden
+        - link "Videos" [ref=e10] [cursor=pointer]:
+          - /url: ../videos/
+        - link "Safety" [ref=e11] [cursor=pointer]:
+          - /url: ../#safety
+        - link "FAQ" [ref=e12] [cursor=pointer]:
+          - /url: ../#faq
+        - link "Play" [ref=e13] [cursor=pointer]:
+          - /url: ./
+      - button "Support CoralFlower" [ref=e14] [cursor=pointer]:
+        - generic [ref=e17]: Support
+      - link "Install" [ref=e18] [cursor=pointer]:
+        - /url: ../#install
+  - main [ref=e29]:
+    - region "Play it in your browser" [ref=e30]:
+      - generic [ref=e31]:
+        - generic [ref=e32]:
+          - heading "Play it in your browser" [level=1] [ref=e33]
+          - paragraph [ref=e34]: This is the real CoralFlower firmware, running in your browser with sound. Tap or click the keys, or use your computer keyboard.
+        - generic "The FM-1 screen" [ref=e37]
+        - button "Start" [ref=e39] [cursor=pointer]
+        - status [ref=e40]: Loading…
+        - 'application "The FM-1 panel: keys, buttons and knobs. Esc leaves it." [ref=e42]':
+          - generic [ref=e48] [cursor=pointer]:
+            - generic: F3
+            - generic: Z
+          - generic [ref=e52] [cursor=pointer]:
+            - generic: OP1
+            - generic: S
+          - generic [ref=e56] [cursor=pointer]:
+            - generic: G3
+            - generic: X
+          - generic [ref=e60] [cursor=pointer]:
+            - generic: OP2
+            - generic: D
+          - generic [ref=e64] [cursor=pointer]:
+            - generic: A3
+            - generic: C
+          - generic [ref=e68] [cursor=pointer]:
+            - generic: OP3
+            - generic: F
+          - generic [ref=e72] [cursor=pointer]:
+            - generic: B3
+            - generic: V
+          - generic [ref=e76] [cursor=pointer]:
+            - generic: C4
+            - generic: B
+          - generic [ref=e80] [cursor=pointer]:
+            - generic: OP4
+            - generic: H
+          - generic [ref=e84] [cursor=pointer]:
+            - generic: D4
+            - generic: "N"
+          - generic [ref=e88] [cursor=pointer]:
+            - generic: OP5
+            - generic: J
+          - generic [ref=e92] [cursor=pointer]:
+            - generic: E4
+            - generic: M
+          - generic [ref=e96] [cursor=pointer]:
+            - generic: F4
+            - generic: Q
+          - generic [ref=e100] [cursor=pointer]:
+            - generic: OP6
+            - generic: "2"
+          - generic [ref=e104] [cursor=pointer]:
+            - generic: G4
+            - generic: W
+          - generic [ref=e108] [cursor=pointer]:
+            - generic: PIT
+            - generic: "3"
+          - generic [ref=e112] [cursor=pointer]:
+            - generic: A4
+            - generic: E
+          - generic [ref=e116] [cursor=pointer]:
+            - generic: GLO
+            - generic: "4"
+          - generic [ref=e120] [cursor=pointer]:
+            - generic: B4
+            - generic: R
+          - generic [ref=e124] [cursor=pointer]:
+            - generic: C5
+            - generic: T
+          - generic [ref=e128] [cursor=pointer]:
+            - generic: MONO
+            - generic: "6"
+          - generic [ref=e132] [cursor=pointer]:
+            - generic: D5
+            - generic: "Y"
+          - generic [ref=e136] [cursor=pointer]:
+            - generic: POLY
+            - generic: "7"
+          - generic [ref=e140] [cursor=pointer]:
+            - generic: E5
+            - generic: U
+          - generic [ref=e144] [cursor=pointer]:
+            - generic: F5
+            - generic: I
+          - generic [ref=e148] [cursor=pointer]:
+            - generic: F#5
+            - generic: "9"
+          - generic [ref=e152] [cursor=pointer]:
+            - generic: G5
+            - generic: O
+          - generic [ref=e156] [cursor=pointer]:
+            - generic: FX
+            - generic: F1
+          - generic: EFFECTS
+          - generic [ref=e158] [cursor=pointer]:
+            - generic: SEL
+            - generic: F2
+          - generic: CHORD
+          - generic [ref=e160] [cursor=pointer]:
+            - generic: ENV
+            - generic: F3
+          - generic: ENVELOPE
+          - generic [ref=e162] [cursor=pointer]:
+            - generic: LFO
+            - generic: F4
+          - generic: BASS
+          - generic [ref=e164] [cursor=pointer]:
+            - generic: EDIT
+            - generic: F5
+          - generic: SOUND
+          - generic [ref=e166] [cursor=pointer]:
+            - generic: GLO
+            - generic: F6
+          - generic: GLOBAL
+          - generic [ref=e168] [cursor=pointer]:
+            - generic: HOME
+            - generic: HOME
+          - generic: HOME
+          - generic [ref=e170] [cursor=pointer]:
+            - generic: SAVE
+            - generic: F8
+          - generic: SAVE
+          - generic [ref=e172] [cursor=pointer]:
+            - generic: ARP
+            - generic: F9
+          - generic: ARP
+          - generic [ref=e174] [cursor=pointer]:
+            - generic: SEQ
+            - generic: F10
+          - generic: SEQUENCER
+          - generic [ref=e176] [cursor=pointer]:
+            - generic: PLAY
+            - generic: SPACE
+          - generic: PLAY
+          - generic [ref=e179] [cursor=pointer]:
+            - generic: REC
+            - generic: ENTER
+          - generic: REC
+          - generic [ref=e181] [cursor=pointer]:
+            - generic: OCT-
+            - generic: "-"
+          - generic [ref=e183] [cursor=pointer]:
+            - generic: OCT+
+            - generic: =
+          - generic [ref=e185] [cursor=pointer]:
+            - generic: SELECT
+            - generic: BASS SOUND
+          - generic [ref=e190] [cursor=pointer]:
+            - generic: ALGORITHM
+            - generic: ALGORITHM
+          - generic [ref=e195] [cursor=pointer]:
+            - generic: PRESETS
+            - generic: CHORD SOUND
+          - generic [ref=e200] [cursor=pointer]:
+            - generic: KNOB 1
+            - generic: K1
+          - generic [ref=e205] [cursor=pointer]:
+            - generic: KNOB 2
+            - generic: K2
+          - generic [ref=e210] [cursor=pointer]:
+            - generic: KNOB 3
+            - generic: K3
+          - generic [ref=e215] [cursor=pointer]:
+            - generic: KNOB 4
+            - generic: K4
+          - generic [ref=e220] [cursor=pointer]:
+            - generic: MASTER
+            - generic: VOLUME
+        - generic [ref=e226]:
+          - generic "How much of each second the browser spends running the synth" [ref=e227]:
+            - text: Load
+            - generic [ref=e229]: –
+          - button "Enable MIDI" [ref=e230] [cursor=pointer]
+          - button "Clear saved data" [ref=e231] [cursor=pointer]
+    - region "See it on a real FM-1" [ref=e232]:
+      - generic [ref=e233]:
+        - heading "See it on a real FM-1" [level=2] [ref=e235]
+        - generic [ref=e236]:
+          - article [ref=e237]:
+            - generic [ref=e238]:
+              - 'img "FM-1: Amazing things are happening with this little synth by David Hilowitz Music" [ref=e239]'
+              - generic: Review
+              - generic [aria-hidden]: ▶
+            - generic [ref=e240]:
+              - paragraph [ref=e241]: CoralFlower from 4:27
+              - heading [level=3] [ref=e242]:
+                - 'button "Play FM-1: Amazing things are happening with this little synth by David Hilowitz Music" [ref=e243] [cursor=pointer]': "FM-1: Amazing things are happening with this little synth"
+              - link "by David Hilowitz Music" [ref=e244] [cursor=pointer]:
+                - /url: https://www.youtube.com/@DavidHilowitzMusic
+              - generic [ref=e245]: ♥ Thank you
+          - article [ref=e246]:
+            - generic [ref=e247]:
+              - img "Orchid Chord Generation on the $67 FM-1 by substatica drones" [ref=e248]
+              - generic: Review
+              - generic [aria-hidden]: ▶
+            - generic [ref=e249]:
+              - heading [level=3] [ref=e250]:
+                - button "Play Orchid Chord Generation on the $67 FM-1 by substatica drones" [ref=e251] [cursor=pointer]: Orchid Chord Generation on the $67 FM-1
+              - link "by substatica drones" [ref=e252] [cursor=pointer]:
+                - /url: https://www.youtube.com/@substaticadrones
+              - generic [ref=e253]: ♥ Thank you
+          - article [ref=e254]:
+            - generic [ref=e255]:
+              - img "FM-1 Choral Flower by DECIMA1" [ref=e256]
+              - generic: Jam
+              - generic [aria-hidden]: ▶
+            - generic [ref=e257]:
+              - heading [level=3] [ref=e258]:
+                - button "Play FM-1 Choral Flower by DECIMA1" [ref=e259] [cursor=pointer]: FM-1 Choral Flower
+              - link "by DECIMA1" [ref=e260] [cursor=pointer]:
+                - /url: https://www.youtube.com/@DECIMA1
+              - generic [ref=e261]: ♥ Thank you
+          - article [ref=e262]:
+            - generic [ref=e263]:
+              - img "The Best FM-1 Firmwares Right Now – 14 Community Picks out of 356 by zvenson" [ref=e264]
+              - generic: Review
+              - generic [aria-hidden]: ▶
+            - generic [ref=e265]:
+              - heading [level=3] [ref=e266]:
+                - button "Play The Best FM-1 Firmwares Right Now – 14 Community Picks out of 356 by zvenson" [ref=e267] [cursor=pointer]: The Best FM-1 Firmwares Right Now – 14 Community Picks out of 356
+              - link "by zvenson" [ref=e268] [cursor=pointer]:
+                - /url: https://www.youtube.com/@sonzven
+              - generic [ref=e269]: ♥ Thank you
+        - generic [ref=e270]:
+          - link "All videos →" [ref=e271] [cursor=pointer]:
+            - /url: ../videos/
+          - link "Made a video? Get featured" [ref=e272] [cursor=pointer]:
+            - /url: ../videos/#featured
+    - region "Keys, buttons and knobs" [ref=e273]:
+      - generic [ref=e274]:
+        - generic [ref=e275]:
+          - heading "Keys, buttons and knobs" [level=2] [ref=e276]
+          - paragraph [ref=e277]: Solid labels are computer keys; outlined labels are mouse actions. Click the panel first. Then Tab picks a knob and Esc returns to the page.
+        - generic [ref=e278]:
+          - region "Keys" [ref=e279]:
+            - heading "Keys" [level=3] [ref=e280]
+            - generic [ref=e281]:
+              - term [ref=e282]:
+                - generic [ref=e283]: Z
+                - text: –
+                - generic [ref=e284]: M
+              - definition [ref=e285]: lower row F3–E4
+              - term [ref=e286]:
+                - generic [ref=e287]: Q
+                - text: –
+                - generic [ref=e288]: O
+              - definition [ref=e289]: lower row F4–G5
+              - term [ref=e290]:
+                - generic [ref=e291]: S
+                - generic [ref=e292]: D
+                - generic [ref=e293]: F
+                - generic [ref=e294]: H
+                - generic [ref=e295]: J
+              - definition [ref=e296]: upper row F#3–D#4
+              - term [ref=e297]:
+                - generic [ref=e298]: "2"
+                - generic [ref=e299]: "3"
+                - generic [ref=e300]: "4"
+                - generic [ref=e301]: "6"
+                - generic [ref=e302]: "7"
+                - generic [ref=e303]: "9"
+              - definition [ref=e304]: upper row F#4–F#5
+              - term [ref=e305]:
+                - generic [ref=e306]: click
+              - definition [ref=e307]: play
+              - term [ref=e308]:
+                - generic "or Ctrl-click; again to let go" [ref=e309]: right-click
+              - definition [ref=e310]: hold
+          - region "Buttons" [ref=e311]:
+            - heading "Buttons" [level=3] [ref=e312]
+            - generic [ref=e313]:
+              - term [ref=e314]:
+                - generic [ref=e315]: F1
+                - generic [ref=e316]: F2
+                - generic [ref=e317]: F3
+              - definition [ref=e318]: FX SEL ENV
+              - term [ref=e319]:
+                - generic [ref=e320]: F4
+                - generic [ref=e321]: F5
+                - generic [ref=e322]: F6
+              - definition [ref=e323]: LFO EDIT GLO
+              - term [ref=e324]:
+                - generic [ref=e325]: Home
+              - definition [ref=e326]: HOME
+              - term [ref=e327]:
+                - generic [ref=e328]: F8
+                - generic [ref=e329]: F9
+                - generic [ref=e330]: F10
+              - definition [ref=e331]: SAVE ARP SEQ
+              - term [ref=e332]:
+                - generic [ref=e333]: Space
+                - generic [ref=e334]: Enter
+              - definition [ref=e335]: PLAY REC
+              - term [ref=e336]:
+                - generic [ref=e337]: "-"
+                - generic [ref=e338]: =
+              - definition [ref=e339]: OCT− OCT+
+              - term [ref=e340]:
+                - generic [ref=e341]: click
+              - definition [ref=e342]: press
+              - term [ref=e343]:
+                - generic "or Ctrl-click; again to let go" [ref=e344]: right-click
+              - definition [ref=e345]: hold
+          - region "Knobs" [ref=e346]:
+            - heading "Knobs" [level=3] [ref=e347]
+            - generic [ref=e348]:
+              - term [ref=e349]:
+                - generic [ref=e350]: "["
+                - generic [ref=e351]: "]"
+              - definition [ref=e352]: PRESETS
+              - term [ref=e353]:
+                - generic [ref=e354]: ;
+                - generic [ref=e355]: "'"
+              - definition [ref=e356]: SELECT
+              - term [ref=e357]:
+                - generic [ref=e358]: ","
+                - generic [ref=e359]: .
+              - definition [ref=e360]: ALGORITHM
+              - term [ref=e361]:
+                - generic [ref=e362]: Tab
+              - definition [ref=e363]: pick a knob
+              - term [ref=e364]:
+                - generic [ref=e365]: ←
+                - generic [ref=e366]: →
+                - generic [ref=e367]: ↓
+                - generic [ref=e368]: ↑
+              - definition [ref=e369]: turn it
+              - term [ref=e370]:
+                - generic [ref=e371]: Esc
+              - definition [ref=e372]: leave the panel
+              - term [ref=e373]:
+                - generic [ref=e374]: drag
+                - generic [ref=e375]: wheel
+              - definition [ref=e376]: turn
+        - paragraph [ref=e377]: Settings and sounds you save stay in this browser.
+    - region "Want it on your FM-1?" [ref=e378]:
+      - generic [ref=e379]:
+        - heading "Want it on your FM-1?" [level=2] [ref=e380]
+        - paragraph [ref=e381]: Installing is free and takes about a minute.
+        - link "Install on your FM-1" [ref=e383] [cursor=pointer]:
+          - /url: ../#install
+  - contentinfo [ref=e384]:
+    - generic [ref=e385]:
+      - region "Support CoralFlower" [ref=e386]:
+        - generic [ref=e387]:
+          - generic [ref=e388]: Support CoralFlower
+          - generic [ref=e389]: CoralFlower has no ads and no paid version. Donations pay for new features and more free tools for musicians.
+        - button "Support" [ref=e390] [cursor=pointer]
+      - generic [ref=e393]:
+        - generic [ref=e394]:
+          - paragraph [ref=e395]:
+            - link "CoralFlower" [ref=e396] [cursor=pointer]:
+              - /url: ../
+          - paragraph [ref=e398]:
+            - text: CoralFlower is built on ChoralRoot FM-1 by its contributors,
+            - link "Felucca" [ref=e399] [cursor=pointer]:
+              - /url: https://github.com/hugelton/Felucca
+            - text: by Leo Kuroshita (Hügelton Instruments) and the FM engine of Melodee. It is free software under the
+            - link "GPL-3.0" [ref=e400] [cursor=pointer]:
+              - /url: ../firmware/LICENSE
+            - text: ", with no warranty. Fonts: Departure Mono and Inter Tight, under the SIL OFL 1.1."
+          - paragraph [ref=e401]: M-VAVE and FM-1 are trademarks of their respective owners. Orchid is a product of Telepathic Instruments. CoralFlower is not affiliated with M-VAVE, Cuvave or Telepathic Instruments.
+        - navigation "Site" [ref=e402]:
+          - heading "Site" [level=2] [ref=e403]
+          - list [ref=e404]:
+            - listitem [ref=e405]:
+              - link "Play in the browser" [ref=e406] [cursor=pointer]:
+                - /url: ./
+            - listitem [ref=e407]:
+              - link "Install" [ref=e408] [cursor=pointer]:
+                - /url: ../#install
+            - listitem [ref=e409]:
+              - link "Releases" [ref=e410] [cursor=pointer]:
+                - /url: https://github.com/FicusFicusov/CoralFlower/releases
+            - listitem [ref=e411]:
+              - link "Source code" [ref=e412] [cursor=pointer]:
+                - /url: https://github.com/FicusFicusov/CoralFlower
+            - listitem [ref=e413]:
+              - link "All licences" [ref=e414] [cursor=pointer]:
+                - /url: https://github.com/FicusFicusov/CoralFlower/blob/main/LICENSING.md
+        - navigation "Contact" [ref=e415]:
+          - heading "Contact" [level=2] [ref=e416]
+          - list [ref=e417]:
+            - listitem [ref=e418]:
+              - link "Telegram channel" [ref=e419] [cursor=pointer]:
+                - /url: https://t.me/ficusficusov
+            - listitem [ref=e420]:
+              - link "iambemoli@gmail.com" [ref=e421] [cursor=pointer]:
+                - /url: mailto:iambemoli@gmail.com
+            - listitem [ref=e422]:
+              - link "GitHub issues" [ref=e423] [cursor=pointer]:
+                - /url: https://github.com/FicusFicusov/CoralFlower/issues

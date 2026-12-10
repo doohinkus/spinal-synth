@@ -74,6 +74,30 @@ a { color: var(--accent); }
 .help p, .help ul { margin: 0; max-width: 60ch; }
 .help ul { padding-left: 1.1rem; }
 kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); border: 1px solid var(--rule); border-radius: 4px; padding: 0 .3em; color: var(--ink); }
+/* ----------------------------------------------------------------- the Spinal Synth theme
+ * Fork-local (this repo ships one app): none more black. The tokens go last so they beat every
+ * scheme above — the page has no light mode any more; black chassis, white ink, and the only red
+ * on it is eleven. Type: Departure Mono (SIL OFL 1.1, web/fonts) on the panel and the page. */
+:root, :root:not([data-theme="light"]), :root[data-theme="light"], :root[data-theme="dark"] {
+  --ground: #0a0a0a; --ink: #ececec; --muted: #8f8f8f; --rule: #242424; --card: #161616;
+  --accent: #d22828; --teal: #dcdcdc; --bad: #ff6b60; --focus: #d22828; color-scheme: dark;
+  --panel-lit: #d22828; --panel-lit-ink: #f4f4f4; --panel-lit-white: #f4f4f4; --panel-lit-black: #d22828;
+  --panel-dim: #3a3a3a; --panel-dim-white: #cfcfcf; --panel-dim-black: #7a7a7a;
+}
+body { font-family: 'Departure Mono', ui-monospace, Menlo, monospace; letter-spacing: .01em; padding-top: 18px; }
+h1 { font: 400 clamp(1.5rem, 4vw, 2.6rem)/1.1 'Departure Mono', ui-monospace, monospace; color: #fff;
+     text-shadow: 0 0 14px rgba(210, 40, 40, .5); }
+svg text { font-family: 'Departure Mono', ui-monospace, monospace; }
+.devicebox { max-width: 1200px; margin: 0 auto; }
+#screen { box-shadow: 0 0 0 2px #1e1e1e, 0 0 26px 2px rgba(210, 40, 40, .2); }
+.start button { font-family: 'Departure Mono', ui-monospace, monospace; background: #d22828; color: #0a0a0a;
+                border-radius: 2px; letter-spacing: .12em; box-shadow: 0 0 0 3px #0a0a0a, 0 0 34px rgba(210, 40, 40, .45); }
+.hit:focus-visible { outline-color: #d22828; }
+.bar button, .speak button, kbd { font-family: 'Departure Mono', ui-monospace, monospace; background: #141414; border-color: #3a3a3a; }
+.hint { display: flex; flex-wrap: wrap; gap: .35rem .7rem; justify-content: center; color: var(--muted);
+        font-size: .8rem; margin: 1.1rem auto 0; max-width: 1040px; }
+.cr { display: flex; flex-wrap: wrap; gap: .2rem 1.6rem; justify-content: center; text-align: center;
+      color: var(--muted); font-size: .78rem; margin: 1.8rem auto 2.4rem; max-width: 1040px; }
 </style>
 </head>
 <body>
@@ -91,6 +115,15 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
   <div class="start" id="start"><button type="button" id="go">Switch on</button></div>
 </div>
 </div>
+<p class="hint">
+  <span><kbd>q</kbd><kbd>w</kbd><kbd>e</kbd><kbd>r</kbd><kbd>t</kbd><kbd>y</kbd><kbd>u</kbd><kbd>i</kbd> / <kbd>a</kbd><kbd>s</kbd><kbd>d</kbd><kbd>f</kbd><kbd>g</kbd><kbd>h</kbd><kbd>j</kbd><kbd>k</kbd> keys</span>
+  <span><kbd>1</kbd>…<kbd>0</kbd> sharps</span>
+  <span><kbd>z</kbd> <kbd>x</kbd> octave</span>
+  <span><kbd>↑</kbd><kbd>↓</kbd> SELECT</span>
+  <span><kbd>p</kbd> play <kbd>o</kbd> rec <kbd>esc</kbd> home</span>
+  <span>Tab a knob, arrows turn it</span>
+  <span>Shift-click holds</span>
+</p>
 <p id="panel-keys" class="sr">Tab moves through the knobs, the buttons, the black keys and the white keys. Arrow keys turn a knob,
   Page Up and Page Down faster. Space or Enter holds a button or key down while you hold it; Shift and Enter keeps it down
   until you press it again (with a mouse: Shift-click or right-click).</p>
@@ -125,6 +158,10 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
 <div id="live-p" class="sr" aria-live="polite" aria-atomic="true"></div>
 <div id="live-a" class="sr" aria-live="assertive" aria-atomic="true"></div>
 </main>
+<footer class="cr">
+  <span>SPINAL SYNTH — the full-Tap VA riff machine for the M-VAVE FM-1 — turned up to 11</span>
+  <span>MPL-2.0 · built on Charles Vestal's fm1-base · Departure Mono, SIL OFL 1.1</span>
+</footer>
 
 
 <script>

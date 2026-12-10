@@ -1,0 +1,119 @@
+- generic [ref=f4e1]:
+  - banner [ref=f4e2]:
+    - heading "SPINAL-SYNTH" [level=1] [ref=f4e3]
+  - main [ref=f4e4]:
+    - heading "The FM-1" [level=2] [ref=f4e5]
+    - generic [ref=f4e7]:
+      - img [aria-hidden]:
+        - generic: MASTER
+        - generic: SELECT
+        - generic: PRESETS
+        - generic: ALGORITHM
+        - generic: KNOB1
+        - generic: KNOB2
+        - generic: KNOB3
+        - generic: KNOB4
+        - generic: OCT-
+        - generic: OCT+
+        - generic: FX
+        - generic: SEL
+        - generic: ENV
+        - generic: LFO
+        - generic: EDIT
+        - generic: GLO
+        - generic: HOME
+        - generic: SAVE
+        - generic: ARP
+        - generic: SEQ
+        - generic:
+          - generic: PLAY
+          - generic: STOP
+        - generic: REC
+      - 'img "The FM-1''s screen. Its text is read out: see Screen Reader, below the panel" [ref=f4e8]'
+      - group "The FM-1's panel":
+        - group "Knobs":
+          - slider "MASTER" [ref=f4e9]
+          - button "SELECT" [ref=f4e10]
+          - button "PRESETS" [ref=f4e11]
+          - button "ALGORITHM" [ref=f4e12]
+          - button "KNOB 1" [ref=f4e13]
+          - button "KNOB 2" [ref=f4e14]
+          - button "KNOB 3" [ref=f4e15]
+          - button "KNOB 4" [ref=f4e16]
+        - group "Buttons":
+          - button "OCT minus" [ref=f4e17] [cursor=pointer]
+          - button "OCT plus" [ref=f4e18] [cursor=pointer]
+          - button "FX" [ref=f4e19] [cursor=pointer]
+          - button "SEL, lit" [ref=f4e86] [cursor=pointer]
+          - button "ENV" [ref=f4e21] [cursor=pointer]
+          - button "LFO" [ref=f4e22] [cursor=pointer]
+          - button "EDIT" [ref=f4e23] [cursor=pointer]
+          - button "GLO" [ref=f4e24] [cursor=pointer]
+          - button "HOME" [ref=f4e25] [cursor=pointer]
+          - button "SAVE" [ref=f4e26] [cursor=pointer]
+          - button "ARP" [ref=f4e27] [cursor=pointer]
+          - button "SEQ" [ref=f4e28] [cursor=pointer]
+          - button "PLAY" [ref=f4e29] [cursor=pointer]
+          - button "REC" [ref=f4e30] [cursor=pointer]
+        - group "Black keys":
+          - button "Black key 1" [ref=f4e31] [cursor=pointer]
+          - button "Black key 2" [ref=f4e32] [cursor=pointer]
+          - button "Black key 3" [ref=f4e33] [cursor=pointer]
+          - button "Black key 4" [ref=f4e34] [cursor=pointer]
+          - button "Black key 5" [ref=f4e35] [cursor=pointer]
+          - button "Black key 6" [ref=f4e36] [cursor=pointer]
+          - button "Black key 7" [ref=f4e37] [cursor=pointer]
+          - button "Black key 8" [ref=f4e38] [cursor=pointer]
+          - button "Black key 9" [ref=f4e39] [cursor=pointer]
+          - button "Black key 10" [ref=f4e40] [cursor=pointer]
+          - button "Black key 11" [ref=f4e41] [cursor=pointer]
+        - group "White keys":
+          - button "White key 1" [active] [ref=f4e42] [cursor=pointer]
+          - button "White key 2" [ref=f4e43] [cursor=pointer]
+          - button "White key 3" [ref=f4e44] [cursor=pointer]
+          - button "White key 4" [ref=f4e45] [cursor=pointer]
+          - button "White key 5" [ref=f4e46] [cursor=pointer]
+          - button "White key 6" [ref=f4e47] [cursor=pointer]
+          - button "White key 7" [ref=f4e48] [cursor=pointer]
+          - button "White key 8" [ref=f4e49] [cursor=pointer]
+          - button "White key 9" [ref=f4e50] [cursor=pointer]
+          - button "White key 10" [ref=f4e51] [cursor=pointer]
+          - button "White key 11" [ref=f4e52] [cursor=pointer]
+          - button "White key 12" [ref=f4e53] [cursor=pointer]
+          - button "White key 13" [ref=f4e54] [cursor=pointer]
+          - button "White key 14" [ref=f4e55] [cursor=pointer]
+          - button "White key 15" [ref=f4e56] [cursor=pointer]
+          - button "White key 16" [ref=f4e57] [cursor=pointer]
+    - paragraph [ref=f4e60]:
+      - generic [ref=f4e61]: qwertyui / asdfghjk keys
+      - generic [ref=f4e62]: 1…0 sharps
+      - generic [ref=f4e63]: z x octave
+      - generic [ref=f4e64]: ↑↓ SELECT
+      - generic [ref=f4e65]: p play o rec esc home
+      - generic [ref=f4e66]: Tab a knob, arrows turn it
+      - generic [ref=f4e67]: Shift-click holds
+    - paragraph [ref=f4e68]: "Tab moves through the knobs, the buttons, the black keys and the white keys. Arrow keys turn a knob, Page Up and Page Down faster. Space or Enter holds a button or key down while you hold it; Shift and Enter keeps it down until you press it again (with a mouse: Shift-click or right-click)."
+    - generic [ref=f4e69]:
+      - status [ref=f4e70]: On.
+      - button "Mute" [ref=f4e71] [cursor=pointer]
+      - generic [ref=f4e72]:
+        - checkbox "Keyboard shortcuts" [checked] [ref=f4e73]
+        - text: Keyboard shortcuts
+      - generic [ref=f4e87]:
+        - button "MIDI ports" [ref=f4e88] [cursor=pointer]
+        - generic [ref=f4e89]:
+          - text: MIDI in
+          - 'combobox "MIDI input: played into the FM-1" [ref=f4e90]'
+          - text: out
+          - 'combobox "MIDI output: what the FM-1 sends" [ref=f4e91]'
+      - generic [ref=f4e92]: SPINAL-SYNTH uses 1% of this computer's time
+      - button "Copy session" [ref=f4e74] [cursor=pointer]
+      - generic [ref=f4e75]: Copy what you played as a script for the simulator, to report a problem
+      - button "Factory reset" [ref=f4e76] [cursor=pointer]
+      - generic [ref=f4e77]: Forget what was saved and start again from the factory settings
+    - group [ref=f4e78]:
+      - heading "Screen Reader" [level=2] [ref=f4e80] [cursor=pointer]
+    - generic [ref=f4e82]: SPINAL SYNTH. OCTAVE +0. WAVE RIFF
+  - contentinfo [ref=f4e83]:
+    - generic [ref=f4e84]: SPINAL SYNTH — the full-Tap VA riff machine for the M-VAVE FM-1 — turned up to 11
+    - generic [ref=f4e85]: MPL-2.0 · built on Charles Vestal's fm1-base · Departure Mono, SIL OFL 1.1

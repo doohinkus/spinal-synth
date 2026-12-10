@@ -1,0 +1,104 @@
+- main [ref=f1e2]:
+  - generic [ref=f1e3]:
+    - img [aria-hidden]:
+      - generic: MASTER
+      - generic: SELECT
+      - generic: PRESETS
+      - generic: ALGORITHM
+      - generic: KNOB 1
+      - generic: KNOB 2
+      - generic: KNOB 3
+      - generic: KNOB 4
+      - generic: OCT-
+      - generic: OCT+
+      - generic: FX
+      - generic: HOME
+      - generic: SCL
+      - generic: SAVE
+      - generic: ENV
+      - generic: ARP
+      - generic: LFO
+      - generic: SEQ
+      - generic: EDIT
+      - generic:
+        - generic: PLAY
+        - generic: STOP
+      - generic: GLO
+      - generic: REC
+    - img "The screen" [ref=f1e4]
+    - slider "MASTER" [ref=f1e5]
+    - slider "SELECT" [ref=f1e6]
+    - slider "PRESETS" [ref=f1e7]
+    - slider "ALGORITHM" [ref=f1e8]
+    - slider "KNOB 1" [ref=f1e9]
+    - slider "KNOB 2" [ref=f1e10]
+    - slider "KNOB 3" [ref=f1e11]
+    - slider "KNOB 4" [ref=f1e12]
+    - button "OCT-" [ref=f1e13] [cursor=pointer]
+    - button "OCT+" [ref=f1e14] [cursor=pointer]
+    - button "FX" [ref=f1e15] [cursor=pointer]
+    - button "HOME" [ref=f1e16] [cursor=pointer]
+    - button "SCL" [ref=f1e17] [cursor=pointer]
+    - button "SAVE" [ref=f1e18] [cursor=pointer]
+    - button "ENV" [ref=f1e19] [cursor=pointer]
+    - button "ARP" [ref=f1e20] [cursor=pointer]
+    - button "LFO" [ref=f1e21] [cursor=pointer]
+    - button "SEQ" [ref=f1e22] [cursor=pointer]
+    - button "EDIT" [ref=f1e23] [cursor=pointer]
+    - button "PLAY / STOP" [ref=f1e24] [cursor=pointer]
+    - button "GLO" [ref=f1e25] [cursor=pointer]
+    - button "REC" [ref=f1e26] [cursor=pointer]
+    - button "F3" [ref=f1e27] [cursor=pointer]
+    - button "F♯3" [ref=f1e28] [cursor=pointer]
+    - button "G3" [ref=f1e29] [cursor=pointer]
+    - button "G♯3" [ref=f1e30] [cursor=pointer]
+    - button "A3" [ref=f1e31] [cursor=pointer]
+    - button "A♯3" [ref=f1e32] [cursor=pointer]
+    - button "B3" [ref=f1e33] [cursor=pointer]
+    - button "C4" [ref=f1e34] [cursor=pointer]
+    - button "C♯4" [ref=f1e35] [cursor=pointer]
+    - button "D4" [ref=f1e36] [cursor=pointer]
+    - button "D♯4" [ref=f1e37] [cursor=pointer]
+    - button "E4" [ref=f1e38] [cursor=pointer]
+    - button "F4" [ref=f1e39] [cursor=pointer]
+    - button "F♯4" [ref=f1e40] [cursor=pointer]
+    - button "G4" [ref=f1e41] [cursor=pointer]
+    - button "G♯4" [ref=f1e42] [cursor=pointer]
+    - button "A4" [ref=f1e43] [cursor=pointer]
+    - button "A♯4" [ref=f1e44] [cursor=pointer]
+    - button "B4" [ref=f1e45] [cursor=pointer]
+    - button "C5" [ref=f1e46] [cursor=pointer]
+    - button "C♯5" [ref=f1e47] [cursor=pointer]
+    - button "D5" [ref=f1e48] [cursor=pointer]
+    - button "D♯5" [ref=f1e49] [cursor=pointer]
+    - button "E5" [ref=f1e50] [cursor=pointer]
+    - button "F5" [ref=f1e51] [cursor=pointer]
+    - button "F♯5" [ref=f1e52] [cursor=pointer]
+    - button "G5" [ref=f1e53] [cursor=pointer]
+    - button "Switch on" [ref=f1e55] [cursor=pointer]
+  - status
+  - paragraph [ref=f1e56]:
+    - generic [ref=f1e57]: Z–' Q–O keys
+    - generic [ref=f1e58]: 1–= FX … REC
+    - generic [ref=f1e59]: "[ ] OCT"
+    - generic [ref=f1e60]: ↑ ↓ SELECT
+    - generic [ref=f1e61]: ← → ALGORITHM
+    - generic [ref=f1e62]: Shift-click holds a button
+  - generic [ref=f1e63]:
+    - text: Rainbow mode 9 · Ice Cream · Felucca v1.1.5-rb9 Felucca by Leo Kuroshita, Hügelton Instruments ·
+    - link "GPL-3.0" [ref=f1e64] [cursor=pointer]:
+      - /url: https://www.gnu.org/licenses/gpl-3.0.html
+    - text: · browser build after charlesvestal's
+    - link "X0X" [ref=f1e65] [cursor=pointer]:
+      - /url: https://github.com/charlesvestal/fm1-x0x
+    - text: · DotGothic16 font,
+    - link "SIL OFL 1.1" [ref=f1e66] [cursor=pointer]:
+      - /url: fonts/OFL.txt
+    - navigation [ref=f1e67]:
+      - link "Install" [ref=f1e68] [cursor=pointer]:
+        - /url: ../installer/
+      - link "Editor" [ref=f1e69] [cursor=pointer]:
+        - /url: ../editor/
+      - link "Source" [ref=f1e70] [cursor=pointer]:
+        - /url: https://github.com/hugelton/Felucca
+    - text: M-VAVE and FM-1 are trademarks of their respective owners. Felucca is not affiliated with or endorsed by them.
