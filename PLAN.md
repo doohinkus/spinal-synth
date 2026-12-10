@@ -65,7 +65,7 @@ EDIT-held FX page is a placeholder for R4's RIFF & FX page; FX tap tempo at 140 
 
 ### R4 — Candle UI + live riff features — ✅ (host 2026-12-09) except the sprite pass
 - Done procedurally: macro pages 1–5 on K1–K4 (EDIT walks, HOME returns), candle meter with two-frame flame, red past ten, screen shake (past-11 + combustion), SMELL THE GLOVE invert (GLO), COMBUSTION (LFO), filter mode (SEQ), scale lock (SEL) + modes (ENV) + key (SELECT), power chords, palm-mute gate, pinch squeal, VOLUME trim under the pot. Settings SPN2; splash white.
-- Remains inside R4: author the three sprites properly in Aseprite from `docs/img/references/` (the thrash logo splash; candle with separate wax segments; the metal type) and swap them in; the flame currently reads a diamond at 2x.
+- Sprites: the Stonehenge boot splash SHIPPED (art/splash-stone.png → art/png2splash.py → splash.h, held 2 s at boot; the thrash-logo drafts live on in art/splash-*.png|aseprite if the site wants them). Remaining: refine the candle (wax segments, flame frames) as sprites — currently procedural bars + a 12×12 flame bitmap.
 - Live play: 6-mode scale lock across 27 keys, low-key power chords, high-key lead, palm-mute + pinch-harmonic toggles.
 - Verify: scripted host-sim tests for every macro mapping and scale membership (27 keys × 6 modes); `tests/screens.txt` for the pages.
 
