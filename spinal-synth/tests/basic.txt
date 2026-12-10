@@ -222,3 +222,53 @@ wait 600
 wavstop
 expect peak_db_max -1
 expect peak_db_min -30
+# R3: the FX page is EDIT held, the four macros; and the wall — past 11 stays musical
+press EDIT
+turn K1 3
+wait 60
+expect chor 6
+turn K2 4
+wait 60
+expect del 6
+turn K3 5
+wait 60
+expect rev 7
+release EDIT
+wait 60
+master 4096
+expect vol11 11
+peakreset
+wav arena.wav
+key 12 down 127
+wait 400
+key 14 down 127
+key 17 down 127
+wait 400
+key 12 up
+key 14 up
+key 17 up
+wait 700
+wavstop
+expect peak_db_max -0.2
+expect peak_db_min -18
+# FX zero and 10.0: the arena vanishes, the stack comes through dry
+press EDIT
+spin K1 -11
+spin K2 -11
+spin K3 -11
+spin K4 -11
+wait 60
+expect chor 0
+expect del 0
+expect rev 0
+expect wah 0
+master 3724
+release EDIT
+peakreset
+wav null.wav
+key 12 down 100
+wait 300
+key 12 up
+wait 500
+wavstop
+expect peak_db_max -1

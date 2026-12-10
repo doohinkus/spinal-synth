@@ -15,6 +15,9 @@
  * load stays a float one. */
 #include "engine.h"
 #include "fastmath.h"
+#ifdef PLAT_HOST_DEBUG
+#include <stdio.h>
+#endif
 
 #define SR 44100.0f                     /* nominal; the physical 44,117.6 is the platform's problem */
 #define NK (ENG_POLY + ENG_UNI)
@@ -48,10 +51,37 @@ static int32_t held[NK];                /* the struck notes, in order: the top o
 static int nheld;
 static uint8_t uni_on;                  /* Big Bottom as the render last saw it */
 static float gain_now;                  /* MASTER, glided: no step at a block's edge */
-static float eighth_hz = 140.0f / 120.0f;   /* the tempo's eighth: LFO 1's step (140 bpm until the app says else) */
+static float lfo1_hz = 140.0f / 120.0f;   /* LFO 1's sweep: one cycle to the half note (140 bpm until the app says else) */
+static float bpm_now = 140.0f;            /* the tempo the delay taps off */
 static float lph1, lph2;                /* LFO 1 (wah, tempo) and LFO 2 (vibrato/growl, audio-rate) phases */
 static float sh_val;                    /* LFO 1's held step when it is a sample-and-hold */
 static uint32_t lfo_rng = 20261209u;    /* the S&H and the bursts' shared noise state */
+
+/* R3 the arena: chorus, ping-pong delay, Stonehenge. The rings are the big statics, and they
+ * go in the pool — a third of a megabyte of RAM is not one's to take from .bss (plat.h's
+ * PLAT_POOL, same rule, stated locally so the engine unit stays free of plat.h). */
+#ifdef PLAT_HOST
+#define ENG_POOL
+#else
+#define ENG_POOL __attribute__((section(".pool")))
+#endif
+
+#define CHN 4096u                       /* the chorus ring: a tenth of a second */
+#define DLN 12288u                      /* each delay line: 278 ms; eighths beyond that are clamped */
+#define CBN 2048u                       /* the combs' room; the Stonehenge times below are under it */
+#define APN 1024u
+
+ENG_POOL static float ch_ring[CHN];
+ENG_POOL static float dl_ring[DLN], dr_ring[DLN];
+ENG_POOL static float cb[4][CBN];       /* the four slabs: odd to the left ear, even to the right */
+ENG_POOL static float ap1[APN], ap2[APN];
+static const int cb_t[4] = {1201, 1423, 1699, 1973};    /* 27..45 ms: a plate of stones, not a wine hall */
+static const int ap_t[2] = {613, 811};
+static uint32_t ch_p, dl_p, dr_p, cb_p[4], ap1_p, ap2_p;
+static float ch_lfo;                    /* the ensemble's sweep, 0.9 Hz */
+static float dl_lp, dr_lp;              /* the feedbacks' high-cut: the tape's wear */
+static float cb_lp[4];                  /* the combs' damping */
+static float lm_e[2], lm_g[2];          /* the brickwall: the envelope and its gain, per ear */
 
 static float rnd01(void)                /* xorshift32: the cheapest noise that passes as random */
 {
@@ -86,15 +116,26 @@ void eng_init(void)
     par[P_VIB] = 0.0f;
     par[P_GRATE] = 0.2f;
     par[P_NOISE] = 0.25f;               /* the drummer is armed; velocity decides how hard */
+    par[P_CHOR] = 0.2f;
+    par[P_DEL] = 0.15f;
+    par[P_REV] = 0.25f;
     uni_on = 0;
     nheld = 0;
     gain_now = 0.0f;
     lph1 = lph2 = sh_val = 0.0f;
+    ch_p = dl_p = dr_p = ap1_p = ap2_p = 0u;
+    ch_lfo = dl_lp = dr_lp = 0.0f;
+    cb_lp[0] = cb_lp[1] = cb_lp[2] = cb_lp[3] = 0.0f;
+    lm_e[0] = lm_e[1] = 0.0f;
+    lm_g[0] = lm_g[1] = 1.0f;
+    cb_p[0] = 3; cb_p[1] = 400; cb_p[2] = 800; cb_p[3] = 1200;   /* spread, so the reads start apart */
 }
 
 void eng_tempo(float bpm)
 {
-    eighth_hz = fm_clampf(bpm, 30.0f, 300.0f) / 120.0f;   /* the eighth in Hz */
+    bpm = fm_clampf(bpm, 30.0f, 300.0f);
+    bpm_now = bpm;
+    lfo1_hz = bpm / 120.0f;               /* one sweep to the half note */
 }
 
 void eng_param(uint8_t id, float v) { if (id < NP) par[id] = fm_clampf(v, 0.0f, 1.0f); }
@@ -330,6 +371,9 @@ void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     float pp[NP];
     float gain = (float)master_q12 / 4096.0f * 8300000.0f;
     float glide, grate, vib_c, e1a, snh;
+    float vol11 = (float)master_q12 * (11.0f / 4096.0f);      /* the house scale: the pot at its end is 11 */
+    float boost = fm_clampf(vol11 - 10.0f, 0.0f, 1.0f);       /* 10 to 11: one louder */
+    uint32_t dtap = (uint32_t)fm_clampf(30.0f * SR / fm_maxf(bpm_now, 1.0f), 40.0f, (float)(DLN - 8));
     for (vi = 0; vi < NP; vi++)         /* one copy per block: the render never reads par again */
         pp[vi] = par[vi];
     glide = 4.5e-3f - pp[P_GLIDE] * 4.1e-3f;          /* the per-sample approach: ~36 ms .. ~490 ms */
@@ -339,7 +383,7 @@ void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     e1a = 4.0e-5f;                                    /* env 2's decay: ~300 ms to the floor */
     for (i = 0; i < n; i++) {
         float mix = 0.0f, wah, vsin;
-        lph1 += eighth_hz / SR;                       /* LFO 1: the tempo's eighths */
+        lph1 += lfo1_hz / SR;                         /* LFO 1: the sweep, one cycle to the half note */
         if (lph1 >= 1.0f) {
             lph1 -= 1.0f;
             if (snh)
@@ -408,11 +452,83 @@ void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             mix += x * v->env * v->vel;
         }
         gain_now += (gain - gain_now) * 2.0e-3f;        /* ~5 ms: turning MASTER does not click */
-        {
-            float out = mix * 0.28f * gain_now;
-            int32_t o = (int32_t)out;
-            lr[2 * i] = o > 8388607 ? 8388607 : o < -8388608 ? -8388608 : o;
-            lr[2 * i + 1] = lr[2 * i];                  /* stereo widening is R3's 11 stage */
+        {   /* -------------------------------------- the arena (R3) --------------------------------
+         * The dry stack feeds the chorus, the ping-pong and the stones; the ears get dry + three
+         * wets; past 10 the whole bus goes again through a fatter tanh and its side is pushed
+         * wide; and the brickwall takes the last turn so 11 stays musical, never digital. */
+            float dry = mix * 0.28f, cl, cr, ld, rd, rx, apx, rl, rr, L, R;
+            uint32_t tp, s1, s2, s3;
+            float m1, m2, apb;
+            /* STEREO CHORUS: the ensemble — three swept taps of one ring, the outer pairs to the ears */
+            ch_ring[ch_p & (CHN - 1)] = dry;
+            ch_lfo += 0.9f / SR;
+            if (ch_lfo >= 1.0f)
+                ch_lfo -= 1.0f;
+            m1 = fm_sin_turns(ch_lfo);
+            m2 = fm_sin_turns(ch_lfo + 0.37f);
+            s1 = (uint32_t)(620.0f + 380.0f * m1);
+            s2 = 850u + (uint32_t)(420.0f * m2);
+            s3 = 1100u + (uint32_t)(460.0f * fm_sin_turns(ch_lfo + 0.71f));
+            {
+                float a = ch_ring[(ch_p - s1) & (CHN - 1)];
+                float b = ch_ring[(ch_p - s2) & (CHN - 1)];
+                float c = ch_ring[(ch_p - s3) & (CHN - 1)];
+                cl = (a + b) * 0.34f;
+                cr = (b + c) * 0.34f;
+            }
+            ch_p++;
+            /* ARENA DELAY: eighths ping to pong and back, the tape's wear as a high-cut feedback */
+            tp = dl_p + DLN - dtap; if (tp >= DLN) tp -= DLN;
+            ld = dl_ring[tp]; rd = dr_ring[tp];
+            dl_lp += (ld - dl_lp) * 0.18f;
+            dr_lp += (rd - dr_lp) * 0.18f;
+            dl_ring[dl_p] = dry + dr_lp * 0.42f;
+            dr_ring[dl_p] = dl_lp * 0.42f;
+            dl_p++; if (dl_p >= DLN) dl_p = 0;
+            /* STONEHENGE: diffuse through two allpasses into four damped slabs, split by ear */
+            rx = dry * 0.15f + (ld + rd) * 0.06f * pp[P_DEL];
+            {
+                float y;
+                apx = ap1[ap1_p]; y = apx - 0.5f * rx; ap1[ap1_p] = rx + 0.5f * y; rx = y;
+                ap1_p = (ap1_p + 1) & (APN - 1);
+                apb = ap2[ap2_p]; y = apb - 0.5f * rx; ap2[ap2_p] = rx + 0.5f * y; rx = y;
+                ap2_p = (ap2_p + 1) & (APN - 1);
+            }
+            rl = rr = 0.0f;
+            for (vi = 0; vi < 4; vi++) {
+                float cd = cb[vi][cb_p[vi]];
+                cb_lp[vi] += (cd - cb_lp[vi]) * 0.22f;              /* the stone's damping */
+                cb[vi][cb_p[vi]] = rx + cb_lp[vi] * 0.78f;
+                cb_p[vi]++; if (cb_p[vi] >= (uint32_t)cb_t[vi]) cb_p[vi] = 0;
+                if (vi & 1)
+                    rr += cd;
+                else
+                    rl += cd;
+            }
+            /* the mix, the 11, and the wall: all of it in the float domain until the last step */
+            L = dry + cl * pp[P_CHOR] + ld * pp[P_DEL] + rl * pp[P_REV] * 1.6f;
+            R = dry + cr * pp[P_CHOR] + rd * pp[P_DEL] + rr * pp[P_REV] * 1.6f;
+            if (boost > 0.0f) {                     /* ONE LOUDER: a second, hungrier stage and a wider arena */
+                float mid = (L + R) * 0.5f, side = (L - R) * 0.5f * (1.0f + 0.8f * boost);
+                L = fm_tanhf((mid + side) * (1.0f + 1.1f * boost)) * (1.0f - 0.2f * boost);
+                R = fm_tanhf((mid - side) * (1.0f + 1.1f * boost)) * (1.0f - 0.2f * boost);
+            }
+            L *= gain_now; R *= gain_now;           /* to Q23: the MASTER, glided, comes last */
+            for (vi = 0; vi < 2; vi++) {
+                float x = vi ? R : L, a = fm_fabsf(x), gt;
+                lm_e[vi] = a > lm_e[vi] ? a : lm_e[vi] - lm_e[vi] * 1.2e-3f;   /* instant grab, ~19 ms sag */
+                gt = lm_e[vi] > 7550000.0f ? 7550000.0f / lm_e[vi] : 1.0f;     /* the wall, at 0.9 of full scale */
+                lm_g[vi] = gt < lm_g[vi] ? gt : lm_g[vi] + (1.0f - lm_g[vi]) * 5.0e-3f;
+                if (vi)
+                    R = x * lm_g[vi];
+                else
+                    L = x * lm_g[vi];
+            }
+            {
+                int32_t o = (int32_t)L, q = (int32_t)R;
+                lr[2 * i] = o > 8388607 ? 8388607 : o < -8388608 ? -8388608 : o;      /* the safety rail; the wall means it rests */
+                lr[2 * i + 1] = q > 8388607 ? 8388607 : q < -8388608 ? -8388608 : q;
+            }
         }
     }
 }

@@ -34,9 +34,12 @@ static volatile uint32_t voice_vel = 127;    /* its velocity: shown on the key *
 /* R2's placeholder macros: until R4's page UI lands, K1..K4 are the stack's four basics, in
  * steps of eleven (0..11, the house scale). PERSISTENCE (saving them) is R6's. */
 static int8_t kpos[4] = {9, 2, 6, 0};        /* CUTOFF, RESONANCE, DRIVE, FILTER: seeded by apply_preset */
+static int8_t fpos[4] = {3, 2, 2, 0};        /* EDIT held: CHORUS, DELAY, REVERB, WAH */
 static const uint8_t KMAP_PAR[3] = {P_CUT, P_RES, P_DRIVE};
 static const char *const KMAP_NAME[3] = {"CUTOFF", "RESONANCE", "DRIVE"};
 static const char *const FMODE_NAME[3] = {"LADDER", "BAND", "HIGH"};
+static const uint8_t FMAP_PAR[4] = {P_CHOR, P_DEL, P_REV, P_WAH};
+static const char *const FMAP_NAME[4] = {"CHORUS", "DELAY", "REVERB", "WAH"};
 
 /* the two presets the PRESET knob picks: the riff, and the Big Bottom unison */
 static void apply_preset(void)
@@ -53,7 +56,14 @@ static void apply_preset(void)
         eng_param(P_E2, 0.35f); eng_param(P_NOISE, 0.3f);
     }
     eng_param(P_FMODE, (float)(kpos[3] % 3) / 2.0f);
-    eng_param(P_WAH, 0.0f); eng_param(P_SNH, 0.0f); eng_param(P_VIB, 0.0f); eng_param(P_GRATE, 0.2f);
+    eng_param(P_SNH, 0.0f); eng_param(P_VIB, 0.0f); eng_param(P_GRATE, 0.2f);
+    eng_param(P_CHOR, (set.wave ? 6 : 3) / 11.0f);
+    eng_param(P_DEL, (set.wave ? 4 : 2) / 11.0f);
+    eng_param(P_REV, (set.wave ? 7 : 2) / 11.0f);
+    eng_param(P_WAH, 0.0f);
+    fpos[0] = set.wave ? 6 : 3;
+    fpos[1] = set.wave ? 4 : 2;
+    fpos[2] = set.wave ? 7 : 2;
     kpos[0] = set.wave ? 6 : 9;
     kpos[1] = set.wave ? 4 : 2;
     kpos[2] = set.wave ? 8 : 6;
@@ -359,6 +369,12 @@ static void input(void)
             set_dirty = 1;
             apply_preset();
             app_say("WAVE", WAVE_NAME[set.wave]);
+        } else if (k >= EN_K1 && k <= EN_K4 && (btn >> B_EDIT & 1u)) {   /* R3: the FX page, EDIT held */
+            int32_t j = (int32_t)k - EN_K1;
+            fpos[j] = (int8_t)clamp(fpos[j] + e, 0, 11);
+            eng_param(FMAP_PAR[j], (float)fpos[j] / 11.0f);
+            int_text(fpos[j], t);
+            app_say(FMAP_NAME[j], t);
         } else if (k >= EN_K1 && k <= EN_K4) {   /* R2's placeholder macros */
             int32_t j = (int32_t)k - EN_K1;
             kpos[j] = (int8_t)clamp(kpos[j] + e, 0, 11);
@@ -570,6 +586,16 @@ int app_expect(const char *what, int *got)
         *got = kpos[2];
     else if (!strcmp(what, "fmode"))
         *got = kpos[3] % 3;
+    else if (!strcmp(what, "chor"))
+        *got = fpos[0];                  /* R3: the FX page's four, EDIT held */
+    else if (!strcmp(what, "del"))
+        *got = fpos[1];
+    else if (!strcmp(what, "rev"))
+        *got = fpos[2];
+    else if (!strcmp(what, "wah"))
+        *got = fpos[3];
+    else if (!strcmp(what, "vol11"))
+        *got = (int)(plat_master() * 11u / 4096u);   /* the house scale: 11 when the pot is at its end */
     else if (!strcmp(what, "vel"))           /* the last key's velocity and pressure */
         *got = ui.vel[ui.last_key];
     else if (!strcmp(what, "prs"))
