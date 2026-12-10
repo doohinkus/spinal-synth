@@ -1,20 +1,31 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 Charles Vestal */
-/* The template app: every control on the screen as it arrives, by the name the app knows it by (plat.h B_*, EN_*,
- * the keys), and a few of them doing something: the keys play a voice and go out over USB-MIDI (MIDI in plays it
- * too), OCT- / OCT+ set the octave, PRESET the wave, MASTER the volume, SAVE stores the settings; the keys are
- * played with velocity and pressure (lib/touch.h), shown on them. One of each thing the platform offers, kept short. Part of the unity build (device/unity.c, host/plat_host.c), after the platform:
- * gfx.c and announce.c are in scope. */
+/* Spinal Synth, R4: the engine plays the stack (dsp/engine.h); this is the hand and the screen —
+ * the scale lock (SEL, ENV, SELECT: six modes, twelve keys, no wrong note), one-finger power
+ * chords on the low keys, palm mute (FX) and pinch harmonic (ARP), five pages of macros on
+ * K1..K4 (EDIT walks them, HOME returns), SMELL THE GLOVE (GLO), SPONTANEOUS COMBUSTION (LFO),
+ * the candle on the right going to eleven with the flame above the nine, and the filter mode on
+ * SEQ. MIDI in plays it, every note out goes to USB and Bluetooth. REC is Bluetooth (held a
+ * second: off/on; pressed: a device), SAVE keeps the settings, OCT-/OCT+ the octave, PRESET
+ * RIFF/BOTTOM. The keys are struck with velocity and pressure (lib/touch.h). Part of the unity
+ * build (device/unity.c, host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 #include "dsp/engine.h"
 
-#define SET_MAGIC 0x54504C31u            /* "TPL1": the settings record; another magic loads defaults */
+#define SET_MAGIC 0x53504E32u            /* "SPN2": the settings record; another magic loads defaults */
 typedef struct {
     uint32_t magic;
     int8_t octave;                       /* -2 .. +2 */
-    uint8_t wave;                        /* 0 sine, 1 triangle */
+    uint8_t wave;                        /* 0 RIFF, 1 BIG BOTTOM */
     uint8_t ble_off;                     /* Bluetooth switched off (REC held); 0, the default: on */
-    uint8_t rsv[1];
+    uint8_t mode;                        /* R4 the scale: 0 penta .. 5 blues */
+    uint8_t tonic;                       /* R4 the lock's root: 0 C .. 11 B */
+    uint8_t locked;                      /* R4 the scale lock on (SEL) */
+    uint8_t mute;                        /* R4 the palm mute (FX) */
+    uint8_t pinch;                       /* R4 the pinch harmonic (ARP) */
+    uint8_t glove;                       /* R4 SMELL THE GLOVE: the inverted screen (GLO) */
+    uint8_t page;                        /* R4 the visible macro page, 1 .. 5 */
+    uint8_t rsv;
 } settings_t;
 static settings_t set;
 static uint8_t set_dirty;                /* changed since the last save: SAVE is lit */
@@ -25,48 +36,131 @@ static const char *const BTN_NAME[NB] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GLO
                                          "PLAY", "REC", "OCT-", "OCT+"};
 static const char *const ENC_NAME[NE] = {"SELECT", "ALGO", "PRESET", "K1", "K2", "K3", "K4"};
 
+/* R4 the scales: nothing can sound wrong. Six of them, and the lock snaps every key down to the
+ * nearest tone of the chosen one from the chosen root. */
+#define NMODES 6
+static const char *const MODE_NAME[NMODES] = {"PENTA", "NAT MINOR", "PHRYG DOM", "HARM MIN", "DORIAN", "BLUES"};
+static const uint8_t SCALE_DEG[NMODES][7] = {
+    {0, 3, 5, 7, 10, 0, 0},              /* minor pentatonic */
+    {0, 2, 3, 5, 7, 8, 10},              /* natural minor */
+    {0, 1, 4, 5, 7, 8, 11},              /* phrygian dominant */
+    {0, 2, 3, 5, 7, 8, 11},              /* harmonic minor */
+    {0, 2, 3, 5, 7, 9, 10},              /* dorian */
+    {0, 3, 4, 5, 7, 10, 0},              /* blues */
+};
+static const uint8_t SCALE_LEN[NMODES] = {5, 7, 7, 7, 7, 6};
+
+static int in_scale(int32_t note, uint8_t pc)
+{
+    uint8_t m = set.mode < NMODES ? set.mode : 1, L = SCALE_LEN[m], i;
+    int32_t d = (note - (int32_t)pc) % 12;
+    if (d < 0)
+        d += 12;
+    for (i = 0; i < L; i++)
+        if (SCALE_DEG[m][i] == (uint8_t)d)
+            return 1;
+    return 0;
+}
+
+/* the key's note: chromatic when the lock is off; snapped down to the scale when it is on
+ * (BOTTOM is one gliding line: its notes go through as struck) */
+static int32_t map_note(uint32_t k)
+{
+    int32_t n = 53 + (int32_t)k + 12 * set.octave;
+    if (set.locked && !set.wave)
+        while (!in_scale(n, set.tonic))
+            n--;
+    return n;
+}
+
+/* R4 the macros: five pages of four, every one in steps of eleven. mp[page-1][slot]; apply_macro
+ * pushes one onto the engine; apply_page pushes a page's four; apply_preset seeds all twenty. */
+#define NPAGES 5
+static const char *const PAGE_NAME[NPAGES] = {"AMP STACK", "OSCILLATORS", "FILTER & DRIVE", "ENV & LFO", "RIFF & FX"};
+static const char *const MAC_NAME[NPAGES][4] = {
+    {"CRUNCH", "SUSTAIN", "SHRED", "VOLUME"},
+    {"SHAPE", "DETUNE", "XMOD", "BIG BOTTOM"},
+    {"CUTOFF", "RESONANCE", "ENV 2", "DRIVE"},
+    {"DRUM", "WAH", "GROWL", "VIBRATO"},
+    {"TEMPO", "CHORUS", "DELAY", "REVERB"},
+};
+static int8_t mp[NPAGES][4] = { {9, 2, 3, 9}, {2, 4, 3, 3}, {9, 2, 4, 6}, {3, 0, 2, 0}, {5, 3, 2, 2} };
+static uint8_t fmode;                    /* 0 ladder, 1 band, 2 high: SEQ cycles it */
+static uint32_t bpm = 155;               /* TEMPO's, until R5's sequencer shares it */
+
+/* the palm mute's duck: the cutoff comes down from whatever CRUNCH/CUTOFF asks */
+static float eff_cut(int32_t pos)
+{
+    float base = (float)pos / 11.0f;
+    return set.mute ? fm_minf(base, 0.3f + 0.25f * base) : base;
+}
+
+static void apply_macro(int32_t pg, int32_t slot)
+{
+    int32_t p = mp[pg][slot];
+    float v = (float)p / 11.0f;
+    /* pages that share an engine parameter keep their knob positions in step */
+    switch (pg * 4 + slot) {
+    case 0:  mp[2][0] = (int8_t)p; eng_param(P_CUT, eff_cut(p));
+             mp[2][3] = (int8_t)p; eng_param(P_DRIVE, 0.08f + 0.82f * v); break;   /* CRUNCH: the bite and the heat */
+    case 1:  mp[2][1] = (int8_t)p; eng_param(P_RES, 0.95f * v); eng_param(P_E2, 0.85f * v); break;
+    case 2:  mp[1][1] = (int8_t)p; eng_param(P_DETUNE, 0.9f * v); eng_param(P_XMOD, 0.6f * v); break;
+    case 3:  break;                       /* VOLUME rides app_render's trim */
+    case 4:  eng_param(P_SHAPE, v); break;
+    case 5:  mp[0][2] = (int8_t)p; eng_param(P_DETUNE, v); break;
+    case 6:  eng_param(P_XMOD, 0.8f * v); eng_param(P_SYNC, p >= 9 ? 1.0f : 0.0f); break;
+    case 7:  eng_param(P_SUB, v); break;
+    case 8:  mp[0][0] = (int8_t)p; eng_param(P_CUT, eff_cut(p)); break;
+    case 9:  mp[0][1] = (int8_t)p; eng_param(P_RES, 0.95f * v); break;
+    case 10: eng_param(P_E2, v); break;
+    case 11: mp[0][0] = (int8_t)p; eng_param(P_DRIVE, 0.9f * v); break;
+    case 12: eng_param(P_NOISE, v); break;
+    case 13: eng_param(P_WAH, v); break;
+    case 14: eng_param(P_GRATE, v); break;
+    case 15: eng_param(P_VIB, v); break;
+    case 16: bpm = 80u + (uint32_t)p * 15u; eng_tempo((float)bpm); break;
+    case 17: eng_param(P_CHOR, v); break;
+    case 18: eng_param(P_DEL, v); break;
+    case 19: eng_param(P_REV, v); break;
+    default: break;
+    }
+}
+
+static void apply_page(int32_t pg)
+{
+    int32_t i;
+    for (i = 0; i < 4; i++)
+        apply_macro(pg, i);
+}
+
 /* ------------------------------------------------------------------ voice --- */
 /* the sound is the engine's (dsp/engine.h): the app keeps the last-struck note for the screen,
  * the main loop and MIDI in strike notes, the audio interrupt renders blocks */
 static volatile int32_t voice_note = -1;     /* MIDI note the header shows, -1 = nothing held */
 static volatile uint32_t voice_vel = 127;    /* its velocity: shown on the key */
-
-/* R2's placeholder macros: until R4's page UI lands, K1..K4 are the stack's four basics, in
- * steps of eleven (0..11, the house scale). PERSISTENCE (saving them) is R6's. */
-static int8_t kpos[4] = {9, 2, 6, 0};        /* CUTOFF, RESONANCE, DRIVE, FILTER: seeded by apply_preset */
-static int8_t fpos[4] = {3, 2, 2, 0};        /* EDIT held: CHORUS, DELAY, REVERB, WAH */
-static const uint8_t KMAP_PAR[3] = {P_CUT, P_RES, P_DRIVE};
-static const char *const KMAP_NAME[3] = {"CUTOFF", "RESONANCE", "DRIVE"};
+static const uint8_t MP_RIFF[NPAGES][4] = { {9, 2, 3, 9}, {2, 4, 3, 3}, {9, 2, 4, 6}, {3, 0, 2, 0}, {5, 3, 2, 2} };
+static const uint8_t MP_BOTTOM[NPAGES][4] = { {6, 4, 4, 9}, {7, 5, 2, 8}, {6, 4, 6, 8}, {2, 0, 2, 0}, {5, 6, 4, 7} };
 static const char *const FMODE_NAME[3] = {"LADDER", "BAND", "HIGH"};
-static const uint8_t FMAP_PAR[4] = {P_CHOR, P_DEL, P_REV, P_WAH};
-static const char *const FMAP_NAME[4] = {"CHORUS", "DELAY", "REVERB", "WAH"};
+static uint32_t mut_rng = 0x5EED11u;         /* SPONTANEOUS COMBUSTION's state */
 
-/* the two presets the PRESET knob picks: the riff, and the Big Bottom unison */
+/* the two presets the PRESET knob picks: the riff, and the Big Bottom unison. Each seeds the
+ * macro pages and pushes them all: the engine is the sum of what the pages say. */
 static void apply_preset(void)
 {
-    if (set.wave) {
-        eng_param(P_UNI, 1.0f); eng_param(P_SHAPE, 0.6f); eng_param(P_SUB, 0.85f);
-        eng_param(P_DETUNE, 0.5f); eng_param(P_GLIDE, 0.6f); eng_param(P_XMOD, 0.1f);
-        eng_param(P_CUT, 6.0f / 11.0f); eng_param(P_RES, 4.0f / 11.0f); eng_param(P_DRIVE, 8.0f / 11.0f);
-        eng_param(P_E2, 0.55f); eng_param(P_NOISE, 0.1f);
-    } else {
-        eng_param(P_UNI, 0.0f); eng_param(P_SHAPE, 0.15f); eng_param(P_SUB, 0.3f);
-        eng_param(P_DETUNE, 0.35f); eng_param(P_GLIDE, 0.3f); eng_param(P_XMOD, 0.1f);
-        eng_param(P_CUT, 9.0f / 11.0f); eng_param(P_RES, 2.0f / 11.0f); eng_param(P_DRIVE, 6.0f / 11.0f);
-        eng_param(P_E2, 0.35f); eng_param(P_NOISE, 0.3f);
-    }
-    eng_param(P_FMODE, (float)(kpos[3] % 3) / 2.0f);
-    eng_param(P_SNH, 0.0f); eng_param(P_VIB, 0.0f); eng_param(P_GRATE, 0.2f);
-    eng_param(P_CHOR, (set.wave ? 6 : 3) / 11.0f);
-    eng_param(P_DEL, (set.wave ? 4 : 2) / 11.0f);
-    eng_param(P_REV, (set.wave ? 7 : 2) / 11.0f);
-    eng_param(P_WAH, 0.0f);
-    fpos[0] = set.wave ? 6 : 3;
-    fpos[1] = set.wave ? 4 : 2;
-    fpos[2] = set.wave ? 7 : 2;
-    kpos[0] = set.wave ? 6 : 9;
-    kpos[1] = set.wave ? 4 : 2;
-    kpos[2] = set.wave ? 8 : 6;
+    int32_t pg, slot;
+    const uint8_t (*seed)[4] = set.wave ? MP_BOTTOM : MP_RIFF;
+    for (pg = 0; pg < NPAGES; pg++)
+        for (slot = 0; slot < 4; slot++)
+            mp[pg][slot] = (int8_t)seed[pg][slot];
+    if (set.wave)
+        eng_param(P_UNI, 1.0f);               /* the unison's own: strike-time glide, wide spread */
+    else
+        eng_param(P_UNI, 0.0f);               /* and back out when the RIFF takes over */
+    eng_param(P_GLIDE, set.wave ? 0.6f : 0.3f);
+    eng_param(P_SNH, 0.0f);
+    for (pg = 0; pg < NPAGES; pg++)
+        apply_page(pg);
+    eng_param(P_FMODE, (float)fmode / 2.0f);
 }
 
 static void note_on(int32_t note, uint32_t vel)
@@ -102,8 +196,11 @@ static void midi_in(void)                    /* audio interrupt: the packets tha
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
+    float f = 0.45f + 0.85f * (float)mp[0][3] / 11.0f;
+    if (f > 1.0f)
+        f = 1.0f;                          /* VOLUME: eleven is the pot's own word, and only below it does it trim */
     midi_in();
-    eng_render(lr, n, master_q12);
+    eng_render(lr, n, (uint32_t)((float)master_q12 * f));
 }
 
 void app_panic(void)
@@ -118,12 +215,22 @@ static void settings_defaults(void)
     set.octave = 0;
     set.wave = 0;
     set.ble_off = 0;
+    set.mode = 0;                        /* the promise is kept by default: E minor pentatonic */
+    set.tonic = 4;
+    set.locked = 1;
+    set.mute = 0;
+    set.pinch = 0;
+    set.glove = 0;
+    set.page = 1;
+    set.rsv = 0;
 }
 
 static void settings_load(void)          /* the saved settings, or the defaults when there are none or they are wrong */
 {
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
-        || set.octave < -2 || set.octave > 2 || set.wave > 1u || set.ble_off > 1u)
+        || set.octave < -2 || set.octave > 2 || set.wave > 1u || set.ble_off > 1u
+        || set.mode >= NMODES || set.tonic >= 12u || set.locked > 1u || set.mute > 1u
+        || set.pinch > 1u || set.glove > 1u || set.page < 1u || set.page > NPAGES)
         settings_defaults();
 }
 
@@ -146,6 +253,9 @@ static struct {
     uint32_t rec_t;                      /* REC went down (0: not held, or its hold already acted) */
     int32_t turns[NE];                   /* detents since boot, per encoder */
     uint32_t turned_at[NE];              /* when each was last turned: it shows lit for a moment */
+    uint32_t down_t[NKEYS];              /* R4 when each key fell: the palm mute's gate starts there */
+    uint8_t gated[NKEYS];                /* R4 its note already let go while the key still holds */
+    uint32_t shake_until;                /* R4 the past-11 and combustion shake, over at this ms */
     uint8_t redraw;
 } ui;
 
@@ -293,6 +403,73 @@ static void ble_device_button(void)
     app_say(ev == BTDEV_CONNECTING ? btdev_word(ev) : "BLE", ev == BTDEV_CONNECTING ? btdev_name() : btdev_word(ev));
 }
 
+/* R4 the hand: one key, and what it means. Low RIFF keys are one-finger power chords; the palm
+ * mute holds the note for a pick's stroke whatever the finger does after; the pinch arms the
+ * engine's squeal for the next strike. MIDI out plays the chord in full, so the band follows. */
+static void midi_note_on(int32_t note, uint32_t vel)
+{
+    plat_midi_send(0x09u | 0x90u << 8 | (uint32_t)note << 16 | vel << 24, TO_USB | TO_BLE);
+}
+static void midi_note_off(int32_t note)
+{
+    plat_midi_send(0x08u | 0x80u << 8 | (uint32_t)note << 16, TO_USB | TO_BLE);
+}
+static int is_chord_key(uint32_t k)
+{
+    return !set.wave && k < 10;           /* F3 .. A#3: the bottom third of the board is chords */
+}
+static void key_strike(uint32_t k, uint32_t vel)
+{
+    int32_t root = map_note(k);
+    if (set.pinch)
+        eng_arm_pinch();
+    note_on(root, vel);
+    midi_note_on(root, vel);
+    if (is_chord_key(k)) {
+        eng_note_on(root + 7, vel);
+        midi_note_on(root + 7, vel);
+    }
+    ui.down_t[k] = plat_ms();
+    ui.gated[k] = 0;
+}
+static void key_gate(uint32_t k)          /* the palm's mute: the note ends, the key need not */
+{
+    int32_t root = map_note(k);
+    if (is_chord_key(k)) {
+        eng_note_off(root + 7);           /* the fifth first: the header is left on the root's release */
+        midi_note_off(root + 7);
+    }
+    note_off(root);
+    midi_note_off(root);
+}
+static void key_release(uint32_t k)
+{
+    if (ui.gated[k])
+        ui.gated[k] = 0;                  /* already let go with the gate: nothing left to send */
+    else
+        key_gate(k);
+}
+
+/* R4 SPONTANEOUS COMBUSTION: every dial to a random step of eleven, the volume never below 7
+ * (this is Spinal Tap), and the pages push what they say. */
+static void mutate(void)
+{
+    int32_t pg, slot;
+    for (pg = 0; pg < NPAGES; pg++)
+        for (slot = 0; slot < 4; slot++) {
+            mut_rng ^= mut_rng << 13;
+            mut_rng ^= mut_rng >> 17;
+            mut_rng ^= mut_rng << 5;
+            mp[pg][slot] = (int8_t)(mut_rng % 12u);
+        }
+    if (mp[0][3] < 7)
+        mp[0][3] = 7;
+    for (pg = 0; pg < NPAGES; pg++)
+        apply_page(pg);
+    ui.shake_until = plat_ms() + 250u;
+    app_say("COMBUSTION", "");
+}
+
 static void input(void)
 {
     uint32_t keys, btn = plat_buttons(), k;
@@ -301,18 +478,20 @@ static void input(void)
     keys = touch_keys();
     for (k = 0; k < NKEYS; k++) {            /* key 0 is F3 (MIDI 53) */
         uint32_t bit = 1u << k, v;
-        int32_t note = 53 + (int32_t)k + 12 * set.octave;
+        int32_t note = map_note(k);
         if ((keys & bit) && !(ui.keys & bit)) {
             v = touch_vel(k);
             ui.vel[k] = (uint8_t)v;
             ui.prs[k] = 0;
             ui.last_key = (int32_t)k;
-            note_on(note, v);
-            plat_midi_send(0x09u | 0x90u << 8 | (uint32_t)note << 16 | v << 24, TO_USB | TO_BLE);   /* BLE: if built with it */
+            key_strike(k, v);
         } else if (!(keys & bit) && (ui.keys & bit)) {
             ui.prs[k] = 0;
-            note_off(note);
-            plat_midi_send(0x08u | 0x80u << 8 | (uint32_t)note << 16, TO_USB | TO_BLE);
+            key_release(k);
+        } else if ((keys & bit) && set.mute && !ui.gated[k] && plat_ms() - ui.down_t[k] >= 90u) {
+            ui.gated[k] = 1;                 /* chug: the stroke was the pick's, the finger can keep holding */
+            key_gate(k);
+            ui.redraw = 1;
         } else if ((keys & bit) && touch_pressure(k) != ui.prs[k]) {   /* pressure: poly aftertouch */
             ui.prs[k] = touch_pressure(k);
             ui.redraw = 1;
@@ -336,6 +515,42 @@ static void input(void)
             } else {
                 app_say("SAVE", "FAILED");
             }
+        } else if (k == B_SEL) {
+            set.locked ^= 1u;
+            set_dirty = 1;
+            app_say("SCALE", set.locked ? MODE_NAME[set.mode] : "OFF");
+        } else if (k == B_ENV) {
+            set.mode = (uint8_t)((set.mode + 1) % NMODES);
+            set_dirty = 1;
+            app_say("MODE", MODE_NAME[set.mode]);
+        } else if (k == B_FX) {
+            set.mute ^= 1u;
+            set_dirty = 1;
+            eng_param(P_CUT, eff_cut(mp[2][0]));   /* the duck on, or off */
+            app_say("MUTE", set.mute ? "ON" : "OFF");
+        } else if (k == B_ARP) {
+            set.pinch ^= 1u;
+            set_dirty = 1;
+            app_say("PINCH", set.pinch ? "ON" : "OFF");
+        } else if (k == B_GLO) {
+            set.glove ^= 1u;
+            set_dirty = 1;
+            lcd_fill(0, 0, 240, 240, set.glove ? C_WHITE : C_BLACK);
+            app_say("GLOVE", set.glove ? "ON" : "NONE MORE BLACK");
+        } else if (k == B_EDIT) {
+            set.page = (uint8_t)(set.page >= NPAGES ? 1 : set.page + 1);
+            set_dirty = 1;
+            app_say("PAGE", PAGE_NAME[set.page - 1]);
+        } else if (k == B_HOME) {
+            set.page = 1;
+            set_dirty = 1;
+            app_say("PAGE", PAGE_NAME[0]);
+        } else if (k == B_SEQ) {
+            fmode = (uint8_t)((fmode + 1) % 3);
+            eng_param(P_FMODE, (float)fmode / 2.0f);
+            app_say("FILTER", FMODE_NAME[fmode]);
+        } else if (k == B_LFO) {
+            mutate();
         } else {
             app_say("BUTTON", BTN_NAME[k]);
         }
@@ -354,7 +569,7 @@ static void input(void)
                 app_say("BUTTON", "REC");
         }
     }
-    for (k = 0; k < NE; k++) {               /* an encoder turned: its count; PRESET also changes the wave */
+    for (k = 0; k < NE; k++) {               /* an encoder turned: its count; PRESET the patch, SELECT the key */
         char t[12];
         if ((e = plat_enc((int)k)) == 0)
             continue;
@@ -369,23 +584,19 @@ static void input(void)
             set_dirty = 1;
             apply_preset();
             app_say("WAVE", WAVE_NAME[set.wave]);
-        } else if (k >= EN_K1 && k <= EN_K4 && (btn >> B_EDIT & 1u)) {   /* R3: the FX page, EDIT held */
-            int32_t j = (int32_t)k - EN_K1;
-            fpos[j] = (int8_t)clamp(fpos[j] + e, 0, 11);
-            eng_param(FMAP_PAR[j], (float)fpos[j] / 11.0f);
-            int_text(fpos[j], t);
-            app_say(FMAP_NAME[j], t);
-        } else if (k >= EN_K1 && k <= EN_K4) {   /* R2's placeholder macros */
-            int32_t j = (int32_t)k - EN_K1;
-            kpos[j] = (int8_t)clamp(kpos[j] + e, 0, 11);
-            if (j == 3) {
-                eng_param(P_FMODE, (float)(kpos[3] % 3) / 2.0f);
-                app_say("FILTER", FMODE_NAME[kpos[3] % 3]);
-            } else {
-                eng_param(KMAP_PAR[j], (float)kpos[j] / 11.0f);
-                int_text(kpos[j], t);
-                app_say(KMAP_NAME[j], t);
-            }
+        } else if (k == EN_SELECT) {
+            set.tonic = (uint8_t)(((int32_t)set.tonic + e) % 12);
+            set_dirty = 1;
+            note_name(60 + (int32_t)set.tonic, t);
+            app_say("KEY", t);
+        } else if (k >= EN_K1 && k <= EN_K4) {
+            int32_t pg = (int32_t)set.page - 1, slot = (int32_t)k - EN_K1;
+            mp[pg][slot] = (int8_t)clamp(mp[pg][slot] + e, 0, 11);
+            apply_macro(pg, slot);
+            int_text(mp[pg][slot], t);
+            app_say(MAC_NAME[pg][slot], t);
+            if (mp[pg][slot] >= 11)
+                ui.shake_until = plat_ms() + 160u;   /* ONE LOUDER: the screen admits it */
         } else {
             int_text(ui.turns[k], t);
             app_say(ENC_NAME[k], t);
@@ -396,18 +607,20 @@ static void input(void)
     ui.keys = keys;
     ui.btn = btn;
     plat_glow(1);                            /* the unlit buttons glow, readable in the dark */
-    plat_leds(btn | (set_dirty ? 1u << B_SAVE : 0u), keys);
+    plat_leds(btn | (set_dirty ? 1u << B_SAVE : 0u)
+                  | (set.locked ? 1u << B_SEL : 0u) | (set.mute ? 1u << B_FX : 0u)
+                  | (set.pinch ? 1u << B_ARP : 0u) | (set.glove ? 1u << B_GLO : 0u), keys);
 }
 
 void app_input_only(void) { input(); }
 
-static void cell(int32_t x, int32_t y, int32_t w, const char *s, int on)   /* a labelled box, lit when on */
-{
-    cv_rect(x, y, w, 18, on ? C_HI : C_LINE);
-    cv_text(x + (w - text_w(&FONT_XS, s)) / 2, y + 2, &FONT_XS, s, on ? C_BLACK : C_GRAY);
-}
+/* R4 the flame: 12 x 12, two frames, the reference's candle tip */
+static const uint16_t FLAME[2][12] = {
+    { 0x0080u, 0x00C0u, 0x01A0u, 0x0370u, 0x07F8u, 0x0FFCu, 0x0FFEu, 0x0FF8u, 0x07F0u, 0x03E0u, 0x01C0u, 0x0080u },
+    { 0x0040u, 0x00E0u, 0x0150u, 0x02F8u, 0x07F0u, 0x0FFCu, 0x0FFEu, 0x0FFCu, 0x07F8u, 0x03C0u, 0x0180u, 0x0040u },
+};
 
-static void key_cell(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t k, uint16_t off)
+static void key_cell(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t k, uint16_t off, uint16_t hit, uint16_t prs_c)
 {
     int32_t v, p;
     cv_rect(x, y, w, h, off);
@@ -415,9 +628,9 @@ static void key_cell(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t k, uin
         return;
     v = (ui.vel[k] * h + 126) / 127;
     p = (ui.prs[k] * h + 126) / 127;
-    cv_rect(x, y + h - v, w, v, C_HI);
+    cv_rect(x, y + h - v, w, v, hit);
     if (p)
-        cv_rect(x + 2, y + h - p, w - 4, p, C_WHITE);
+        cv_rect(x + 2, y + h - p, w - 4, p, prs_c);
 }
 
 static void draw(void)
@@ -425,60 +638,97 @@ static void draw(void)
     char t[24];
     int32_t note = voice_note;
     uint32_t i, now = plat_ms(), pct = plat_master() * 100u / 4096u;
+    uint16_t bg = set.glove ? C_WHITE : C_BLACK;         /* SMELL THE GLOVE: none more bright */
+    uint16_t fg = set.glove ? C_BLACK : C_WHITE;
+    uint16_t hi = fg;                                    /* the ink is the accent: strict black-and-white... */
+    uint16_t dim = set.glove ? C_LINE : C_DIM;
+    uint16_t red = RGB(210, 40, 40);                     /* ...and the one red belongs to eleven */
+    float vol11 = (float)plat_master() * 11.0f / 4096.0f;
+    int32_t dx = 0, dy = 0;                               /* the shake: a few pixels of admission */
     static const uint8_t WK[16] = PLAT_WHITE_KEYS, BK[11] = PLAT_BLACK_KEYS;
-    /* the header: the name and the note, or a message for a moment */
-    cv_begin(240, 32, C_BLACK);
+    if (now < ui.shake_until) {
+        uint32_t r = (now / 30u) % 3u;
+        dx = r == 0u ? -2 : r == 1u ? 2 : 0;
+        dy = (now / 40u) % 3u == 0u ? 2 : 0;
+        ui.redraw = 1;                                    /* while it lasts, it moves */
+    }
+    /* the header: the page, or a message for a moment; the note and the 11 on the right */
+    cv_begin(240, 28, bg);
     if (now < ui.msg_until) {
-        int32_t x = cv_text(10, 6, &FONT_B, ui.msg[0], C_WHITE);
-        cv_text(x + 8, 6, &FONT_B, ui.msg[1], C_HI);
+        int32_t x = cv_text(6, 4, &FONT_B, ui.msg[0], fg);
+        cv_text(x + 6, 4, &FONT_B, ui.msg[1], vol11 > 10.0f ? red : hi);
     } else {
-        int32_t x = cv_text(10, 6, &FONT_B, APP_NAME, C_WHITE);
-        if (FM1B_BLE)                        /* Bluetooth: grey while it waits, lit while a computer is connected */
-            x = cv_text(x + 8, 10, &FONT_XS, "BLE", plat_ble_connected() ? C_HI : C_DIM);
-        if (FM1B_BLE_CENTRAL)                /* a Bluetooth MIDI device: lit while connected */
-            cv_text(x + 6, 10, &FONT_XS, "DEV", plat_ble_device() == BLE_DEV_READY ? C_HI : C_DIM);
-        if (note >= 0) {                     /* the note, and the last key's velocity and pressure */
-            int32_t x;
+        cv_text(6, 4, &FONT_XS, PAGE_NAME[set.page - 1], dim);
+        cv_text(6, 13, &FONT_XS, WAVE_NAME[set.wave], dim);
+        if (note >= 0) {
             note_name(note, t);
-            x = 230 - text_w(&FONT_B, t);
-            cv_text(x, 6, &FONT_B, t, C_HI);
-            if (ui.keys >> ui.last_key & 1u) {
-                char n[24] = "V ";
-                int_text(ui.vel[ui.last_key], t);
-                text_cat(n, t);
-                text_cat(n, "  P ");
-                int_text(ui.prs[ui.last_key], t);
-                text_cat(n, t);
-                cv_text(x - 12 - text_w(&FONT_XS, n), 10, &FONT_XS, n, C_GRAY);
+            i = 234 - text_w(&FONT_B, t);
+            cv_text((int32_t)i, 6, &FONT_B, t, hi);
+        }
+    }
+    if (vol11 > 10.0f)
+        cv_text(234 - text_w(&FONT_XS, "11"), 4, &FONT_XS, "11", red);
+    cv_blit(0, 0);
+    /* the body: four macros left, the candle right */
+    cv_begin(240, 152, bg);
+    for (i = 0; i < 4u; i++) {
+        int32_t y = 6 + (int32_t)i * 36, p = mp[set.page - 1][i];
+        cv_text(6, y, &FONT_XS, MAC_NAME[set.page - 1][i], dim);
+        cv_rect(6, y + 14, 120, 12, dim);
+        if (p > 0)
+            cv_rect(6, y + 14, (120 * p + 5) / 11, 12, p >= 11 ? red : hi);
+        int_text(p, t);
+        cv_text(130 - text_w(&FONT_XS, t), y + 2, &FONT_XS, t, p >= 11 ? red : fg);
+    }
+    /* the candle: the house meter. Ten stones of wax, a tick scale, and the flame above the nine */
+    {
+        int32_t cx = 176, base = 146, seg = 11, hgt = 11 * seg, c;
+        cv_rect(cx, base - hgt, 20, hgt, dim);                       /* the wax */
+        c = (int32_t)(vol11 < 0.0f ? 0.0f : vol11 > 11.0f ? 11.0f : vol11);
+        if (c > 11)
+            c = 11;
+        if (c > 0)
+            cv_rect(cx + 2, base - c * seg, 16, c * seg - 2, c > 10 ? red : hi);
+        for (i = 0; i <= 9u; i++)                                    /* the numerals' ticks, every other */
+            cv_rect(cx - 8, base - (int32_t)(i + 1) * seg, i % 2u ? 4 : 7, 1, dim);
+        cv_text(cx - 14, base - 11 * seg + 2, &FONT_XS, "5", dim);
+        if (vol11 >= 9.0f) {                                         /* and the flame */
+            uint32_t fr = vol11 > 10.0f ? (now / 90u) & 1u : 0u;
+            uint16_t fc = vol11 > 10.0f ? red : hi;
+            for (i = 0; i < 12u; i++) {
+                uint32_t row = FLAME[fr][i];
+                int32_t b;
+                for (b = 0; b < 12; b++)
+                    if (row >> b & 1u)
+                        cv_rect(cx + 2 * (11 - b), base - hgt - 24 + 2 * i, 2, 2, fc);
             }
         }
     }
-    cv_blit(0, 0);
-    /* the buttons, 4 to a row, lit while held; the encoders and their counts, lit for a moment after a turn */
-    cv_begin(240, 144, C_BLACK);
-    for (i = 0; i < NB; i++)
-        cell(4 + (int32_t)(i % 4u) * 58, (int32_t)(i / 4u) * 21, 56, BTN_NAME[i], (ui.btn >> i) & 1u);
-    for (i = 0; i < NE; i++) {
-        int32_t x = 4 + (int32_t)(i % 4u) * 58, y = 88 + (int32_t)(i / 4u) * 28;
-        int lit = ui.turned_at[i] && now - ui.turned_at[i] < 300u;
-        cv_text(x, y, &FONT_XS, ENC_NAME[i], lit ? C_HI : C_GRAY);
-        int_text(ui.turns[i], t);
-        cv_text(x, y + 13, &FONT_XS, t, lit ? C_WHITE : C_DIM);
-    }
-    cv_blit(0, 36);
-    /* the keys, black above white: a held key fills to its velocity (amber), its pressure over that (white) */
-    cv_begin(240, 60, C_BLACK);
+    cv_blit(dx, 28 + dy);
+    /* the keys, black above white: a held key fills to its velocity, its pressure over that */
+    cv_begin(240, 60, bg);
     for (i = 0; i < 16u; i++)
-        key_cell(4 + (int32_t)i * 14, 14, 13, 14, WK[i], C_DIM);
+        key_cell(4 + (int32_t)i * 14, 14, 13, 14, WK[i], dim, fg, C_GRAY);
     for (i = 0; i < 11u; i++) {
         static const uint8_t AT[11] = {0, 1, 2, 4, 5, 7, 8, 9, 11, 12, 14};   /* the white key each one follows */
-        key_cell(4 + (int32_t)AT[i] * 14 + 8, 0, 11, 12, BK[i], C_LINE);
+        key_cell(4 + (int32_t)AT[i] * 14 + 8, 0, 11, 12, BK[i], set.glove ? C_GRAY : C_LINE, fg, C_GRAY);
     }
     octave_text(t);
-    cv_text(4, 36, &FONT_XS, "OCT", C_GRAY);
-    cv_text(30, 36, &FONT_XS, t, C_HI);
-    cv_text(64, 36, &FONT_XS, "PRESET", C_GRAY);
-    cv_text(112, 36, &FONT_XS, WAVE_NAME[set.wave], C_HI);
+    cv_text(4, 36, &FONT_XS, "OCT", dim);
+    cv_text(30, 36, &FONT_XS, t, hi);
+    if (set.locked && !set.wave) {
+        char kname[8];
+        note_name(60 + (int32_t)set.tonic, kname);
+        cv_text(64, 36, &FONT_XS, kname, hi);
+        text_cat(kname, " ");
+        cv_text(64 + (int32_t)text_w(&FONT_XS, kname), 36, &FONT_XS, MODE_NAME[set.mode], hi);
+    } else {
+        cv_text(64, 36, &FONT_XS, "FREE", dim);
+    }
+    if (set.mute)
+        cv_text(150, 36, &FONT_XS, "MUTE", hi);
+    if (set.pinch)
+        cv_text(186, 36, &FONT_XS, "PINCH", hi);
     if (midi_count) {                        /* the last MIDI message in, and where from */
         static const char *const PORT[NPORTS] = {"USB", "BLE", "TRS"};
         static const char HEX[] = "0123456789ABCDEF";
@@ -490,21 +740,21 @@ static void draw(void)
             h[3 * b + 1] = HEX[v & 15u];
             h[3 * b + 2] = b < 2u ? ' ' : 0;
         }
-        cv_text(4, 48, &FONT_XS, "MIDI IN", C_GRAY);
-        cv_text(52, 48, &FONT_XS, midi_last_port < NPORTS ? PORT[midi_last_port] : "", C_HI);
-        cv_text(82, 48, &FONT_XS, h, C_WHITE);
+        cv_text(4, 48, &FONT_XS, "MIDI IN", dim);
+        cv_text(52, 48, &FONT_XS, midi_last_port < NPORTS ? PORT[midi_last_port] : "", hi);
+        cv_text(82, 48, &FONT_XS, h, fg);
     }
-    cv_text(178, 36, &FONT_XS, "VOL", C_GRAY);
+    cv_text(178, 48, &FONT_XS, "VOL", dim);
     int_text((int32_t)pct, t);
     text_cat(t, "%");
-    cv_text(204, 36, &FONT_XS, t, C_HI);
+    cv_text(204, 48, &FONT_XS, vol11 > 10.0f ? "11" : t, vol11 > 10.0f ? red : hi);
     cv_blit(0, 180);
 }
 
 void app_ui_init(void)
 {
     touch_on(1);                             /* velocity and pressure: the keys' readings on */
-    lcd_fill(0, 0, 240, 240, C_BLACK);
+    lcd_fill(0, 0, 240, 240, set.glove ? C_WHITE : C_BLACK);
     ui.redraw = 1;
 }
 
@@ -534,6 +784,10 @@ void app_frame(void)
     }
     if (midi_count != last_midi) {
         last_midi = midi_count;
+        ui.redraw = 1;
+    }
+    if (ui.shake_until && now >= ui.shake_until) {   /* the shake is over: one last still frame */
+        ui.shake_until = 0;
         ui.redraw = 1;
     }
     if (pct != last_pct || (uint32_t)(plat_ble_connected() | plat_ble_device() << 1) != last_ble ||
@@ -579,21 +833,37 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "uni"))
         *got = eng_get(P_UNI) >= 0.5f;
     else if (!strcmp(what, "cut"))
-        *got = kpos[0];                      /* R2's placeholder macros, in steps of eleven */
+        *got = mp[2][0];                     /* R4 macro positions: FILTER & DRIVE is page 3 */
     else if (!strcmp(what, "reso"))
-        *got = kpos[1];
+        *got = mp[2][1];
     else if (!strcmp(what, "drv"))
-        *got = kpos[2];
+        *got = mp[2][3];
     else if (!strcmp(what, "fmode"))
-        *got = kpos[3] % 3;
+        *got = (int)fmode;
     else if (!strcmp(what, "chor"))
-        *got = fpos[0];                  /* R3: the FX page's four, EDIT held */
+        *got = mp[4][1];                     /* RIFF & FX is page 5 */
     else if (!strcmp(what, "del"))
-        *got = fpos[1];
+        *got = mp[4][2];
     else if (!strcmp(what, "rev"))
-        *got = fpos[2];
+        *got = mp[4][3];
     else if (!strcmp(what, "wah"))
-        *got = fpos[3];
+        *got = mp[3][1];
+    else if (!strcmp(what, "tempo"))
+        *got = (int)bpm;
+    else if (!strcmp(what, "page"))
+        *got = set.page;
+    else if (!strcmp(what, "lock"))
+        *got = set.locked;
+    else if (!strcmp(what, "mode"))
+        *got = set.mode;
+    else if (!strcmp(what, "tonic"))
+        *got = set.tonic;
+    else if (!strcmp(what, "mute"))
+        *got = set.mute;
+    else if (!strcmp(what, "pinch"))
+        *got = set.pinch;
+    else if (!strcmp(what, "glove"))
+        *got = set.glove;
     else if (!strcmp(what, "vol11"))
         *got = (int)(plat_master() * 11u / 4096u);   /* the house scale: 11 when the pot is at its end */
     else if (!strcmp(what, "vel"))           /* the last key's velocity and pressure */

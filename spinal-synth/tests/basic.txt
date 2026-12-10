@@ -1,11 +1,13 @@
-# The template in the host simulator: tools/build.py template --host, then
-#   template/build/host/template_host template/tests/basic.txt template/build/host
+# Spinal Synth in the host simulator: tools/build.py spinal-synth --host, then
+#   spinal-synth/build/host/spinal-synth_host spinal-synth/tests/basic.txt spinal-synth/build/host
 wait 600
 shot boot.png
+# the RIFF defaults: E minor pentatonic, locked. key 7 (F3+ = C5 raw... 60) snaps to B3 (59), and a
+# low key is one-finger: the fifth (66) strikes with it, so two notes go out over MIDI
 key 7 down
 wait 50
-expect note 60
-expect midi_out 1
+expect note 59
+expect midi_out 2
 shot key.png
 key 7 up
 wait 50
@@ -20,10 +22,10 @@ expect wave 1
 turn K3 3
 wait 300
 expect turns5 3
-press FX
+press PLAY
 wait 30
 shot controls.png
-release FX
+release PLAY
 tap SAVE
 wait 30
 expect dirty 0
@@ -58,7 +60,7 @@ expect live 0
 turn PRESET 1
 wait 60
 expect uni 0
-# RIFF: six poly voices at once
+# RIFF: six poly voices at once (chord keys share tones through the lock, the pool holds at six)
 key 0 down
 key 2 down
 key 4 down
@@ -81,7 +83,7 @@ wait 500
 expect live 0
 tap ARP
 wait 30
-said BUTTON ARP
+said PINCH ON
 # MASTER turned while a note plays: the gain glides, so no sample jumps further than the wave itself does
 midi 90 45 64
 wait 100
@@ -162,8 +164,10 @@ key 7 down
 wait 50
 key 7 up
 wait 50
-expect_out BLE 80 48 00
-expect_out BLE-DEV 80 48 00
+expect_out BLE 80 4E 00
+expect_out BLE 80 47 00
+expect_out BLE-DEV 80 4E 00
+expect_out BLE-DEV 80 47 00
 midi BLE-DEV 90 3C 64
 wait 20
 expect note 60
@@ -187,30 +191,36 @@ key 7 down
 wait 50
 key 7 up
 wait 50
-expect_out BLE-DEV 80 48 00
-expect_no_out BLE 80 48 00
+expect_out BLE-DEV 80 4E 00
+expect_out BLE-DEV 80 47 00
+expect_no_out BLE 80 47 00
 tap REC
 wait 100
 expect ble_dev 0
 expect room_ble_dev 0
-# R2: K1..K4 are the stack's basics until R4's pages: eleven steps apiece, and the filter
-# takes what the knobs give it even wide open and fully driven
-turn K1 -6
+# R4's pages: FILTER & DRIVE is page 3, reached by walking EDIT from HOME. Eleven steps apiece,
+# and the filter takes what the knobs give it even wide open and fully driven
+tap EDIT
+wait 30
+tap EDIT
+wait 60
+expect page 3
+spin K1 -6
 wait 60
 expect cut 3
-turn K3 5
+spin K4 5
 wait 60
 expect drv 11
-spin K4 1
-wait 60
+tap SEQ
+wait 40
 expect fmode 1
-spin K4 1
-wait 60
+tap SEQ
+wait 40
 expect fmode 2
-spin K4 1
-wait 60
+tap SEQ
+wait 40
 expect fmode 0
-turn K2 9
+spin K2 9
 wait 60
 expect reso 11
 peakreset
@@ -222,19 +232,21 @@ wait 600
 wavstop
 expect peak_db_max -1
 expect peak_db_min -30
-# R3: the FX page is EDIT held, the four macros; and the wall — past 11 stays musical
-press EDIT
-turn K1 3
+# R3: RIFF & FX is page 5. The wall: past 11 stays musical, never digital
+tap EDIT
+wait 30
+tap EDIT
 wait 60
-expect chor 6
-turn K2 4
+expect page 5
+spin K2 8
 wait 60
-expect del 6
-turn K3 5
+expect chor 11
+spin K3 9
 wait 60
-expect rev 7
-release EDIT
+expect del 11
+spin K4 9
 wait 60
+expect rev 11
 master 4096
 expect vol11 11
 peakreset
@@ -251,9 +263,7 @@ wait 700
 wavstop
 expect peak_db_max -0.2
 expect peak_db_min -18
-# FX zero and 10.0: the arena vanishes, the stack comes through dry
-press EDIT
-spin K1 -11
+# FX zero: the arena vanishes, the stack comes through dry
 spin K2 -11
 spin K3 -11
 spin K4 -11
@@ -261,9 +271,7 @@ wait 60
 expect chor 0
 expect del 0
 expect rev 0
-expect wah 0
 master 3724
-release EDIT
 peakreset
 wav null.wav
 key 12 down 100
@@ -272,3 +280,61 @@ key 12 up
 wait 500
 wavstop
 expect peak_db_max -1
+# R4: the hand and the promise. The lock is on at boot: E pentatonic, and the top of the board
+# keeps the low strings' company through the fifth
+expect lock 1
+expect tonic 4
+expect mode 0
+key 1 down
+wait 60
+expect note 64
+expect live 2
+key 1 up
+wait 400
+expect live 0
+key 5 down
+wait 60
+expect note 69
+key 5 up
+wait 400
+# the palm mute: the note is the pick's, not the finger's
+tap FX
+wait 40
+expect mute 1
+key 20 down
+wait 150
+expect note -1
+key 20 up
+wait 400
+expect live 0
+tap FX
+wait 40
+expect mute 0
+# TEMPO is page 5's K1: steps of fifteen from 80
+spin K1 2
+wait 60
+expect tempo 185
+# SMELL THE GLOVE: none more bright
+tap GLO
+wait 40
+expect glove 1
+shot glove.png
+tap GLO
+wait 40
+expect glove 0
+# the mode wheel and the key wheel
+tap ENV
+wait 40
+expect mode 1
+spin SELECT 3
+wait 40
+expect tonic 7
+# SPONTANEOUS COMBUSTION: every dial somewhere metal, the screen admits it
+tap LFO
+wait 80
+said COMBUSTION
+shot combust.png
+tap HOME
+wait 40
+expect page 1
+shot home.png

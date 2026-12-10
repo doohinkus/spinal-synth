@@ -49,6 +49,7 @@ float eng_get(uint8_t id);
 void eng_tempo(float bpm);                   /* LFO 1 rides this: a quarter's eighth in Hz */
 void eng_note_on(int32_t note, uint32_t vel);   /* MIDI note, velocity 0..127 */
 void eng_note_off(int32_t note);
+void eng_arm_pinch(void);                        /* R4: the next fresh strike gets the pinch harmonic squeal */
 void eng_all_off(void);                          /* panic: every envelope to release, now */
 int eng_live(void);                              /* voices sounding: the tests watch this at 6 + 3 */
 int eng_top_note(void);                          /* the note the player last struck (-1: none held) */

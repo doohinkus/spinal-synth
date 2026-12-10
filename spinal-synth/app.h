@@ -7,7 +7,7 @@
 #include "plat.h"
 
 #define APP_NAME "SPINAL SYNTH"
-#define APP_SPLASH_RGB RGB(242, 120, 72)
+#define APP_SPLASH_RGB RGB(235, 235, 235)   /* the logo splash's white field: red is eleven's alone */
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */
 #define APP_TOUCH                        /* velocity and pressure from the keys (lib/touch.h) */
 #define APP_BTDEV                        /* Bluetooth MIDI devices (lib/btdev.h) */

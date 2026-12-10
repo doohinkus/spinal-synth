@@ -42,6 +42,8 @@ typedef struct {
     uint8_t e2st;                       /* R2 0 attack, 1 decay, 2 done */
     uint32_t rnd;                       /* R2 the Exploding Drummer's noise state */
     int16_t nlen;                       /* R2 the burst's samples left (~3 ms at the strike) */
+    uint8_t pinch;                      /* R4 the pinch harmonic: armed for this strike, riding the 3rd partial */
+    float penv;                         /* R4 its own quick envelope */
 } voice_t;
 
 static voice_t vs[NK];
@@ -51,6 +53,7 @@ static int32_t held[NK];                /* the struck notes, in order: the top o
 static int nheld;
 static uint8_t uni_on;                  /* Big Bottom as the render last saw it */
 static float gain_now;                  /* MASTER, glided: no step at a block's edge */
+static uint8_t arm_pinch;               /* R4 the pinch is armed until one fresh strike spends it */
 static float lfo1_hz = 140.0f / 120.0f;   /* LFO 1's sweep: one cycle to the half note (140 bpm until the app says else) */
 static float bpm_now = 140.0f;            /* the tempo the delay taps off */
 static float lph1, lph2;                /* LFO 1 (wah, tempo) and LFO 2 (vibrato/growl, audio-rate) phases */
@@ -123,6 +126,7 @@ void eng_init(void)
     nheld = 0;
     gain_now = 0.0f;
     lph1 = lph2 = sh_val = 0.0f;
+    arm_pinch = 0;
     ch_p = dl_p = dr_p = ap1_p = ap2_p = 0u;
     ch_lfo = dl_lp = dr_lp = 0.0f;
     cb_lp[0] = cb_lp[1] = cb_lp[2] = cb_lp[3] = 0.0f;
@@ -198,7 +202,14 @@ static void voice_strike(voice_t *v, int32_t note, uint32_t vel, int glide)
     v->e2a = 1.0f / (5.0e-3f * SR);     /* 5 ms to the top */
     v->nlen = 132;                       /* the burst: 3 ms, its loudness decided by velocity at play */
     v->rnd = (uint32_t)note * 2654435761u + v->age * 40503u + 12345u;
+    if (!glide) {                        /* a fresh strike spends the armed pinch; a legato one rides on */
+        v->pinch = arm_pinch;
+        v->penv = arm_pinch ? 0.85f + 0.15f * v->vel : 0.0f;
+        arm_pinch = 0;
+    }
 }
+
+void eng_arm_pinch(void) { arm_pinch = 1; }
 
 /* the struck note that rules the unison: the top of the held list */
 static int32_t top_note(void) { return nheld ? held[nheld - 1] : -1; }
@@ -450,6 +461,13 @@ void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 v->ps -= 1.0f;
             x = voice_stack(v, voice_sample(v, pp), pp, wah);
             mix += x * v->env * v->vel;
+            if (v->pinch) {                /* R4 the pinch: the third partial, its own quick life, over the stack */
+                v->penv -= v->penv * 5.0e-4f + 3.0e-6f;
+                if (v->penv < 1.0f / 4096.0f)
+                    v->pinch = 0;
+                else
+                    mix += fm_sin_turns(3.0f * v->p1) * v->penv * v->env * 0.45f;
+            }
         }
         gain_now += (gain - gain_now) * 2.0e-3f;        /* ~5 ms: turning MASTER does not click */
         {   /* -------------------------------------- the arena (R3) --------------------------------
