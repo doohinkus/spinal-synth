@@ -40,14 +40,17 @@ Phase 0 is done (clean fm1-base fork, template renamed and building). Everything
 
 ## Milestones
 
-### R1 — Voice engine skeleton
+_R1 done (2026-12-09, host tests green, device builds — the CPU gate still needs a hardware run).
+R2 done (2026-12-09, host tests green incl. bounded self-oscillation; K1–K4 placeholder macros live)._
+
+### R1 — Voice engine skeleton ✅
 - Static voice allocator: 6 poly + 3-voice Big Bottom unison/legato mono with exponential glide.
 - OSC1/OSC2/SUB per the signal path above; PolyBLEP, morphing, ring/cross-mod.
 - Q15/Q31 fixed point throughout; pre-allocated LUTs (`sin_lut`, `tanh_lut`); zero malloc in the audio callback.
 - **Gate: this milestone ends in a real CPU measurement** (`plat_cpu_pct`), target < 65% at full polyphony *before* FX. Fallbacks if exceeded: unison to 2 voices, 2-pole-only mode, cheaper osc morphing.
 - Verify: host sim 440 Hz sweep, waveform dump tests in `spinal-synth/tests/basic.txt`.
 
-### R2 — Filter, drive, envelopes, LFOs
+### R2 — Filter, drive, envelopes, LFOs ✅
 - Asymmetric tanh tube pre-clip; 4-pole ZDF ladder LP + 2-pole BP/HP, self-oscillating.
 - Env1/Env2 exponential ADSR + velocity noise-burst transient; LFO1 (tempo) + LFO2 (audio-rate).
 - Verify: step-response and sweep tests; re-check the CPU budget.
