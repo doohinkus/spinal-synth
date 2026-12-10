@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "spinal-synth",
+  "name": "Spinal Synth",
+  "author": "w33tSnx",
+  "license": "MPL-2.0",
+  "tagline": "a metal riff machine for the FM-1: turned up to 11",
+  "description": "Spinal Synth is a metal riff machine for the FM-1: mono lead with one-finger power chords, palm-mute and pinch-harmonic toggles, and gallop drums that follow you. Lock a key and mode and no note is wrong. The volume goes up to 11.",
+  "tags": ["synth", "drum-machine"],
+  "install": "https://doohinkus.github.io/spinal-synth/install/",
+  "site": "https://doohinkus.github.io/spinal-synth/",
+  "source": "https://github.com/doohinkus/spinal-synth",
+  "screenshot": "docs/img/screen-playing.png",
+  "hardware": {
+    "models": ["FM-1"],
+    "flash": ["856014", "B36014"],
+    "features": ["bluetooth-midi", "bluetooth-midi-devices", "usb-audio-in", "usb-audio-out", "velocity", "pressure", "screen-reader", "companion"]
+  },
+  "credits": "Built on Charles Vestal's fm1-base."
+}
