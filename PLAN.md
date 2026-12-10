@@ -79,6 +79,11 @@ EDIT-held FX page is a placeholder for R4's RIFF & FX page; FX tap tempo at 140 
 - USB / TRS / BLE MIDI CC maps (the base already has the transports; only the maps are new).
 - Rewrite `spinal-synth/docs/MANUAL.md`, `site/landing.md`, `words.tsv`; device build → `SPINAL.fwsc`, install, hardware pass on a real FM-1.
 
+### R7 — The play page (added 2026-12-09; references: the Felucca rainbow try-page, CoralFlower's play) — ✅ first pass
+- The emulator page themed for the app in the fork's own `web/emu/index.html` (the theme block is marked fork-local): Departure Mono (SIL OFL 1.1 — full woff2, its licence file, FROM.txt sha256 provenance, LICENSING.md row) on the panel SVG and the page; none-more-black tokens with **red as the only accent** (Switch-on gate, lit buttons, focus rings); the LCD in a red-glow frame; a visible keyboard-hint strip for the shortcuts the page already had; a credit footer. Verified in the browser: font loads, the panel goes live (the lock flag lights SEL red), 1% of the computer's time.
+- To serve: `python3 -m http.server 8123 -d spinal-synth/build`, then `http://127.0.0.1:8123/emu/` — `build/`, not `build/emu/`, or `../fonts` misses.
+- Later inside R7: a pixel favicon (the flame), the thrash logo as the page's header mark (rides with R4's sprite pass), and the site landing page in the same language.
+
 ## Platform constraints (verified — the app must live inside these)
 
 - All hardware access goes through `plat.h` (fm1-base). No direct register work in the app; no new HAL.
