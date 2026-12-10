@@ -13,9 +13,10 @@ A palm-mute toggle and a pinch-harmonic button get you from chord to riff.
 Gallop and d-beat drums follow your tempo. Every macro reads 0.0–11.0 and the
 master volume goes up to **11** ("one louder").
 
-The look: strict 1-bit black-and-white pixel art — a burning candle that is the
-volume meter (it goes to 11 and the flame is above the nine), a drum kit with a
-tombstone for every buried patch, and one red flash only when you cross ten.
+The look: strict 1-bit black-and-white pixel art — a thrash logo for the
+splash, a burning candle that is the volume meter (it goes to 11 and the flame
+is above the nine), a drum kit with a tombstone for every buried patch, and one
+red flash only when you cross ten.
 
 ## Status
 

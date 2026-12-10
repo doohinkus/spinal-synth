@@ -2,7 +2,7 @@
 
 The metal riff machine for the FM-1: mono lead, one-finger power chords, palm-mute and pinch-harmonic toggles,
 gallop drums that follow you, a key-and-mode lock so no note is wrong, and a master volume that goes up to 11.
-Strict 1-bit black-and-white pixel art — the candle meter that goes to 11, the drum kit and its tombstones
+Strict 1-bit black-and-white pixel art — the thrash logo splash, the candle meter that goes to 11, the drum kit and its tombstones
 (see `docs/img/references/`) — with a *SMELL THE GLOVE* inverted mode and one red flash past ten.
 See the repo-root [PLAN.md](../PLAN.md) for the engine and milestones.
 
