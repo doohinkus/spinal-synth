@@ -1,7 +1,10 @@
 # Spinal Synth in the host simulator: tools/build.py spinal-synth --host, then
 #   spinal-synth/build/host/spinal-synth_host spinal-synth/tests/basic.txt spinal-synth/build/host
-wait 600
-shot boot.png
+wait 400
+expect splash 1
+shot splash.png
+wait 1700
+expect splash 0
 # the RIFF defaults: E minor pentatonic, locked. key 7 (F3+ = C5 raw... 60) snaps to B3 (59), and a
 # low key is one-finger: the fifth (66) strikes with it, so two notes go out over MIDI
 key 7 down

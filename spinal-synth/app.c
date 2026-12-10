@@ -11,6 +11,7 @@
  * build (device/unity.c, host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 #include "dsp/engine.h"
+#include "splash.h"
 
 #define SET_MAGIC 0x53504E32u            /* "SPN2": the settings record; another magic loads defaults */
 typedef struct {
@@ -256,8 +257,10 @@ static struct {
     uint32_t down_t[NKEYS];              /* R4 when each key fell: the palm mute's gate starts there */
     uint8_t gated[NKEYS];                /* R4 its note already let go while the key still holds */
     uint32_t shake_until;                /* R4 the past-11 and combustion shake, over at this ms */
+    uint32_t splash_until;               /* R7 the Stonehenge splash holds the screen until this ms (0: gone) */
     uint8_t redraw;
 } ui;
+#define SPLASH_MS 2000u
 
 static void text_cat(char *d, const char *s)
 {
@@ -620,8 +623,7 @@ static const uint16_t FLAME[2][12] = {
     { 0x0040u, 0x00E0u, 0x0150u, 0x02F8u, 0x07F0u, 0x0FFCu, 0x0FFEu, 0x0FFCu, 0x07F8u, 0x03C0u, 0x0180u, 0x0040u },
 };
 
-static void key_cell(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t k, uint16_t off, uint16_t hit, uint16_t prs_c)
-{
+static void key_cell(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t k, uint16_t off, uint16_t hit, uint16_t prs_c){
     int32_t v, p;
     cv_rect(x, y, w, h, off);
     if (!(ui.keys >> k & 1u))
@@ -636,6 +638,7 @@ static void key_cell(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t k, uin
 static void draw(void)
 {
     char t[24];
+    ui.splash_until = 0;                        /* the UI is on the screen: the splash is done */
     int32_t note = voice_note;
     uint32_t i, now = plat_ms(), pct = plat_master() * 100u / 4096u;
     uint16_t bg = set.glove ? C_WHITE : C_BLACK;         /* SMELL THE GLOVE: none more bright */
@@ -751,17 +754,47 @@ static void draw(void)
     cv_blit(0, 180);
 }
 
+/* R4/R7 the splash: the Stonehenge scene (splash.h, from art/png2splash.py). White runs
+ * painted down the screen in twenty-row bands; it holds for SPLASH_MS, and anything the
+ * player does sooner (a key, a message) hands the screen to the UI, which is fine: they're here. */
+static void splash_show(void)
+{
+    int32_t band, y, x;
+    for (band = 0; band < SPLASH_H; band += 20) {
+        cv_begin(240, 20, C_BLACK);
+        for (y = band; y < band + 20; y++) {
+            x = 0;
+            while (x < SPLASH_W) {
+                int32_t run;
+                if (!(SPLASH_BITS[y][x >> 3] >> (7 - (x & 7)) & 1u)) {
+                    x++;
+                    continue;
+                }
+                for (run = 0; x + run < SPLASH_W && (SPLASH_BITS[y][x + run >> 3] >> (7 - ((x + run) & 7)) & 1u); run++);
+                cv_rect(x, y - band, run, 1, C_WHITE);
+                x += run;
+            }
+        }
+        cv_blit(0, band);
+    }
+}
+
 void app_ui_init(void)
 {
     touch_on(1);                             /* velocity and pressure: the keys' readings on */
-    lcd_fill(0, 0, 240, 240, set.glove ? C_WHITE : C_BLACK);
-    ui.redraw = 1;
+    lcd_fill(0, 0, 240, 240, C_BLACK);
+    splash_show();                           /* the stones: held until SPLASH_MS, the UI takes over after */
+    ui.splash_until = plat_ms() + SPLASH_MS;
 }
 
 void app_frame(void)
 {
     static uint32_t last_pct, lit_until, last_ble, last_midi;
     uint32_t i, now = plat_ms(), pct = plat_master() * 100u / 4096u;
+    if (ui.splash_until && now >= ui.splash_until) {   /* the stones gave way: paint the UI */
+        ui.splash_until = 0;
+        ui.redraw = 1;
+    }
     input();
     speak();
     for (i = 0; i < NE; i++)                 /* an encoder's light goes out */
@@ -799,6 +832,7 @@ void app_frame(void)
         ui.redraw = 1;
     }
     if (ui.redraw) {
+        if (ui.splash_until) return;           /* the stones hold the screen; the UI paints when they leave */
         ui.redraw = 0;
         draw();
     }
@@ -832,6 +866,8 @@ int app_expect(const char *what, int *got)
         *got = eng_live();
     else if (!strcmp(what, "uni"))
         *got = eng_get(P_UNI) >= 0.5f;
+    else if (!strcmp(what, "splash"))
+        *got = ui.splash_until != 0;            /* the stones still own the screen */
     else if (!strcmp(what, "cut"))
         *got = mp[2][0];                     /* R4 macro positions: FILTER & DRIVE is page 3 */
     else if (!strcmp(what, "reso"))
