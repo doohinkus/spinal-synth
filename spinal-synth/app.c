@@ -7,11 +7,14 @@
  * the candle on the right going to eleven with the flame above the nine, and the filter mode on
  * SEQ. MIDI in plays it, every note out goes to USB and Bluetooth. REC is Bluetooth (held a
  * second: off/on; pressed: a device), SAVE keeps the settings, OCT-/OCT+ the octave, PRESET
- * RIFF/BOTTOM. The keys are struck with velocity and pressure (lib/touch.h). Part of the unity
- * build (device/unity.c, host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
+ * RIFF/BOTTOM. Turn the pot past ten and the stones come down (past11.h). The keys are struck
+ * with velocity and pressure (lib/touch.h). Part of the unity build (device/unity.c,
+ * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 #include "dsp/engine.h"
 #include "splash.h"
+#include "candle.h"
+#include "past11.h"
 
 #define SET_MAGIC 0x53504E32u            /* "SPN2": the settings record; another magic loads defaults */
 typedef struct {
@@ -257,6 +260,9 @@ static struct {
     uint32_t down_t[NKEYS];              /* R4 when each key fell: the palm mute's gate starts there */
     uint8_t gated[NKEYS];                /* R4 its note already let go while the key still holds */
     uint32_t shake_until;                /* R4 the past-11 and combustion shake, over at this ms */
+    uint32_t modal_until;                /* R4 past eleven: the stones are coming down until this ms (0: standing) */
+    int32_t modal_frame;                 /* which pose is up (PAST_BITS' row) */
+    uint8_t modal_hot;                   /* it has fired at eleven: only the pot coming back off the top rearms it */
     uint32_t splash_until;               /* R7 the Stonehenge splash holds the screen until this ms (0: gone) */
     uint8_t redraw;
 } ui;
@@ -617,11 +623,43 @@ static void input(void)
 
 void app_input_only(void) { input(); }
 
-/* R4 the flame: 12 x 12, two frames, the reference's candle tip */
-static const uint16_t FLAME[2][12] = {
-    { 0x0080u, 0x00C0u, 0x01A0u, 0x0370u, 0x07F8u, 0x0FFCu, 0x0FFEu, 0x0FF8u, 0x07F0u, 0x03E0u, 0x01C0u, 0x0080u },
-    { 0x0040u, 0x00E0u, 0x0150u, 0x02F8u, 0x07F0u, 0x0FFCu, 0x0FFEu, 0x0FFCu, 0x07F8u, 0x03C0u, 0x0180u, 0x0040u },
-};
+/* one row of a 1-bit mask (MSB is the left pixel) as runs of ink */
+static void bits_row(int32_t x, int32_t y, uint8_t bits, uint16_t c)
+{
+    int32_t b = 0;
+    while (b < 8) {
+        int32_t s;
+        while (b < 8 && !(bits >> (7 - b) & 1u))
+            b++;
+        s = b;
+        while (b < 8 && (bits >> (7 - b) & 1u))
+            b++;
+        if (b > s)
+            cv_rect(x + s, y, b - s, 1, c);
+    }
+}
+
+/* R4 the stage past eleven: one pose of past11.h, already at panel scale */
+static void past_stage(int32_t x0, int32_t y0, int32_t f, uint16_t c)
+{
+    int32_t y, b;
+    for (y = 0; y < PAST_H; y++)
+        for (b = 0; b < PAST_W / 8; b++)
+            if (PAST_BITS[f][y][b])
+                bits_row(x0 + 8 * b, y0 + y, PAST_BITS[f][y][b], c);
+}
+
+/* which pose is showing t ms into the collapse (the tag's own dwell: hold, lift, drop, dust) */
+static int32_t past_frame(uint32_t t)
+{
+    int32_t i;
+    for (i = 0; i + 1 < PAST_FRAMES; i++) {
+        if (t < PAST_MS[i])
+            return i;
+        t -= PAST_MS[i];
+    }
+    return PAST_FRAMES - 1;
+}
 
 static void key_cell(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t k, uint16_t off, uint16_t hit, uint16_t prs_c){
     int32_t v, p;
@@ -658,80 +696,83 @@ static void draw(void)
     /* the header: the page, or a message for a moment; the note and the 11 on the right */
     cv_begin(240, 28, bg);
     if (now < ui.msg_until) {
-        int32_t x = cv_text(6, 4, &FONT_B, ui.msg[0], fg);
-        cv_text(x + 6, 4, &FONT_B, ui.msg[1], vol11 > 10.0f ? red : hi);
+        int32_t x = cv_text(6 + dx, 4 + dy, &FONT_B, ui.msg[0], fg);
+        cv_text(x + 6, 4 + dy, &FONT_B, ui.msg[1], vol11 > 10.0f ? red : hi);
     } else {
-        cv_text(6, 4, &FONT_XS, PAGE_NAME[set.page - 1], dim);
-        cv_text(6, 13, &FONT_XS, WAVE_NAME[set.wave], dim);
+        if (ui.modal_until)
+            cv_text(6 + dx, 4 + dy, &FONT_B, "ONE LOUDER", fg);      /* the caption; the meter keeps the red */
+        else {
+            cv_text(6 + dx, 4 + dy, &FONT_XS, PAGE_NAME[set.page - 1], dim);
+            cv_text(6 + dx, 13 + dy, &FONT_XS, WAVE_NAME[set.wave], dim);
+        }
         if (note >= 0) {
             note_name(note, t);
             i = 234 - text_w(&FONT_B, t);
-            cv_text((int32_t)i, 6, &FONT_B, t, hi);
+            cv_text((int32_t)i + dx, 6 + dy, &FONT_B, t, hi);
         }
     }
     if (vol11 > 10.0f)
-        cv_text(234 - text_w(&FONT_XS, "11"), 4, &FONT_XS, "11", red);
+        cv_text(234 - text_w(&FONT_XS, "11") + dx, 4 + dy, &FONT_XS, "11", red);
     cv_blit(0, 0);
-    /* the body: four macros left, the candle right */
+    /* the body: four macros left, the candle right — or the stones coming down, which is all there is */
     cv_begin(240, 152, bg);
-    for (i = 0; i < 4u; i++) {
-        int32_t y = 6 + (int32_t)i * 36, p = mp[set.page - 1][i];
-        cv_text(6, y, &FONT_XS, MAC_NAME[set.page - 1][i], dim);
-        cv_rect(6, y + 14, 120, 12, dim);
-        if (p > 0)
-            cv_rect(6, y + 14, (120 * p + 5) / 11, 12, p >= 11 ? red : hi);
-        int_text(p, t);
-        cv_text(130 - text_w(&FONT_XS, t), y + 2, &FONT_XS, t, p >= 11 ? red : fg);
-    }
-    /* the candle: the house meter. Ten stones of wax, a tick scale, and the flame above the nine */
-    {
-        int32_t cx = 176, base = 146, seg = 11, hgt = 11 * seg, c;
-        cv_rect(cx, base - hgt, 20, hgt, dim);                       /* the wax */
-        c = (int32_t)(vol11 < 0.0f ? 0.0f : vol11 > 11.0f ? 11.0f : vol11);
-        if (c > 11)
-            c = 11;
-        if (c > 0)
-            cv_rect(cx + 2, base - c * seg, 16, c * seg - 2, c > 10 ? red : hi);
-        for (i = 0; i <= 9u; i++)                                    /* the numerals' ticks, every other */
-            cv_rect(cx - 8, base - (int32_t)(i + 1) * seg, i % 2u ? 4 : 7, 1, dim);
-        cv_text(cx - 14, base - 11 * seg + 2, &FONT_XS, "5", dim);
-        if (vol11 >= 9.0f) {                                         /* and the flame */
-            uint32_t fr = vol11 > 10.0f ? (now / 90u) & 1u : 0u;
-            uint16_t fc = vol11 > 10.0f ? red : hi;
-            for (i = 0; i < 12u; i++) {
-                uint32_t row = FLAME[fr][i];
-                int32_t b;
-                for (b = 0; b < 12; b++)
-                    if (row >> b & 1u)
-                        cv_rect(cx + 2 * (11 - b), base - hgt - 24 + 2 * i, 2, 2, fc);
+    if (ui.modal_until) {
+        past_stage((240 - PAST_W) / 2, 0, ui.modal_frame, fg);
+    } else {
+        for (i = 0; i < 4u; i++) {
+            int32_t y = 6 + (int32_t)i * 36 + dy, p = mp[set.page - 1][i];
+            cv_text(6 + dx, y, &FONT_XS, MAC_NAME[set.page - 1][i], dim);
+            cv_rect(6 + dx, y + 14, 120, 12, dim);
+            if (p > 0)
+                cv_rect(6 + dx, y + 14, (120 * p + 5) / 11, 12, p >= 11 ? red : hi);
+            int_text(p, t);
+            cv_text(130 - text_w(&FONT_XS, t) + dx, y + 2, &FONT_XS, t, p >= 11 ? red : fg);
+        }
+        /* the candle: the house meter. Ten stones of wax with their scale, and the flame above the nine */
+        {
+            int32_t cx = 176 + dx, base = 146, seg = 11, c, y, b;
+            c = (int32_t)(vol11 < 0.0f ? 0.0f : vol11 > 11.0f ? 11.0f : vol11);
+            for (y = 0; y < CANDLE_H; y++) {                           /* one mask, a colour per row */
+                uint16_t col = (y < base - c * seg || (y >= base && !c)) ? dim : c > 10 ? red : hi;
+                for (b = 0; b < CANDLE_W / 8; b++)
+                    if (WAX_BITS[y][b])
+                        bits_row(cx - 5 + 8 * b, y + dy, WAX_BITS[y][b], col);
+            }
+            if (vol11 >= 9.0f) {                                       /* and the flame */
+                uint32_t fr = (now / 90u) % FLAME_FRAMES;
+                uint16_t fc = vol11 > 10.0f ? red : hi;
+                for (y = 0; y < FLAME_H; y++)
+                    for (b = 0; b < CANDLE_W / 8; b++)
+                        if (FLAME_BITS[fr][y][b])
+                            bits_row(cx - 5 + 8 * b, y + dy, FLAME_BITS[fr][y][b], fc);
             }
         }
     }
-    cv_blit(dx, 28 + dy);
+    cv_blit(0, 28);
     /* the keys, black above white: a held key fills to its velocity, its pressure over that */
     cv_begin(240, 60, bg);
     for (i = 0; i < 16u; i++)
-        key_cell(4 + (int32_t)i * 14, 14, 13, 14, WK[i], dim, fg, C_GRAY);
+        key_cell(4 + dx + (int32_t)i * 14, 14 + dy, 13, 14, WK[i], dim, fg, C_GRAY);
     for (i = 0; i < 11u; i++) {
         static const uint8_t AT[11] = {0, 1, 2, 4, 5, 7, 8, 9, 11, 12, 14};   /* the white key each one follows */
-        key_cell(4 + (int32_t)AT[i] * 14 + 8, 0, 11, 12, BK[i], set.glove ? C_GRAY : C_LINE, fg, C_GRAY);
+        key_cell(4 + dx + (int32_t)AT[i] * 14 + 8, dy, 11, 12, BK[i], set.glove ? C_GRAY : C_LINE, fg, C_GRAY);
     }
     octave_text(t);
-    cv_text(4, 36, &FONT_XS, "OCT", dim);
-    cv_text(30, 36, &FONT_XS, t, hi);
+    cv_text(4 + dx, 36 + dy, &FONT_XS, "OCT", dim);
+    cv_text(30 + dx, 36 + dy, &FONT_XS, t, hi);
     if (set.locked && !set.wave) {
         char kname[8];
         note_name(60 + (int32_t)set.tonic, kname);
-        cv_text(64, 36, &FONT_XS, kname, hi);
+        cv_text(64 + dx, 36 + dy, &FONT_XS, kname, hi);
         text_cat(kname, " ");
-        cv_text(64 + (int32_t)text_w(&FONT_XS, kname), 36, &FONT_XS, MODE_NAME[set.mode], hi);
+        cv_text(64 + dx + (int32_t)text_w(&FONT_XS, kname), 36 + dy, &FONT_XS, MODE_NAME[set.mode], hi);
     } else {
-        cv_text(64, 36, &FONT_XS, "FREE", dim);
+        cv_text(64 + dx, 36 + dy, &FONT_XS, "FREE", dim);
     }
     if (set.mute)
-        cv_text(150, 36, &FONT_XS, "MUTE", hi);
+        cv_text(150 + dx, 36 + dy, &FONT_XS, "MUTE", hi);
     if (set.pinch)
-        cv_text(186, 36, &FONT_XS, "PINCH", hi);
+        cv_text(186 + dx, 36 + dy, &FONT_XS, "PINCH", hi);
     if (midi_count) {                        /* the last MIDI message in, and where from */
         static const char *const PORT[NPORTS] = {"USB", "BLE", "TRS"};
         static const char HEX[] = "0123456789ABCDEF";
@@ -743,14 +784,14 @@ static void draw(void)
             h[3 * b + 1] = HEX[v & 15u];
             h[3 * b + 2] = b < 2u ? ' ' : 0;
         }
-        cv_text(4, 48, &FONT_XS, "MIDI IN", dim);
-        cv_text(52, 48, &FONT_XS, midi_last_port < NPORTS ? PORT[midi_last_port] : "", hi);
-        cv_text(82, 48, &FONT_XS, h, fg);
+        cv_text(4 + dx, 48 + dy, &FONT_XS, "MIDI IN", dim);
+        cv_text(52 + dx, 48 + dy, &FONT_XS, midi_last_port < NPORTS ? PORT[midi_last_port] : "", hi);
+        cv_text(82 + dx, 48 + dy, &FONT_XS, h, fg);
     }
-    cv_text(178, 48, &FONT_XS, "VOL", dim);
+    cv_text(178 + dx, 48 + dy, &FONT_XS, "VOL", dim);
     int_text((int32_t)pct, t);
     text_cat(t, "%");
-    cv_text(204, 48, &FONT_XS, vol11 > 10.0f ? "11" : t, vol11 > 10.0f ? red : hi);
+    cv_text(204 + dx, 48 + dy, &FONT_XS, vol11 > 10.0f ? "11" : t, vol11 > 10.0f ? red : hi);
     cv_blit(0, 180);
 }
 
@@ -796,6 +837,30 @@ void app_frame(void)
         ui.redraw = 1;
     }
     input();
+    /* R4 eleven: the pot crossing past ten brings the stones down, once. Only backing the pot off
+     * the top rearms them, so riding eleven shakes the dust rather than replaying the gag. */
+    {
+        uint32_t m = plat_master();
+        if (m > 3723u && !ui.modal_hot) {                 /* 3724 of 4096 is 10.0 on the house scale */
+            ui.modal_hot = 1;
+            ui.modal_until = now + PAST_TOTAL_MS;
+            ui.modal_frame = -1;
+            app_say("ONE LOUDER", "");
+        } else if (m < 3538u)                            /* and 9.5 has been reached again */
+            ui.modal_hot = 0;
+        if (ui.modal_until) {
+            if (now >= ui.modal_until) {
+                ui.modal_until = 0;
+                ui.redraw = 1;                           /* the dust settles: the meters come back */
+            } else {
+                int32_t f = past_frame(PAST_TOTAL_MS - (ui.modal_until - now));
+                if (f != ui.modal_frame) {               /* one redraw a pose, not one a frame */
+                    ui.modal_frame = f;
+                    ui.redraw = 1;
+                }
+            }
+        }
+    }
     speak();
     for (i = 0; i < NE; i++)                 /* an encoder's light goes out */
         if (ui.turned_at[i] && now - ui.turned_at[i] < 400u && now > lit_until)
@@ -902,6 +967,10 @@ int app_expect(const char *what, int *got)
         *got = set.glove;
     else if (!strcmp(what, "vol11"))
         *got = (int)(plat_master() * 11u / 4096u);   /* the house scale: 11 when the pot is at its end */
+    else if (!strcmp(what, "modal"))
+        *got = ui.modal_until != 0;                   /* the stones are coming down over the screen */
+    else if (!strcmp(what, "modalf"))
+        *got = ui.modal_until ? ui.modal_frame + 1 : 0;   /* which pose is up: 1 .. 4, 0 none */
     else if (!strcmp(what, "vel"))           /* the last key's velocity and pressure */
         *got = ui.vel[ui.last_key];
     else if (!strcmp(what, "prs"))

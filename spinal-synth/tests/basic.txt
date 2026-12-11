@@ -341,3 +341,35 @@ tap HOME
 wait 40
 expect page 1
 shot home.png
+# past eleven: the stones come down over the screen, once, and the dust settles back to the meters
+master 2000
+wait 60
+expect modal 0
+master 4096
+wait 60
+expect modal 1
+expect modalf 1
+shot past11-1.png
+wait 250
+expect modalf 2
+shot past11-2.png
+wait 170
+expect modalf 3
+shot past11-3.png
+wait 95
+expect modalf 4
+shot past11-4.png
+wait 420
+expect modal 0
+# riding eleven does not replay the gag: only the pot coming back off the top rearms it
+master 4000
+wait 60
+expect modal 0
+master 2000
+wait 60
+master 4096
+wait 60
+expect modal 1
+master 2000
+wait 1100
+expect modal 0
