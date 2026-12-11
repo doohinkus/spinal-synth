@@ -39,3 +39,8 @@ void app_say(const char *a, const char *b);   /* a short message on the screen a
 /* the host simulator's checks (host/plat_host.c "expect"): octave, wave, note (-1 none), dirty, turnsN */
 #define APP_HOST_EXPECT
 int app_expect(const char *what, int *got);
+
+/* the host simulator's own script words (host/plat_host.c "the app's own commands"): R5's grid, so
+ * the grammar is tested through the same header the firmware runs. The whole line is plat_host_line. */
+#define APP_HOST_CMD
+int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d);

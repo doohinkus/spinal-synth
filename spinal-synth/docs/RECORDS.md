@@ -27,24 +27,34 @@ free bytes (data windows vs the `fm1.toml resources =` partition).
 
 ## The format, text and binary
 
-`tracks/NN-name.txt` is the source of truth (text, reviewable, diffable), grammar sketched:
+`tracks/NN-name.txt` is the source of truth (text, reviewable, diffable). **The grammar is decided**
+(2026-12-10, R5's first slice): positional, one token per step, always sixty-four, canonical flag
+order, and it is implemented once in `spinal-synth/riff.h` (`riff_parse` / `riff_format`), tested in
+`spinal-synth/tests/riff_test.c` and in the simulator (`tests/basic.txt`, `riff` / `riff_eq` /
+`expect riff_*`). `tools/track.py` and `store/make.html` mirror that file; they do not invent a second rule.
 
 ```
 NAME    SMOKED E STORM
 TEMPO   168
 SWING   0.55
-LOCK    E HARM MIN
+LOCK    E HARM MIN            (or LOCK OFF)
+BARS    2                     the loop's length in bars; the grid is still 64 steps of sixteenths
+DRUMS   GALLOP                a named auto pattern (NONE / PUNK / GALLOP / D-BEAT), following TEMPO
 BAND    CRUNCH 9 SUSTAIN 2 SHRED 3 VOLUME 11 MODE LADDER PAGE3 3,4,6,11 ...
-BARS    2
-# 64 steps over BARS bars: . rest | 1..7 degree | ^ tie | r3 ratchet | m palm mute
-STEPS   1 1m 1 3^ r2:5 . 7 6m ...
+# 64 tokens, one per step: pitch [ratchet] [mute] [tie] [accent]
+STEPS   1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2 ...
 ```
 
+- pitch: `.` rest, `1`..`7` a degree of the locked scale, `C4` / `F#3` / `Bb2` an absolute note (one
+  octave digit, so `C4r3` never reads as an octave of forty-three)
+- articulation: `r2` `r3` `r4` ratchet, `m` palm mute, `^` tie, `>` accent — written in that order,
+  so a riff typed any way is one text after a pass; a rest carries none (`.m` is refused, with the
+  step it broke on)
 - `tools/track.py` builds `build/records/NN-name.spn`: header + packed tune + band + cover + CRC32.
-- `tools/crate.py` is the same crate exchange from the command line (list/put/del over USB-MIDI sysex) and
-  serves as the simulator tests' reference — mirroring how the base treats its own tools as test oracle.
-- **Decision pulled into R5:** the step-grid data must round-trip to/from this text grammar (no bespoke
-  internal encoding that can't serialize).
+- `tools/crate.py` is the same crate exchange from the command line (list/put/del over USB-MIDI sysex)
+  and serves as the simulator tests' reference — mirroring how the base treats its own tools as test oracle.
+- **Decided in R5:** the step-grid data round-trips to/from this text grammar (no bespoke internal
+  encoding that can't serialize) — the grid is 64 × {pitch, art}, 128 bytes, and every bit of it is sayable.
 
 ## On the FM-1
 
@@ -75,6 +85,8 @@ STEPS   1 1m 1 3^ r2:5 . 7 6m ...
 
 ## Open questions
 
-- R5: does the step grid want per-step articulation beyond ratchet/mute? (decide once, it's in the format forever)
+- ~~R5: does the step grid want per-step articulation beyond ratchet/mute?~~ Decided with the grammar
+  (2026-12-10): ratchet, tie, mute, accent. `riff.h` is the rule; adding a flag later is a format
+  version bump, so the set is closed for now.
 - R6: crate byte budget → 4/8 KB split and whether the `resources =` window is warranted
 - whether records should be able to name a patch (cross-reference into R6's Setlist) or carry their band inline (current plan: inline, self-contained)

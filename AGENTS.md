@@ -32,7 +32,10 @@ Read **PLAN.md** (repo root) at the start of any session working on this project
   spinal-synth/build/host/spinal-synth_host spinal-synth/tests/basic.txt spinal-synth/build/host
   tools/build.py spinal-synth --web
   tools/build.py spinal-synth            # -> spinal-synth/build/SPINAL.fwsc
+  cc -O2 -Wall -Wextra -I spinal-synth -o /tmp/riff_test spinal-synth/tests/riff_test.c && /tmp/riff_test
   ```
+
+  (`riff_test` is R5's grid grammar on its own, no platform; the same assertions also run in the simulator.)
 
 - Every milestone ends verified in the host simulator before hardware; keep `tests/basic.txt`, `tests/screens.txt` and `words.tsv` current with each feature.
 

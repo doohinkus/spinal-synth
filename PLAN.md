@@ -70,10 +70,12 @@ EDIT-held FX page is a placeholder for R4's RIFF & FX page; FX tap tempo at 140 
 - Live play: 6-mode scale lock across 27 keys, low-key power chords, high-key lead, palm-mute + pinch-harmonic toggles.
 - Verify: scripted host-sim tests for every macro mapping and scale membership (27 keys × 6 modes); `tests/screens.txt` for the pages.
 
-### R5 — Riff sequencer
+### R5 — Riff sequencer — in progress (the grid landed 2026-12-10)
+- **Done: the grid and its grammar.** `spinal-synth/riff.h` — 64 steps of {pitch, art} (128 bytes), the text the firmware, `tools/track.py` and the record pages all share: positional one token per step, `.` rest / `1`..`7` degree / `C4` `F#3` `Bb2` absolute, articulation `r2 r3 r4` ratchet, `m` palm mute, `^` tie, `>` accent, written canonical (pitch, ratchet, mute, tie, accent) so any way of typing a riff is one text; a rest carries none. Drums are named auto patterns (`DRUMS GALLOP`), not a per-step lane. Tests: `spinal-synth/tests/riff_test.c` (60 checks, standalone: `cc -O2 -Wall -Wextra -I spinal-synth -o /tmp/riff_test spinal-synth/tests/riff_test.c`) and the simulator (`riff TEXT` / `riff_eq TEXT`, `expect riff_bad|riff_len|riff_match|riff_stepN|riff_ratN`). Nothing plays it yet, so the device image is unchanged.
 - 64 steps; 1-finger power-chord mode; per-step palm-mute gate; ratchets for gallop/d-beat; tempo / swing / gate; auto drum patterns follow tempo.
+- Next slice: the clock (sixteenths off the tempo, swing, gate length, ratchet subdivision) walking the grid and striking the engine through the same path the keys use, so the scale lock, power chords and pinch still apply; then PLAY/REC own it, then the grid's screen.
 - Sequencer/drums screen: the drum kit from `drums-tombstone.jpeg`, one tombstone beside it per buried patch (R6's delete).
-- **Design constraint (for R8):** the step grid round-trips to a text grammar — no encoding that can't serialize.
+- **Design constraint (for R8):** satisfied — the step grid round-trips to the text grammar (`riff.h`), and `docs/RECORDS.md` now states the grammar as decided rather than sketched.
 - Verify: step-grid tests, deterministic tempo changes in the host sim.
 
 ### R6 — Patches, persistence, MIDI, ship

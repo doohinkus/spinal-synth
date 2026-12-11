@@ -12,6 +12,7 @@
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 #include "dsp/engine.h"
+#include "riff.h"
 #include "splash.h"
 #include "candle.h"
 #include "past11.h"
@@ -623,6 +624,57 @@ static void input(void)
 
 void app_input_only(void) { input(); }
 
+/* R5 the riff grid: sixty-four steps that serialize to the text docs/RECORDS.md settled on (riff.h).
+ * Nothing plays it yet: this is the state the sequencer's clock will walk, and the format a record
+ * (R8) is built from — so the grid is only allowed to hold what the text can say. */
+static riff_step riff[RIFF_STEPS];
+
+#ifdef PLAT_HOST
+static char riff_txt[RIFF_STEPS * 8];               /* the grid as text, and what the script asked about it */
+static int riff_len, riff_bad = -1, riff_match;
+
+/* the script's line after its command word (host/plat_host.c: plat_host_line, an app's own commands) */
+static const char *host_arg(void)
+{
+    const char *p = plat_host_line;
+    while (*p == ' ' || *p == '\t')
+        p++;
+    while (*p && *p != ' ' && *p != '\t')
+        p++;
+    while (*p == ' ' || *p == '\t')
+        p++;
+    return p;
+}
+
+static int host_same(const char *t)                  /* t and the line's text, bar the trailing whitespace */
+{
+    int n = (int)strlen(t);
+    while (n > 0 && (t[n - 1] == ' ' || t[n - 1] == '\t' || t[n - 1] == '\r' || t[n - 1] == '\n'))
+        n--;
+    return riff_len == n && !memcmp(riff_txt, t, (size_t)n);
+}
+
+int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d)
+{
+    (void)a; (void)b; (void)c; (void)d;
+    if (!strcmp(cmd, "riff")) {                      /* the grid in: TEXT is the sixty-four tokens */
+        const char *t = host_arg();
+        riff_bad = -1;
+        riff_match = 0;
+        if (riff_parse(t, riff, &riff_bad, NULL, 0) == RIFF_STEPS)
+            riff_len = riff_format(riff, riff_txt, (int)sizeof riff_txt);
+        else
+            riff_len = -1;
+        return 1;
+    }
+    if (!strcmp(cmd, "riff_eq")) {                   /* and back out again, the same text? */
+        riff_match = host_same(host_arg());
+        return 1;
+    }
+    return 0;
+}
+#endif
+
 /* one row of a 1-bit mask (MSB is the left pixel) as runs of ink */
 static void bits_row(int32_t x, int32_t y, uint8_t bits, uint16_t c)
 {
@@ -977,6 +1029,18 @@ int app_expect(const char *what, int *got)
         *got = ui.prs[ui.last_key];
     else if (!strncmp(what, "turns", 5))    /* turnsN: encoder N's count (plat.h EN_*) */
         *got = ui.turns[atoi(what + 5) % NE];
+#ifdef PLAT_HOST
+    else if (!strcmp(what, "riff_bad"))     /* the script's "riff TEXT": -1 when it was a grid */
+        *got = riff_bad;
+    else if (!strcmp(what, "riff_len"))
+        *got = riff_len;                    /* the text back out, in characters */
+    else if (!strcmp(what, "riff_match"))   /* "riff_eq TEXT": the same text, or the untidy one? */
+        *got = riff_match;
+    else if (!strncmp(what, "riff_step", 9))    /* riff_stepN: the step as pitch | art << 8 */
+        *got = riff[atoi(what + 9) % RIFF_STEPS].pit | (riff[atoi(what + 9) % RIFF_STEPS].art << 8);
+    else if (!strncmp(what, "riff_rat", 8))     /* riff_ratN: how many hits step N is cut into */
+        *got = riff_ratchet(&riff[atoi(what + 8) % RIFF_STEPS]);
+#endif
     else
         return 0;
     return 1;
