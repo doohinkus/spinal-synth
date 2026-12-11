@@ -20,10 +20,16 @@ red flash only when you cross ten.
 
 ## Status
 
-Phase 0 done: the repo is a clean fm1-base fork; the app is the template,
-renamed and building. The design decisions and the R1–R6 milestone plan live in
-[PLAN.md](PLAN.md). Next: **R1, the voice engine** — PolyBLEP oscillators, the
-6-voice + Big Bottom unison allocator, and a CPU-headroom measurement gate.
+R1–R4 are done and running on a real FM-1: the voice engine (PolyBLEP, 6 poly
+voices plus the Big Bottom unison), the tube drive and ZDF filter, the arena FX
+and the past-11 stage, the candle UI with its five macro pages, the scale lock,
+one-finger power chords, palm mute and the pinch. R5 is in progress — the
+64-step grid, its text grammar, the sample-accurate clock and the drum kit have
+landed; live recording, the eight kit lanes and the global settings page are
+next (`spinal-synth/docs/plan-drafts/R5-RECORD.md`). R6 (patches, MIDI, ship),
+R7 (the play page) and R8 (the Bootleg Crate) are planned.
+
+The design decisions and the milestone plan live in [PLAN.md](PLAN.md).
 
 ## Building
 
