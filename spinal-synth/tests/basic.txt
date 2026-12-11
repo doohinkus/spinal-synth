@@ -28,6 +28,7 @@ expect turns5 3
 press PLAY
 wait 30
 shot controls.png
+seq stop
 release PLAY
 tap SAVE
 wait 30
@@ -400,3 +401,89 @@ riff 1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2 1 1m 1m 1m 1 1 1 3^ 5r2
 expect riff_bad 63
 riff 1 1 1 1 .m 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
 expect riff_bad 4
+
+# --------------------------------------------------------------------------- R5 the sequencer
+# The grid walks itself and the kit keeps it honest. Tempo is forced to 155 first (the combustion
+# test above threw every dial somewhere else), so a sixteenth is exactly 96.8 ms and the hit counts
+# below are arithmetic, not feelings: 0, 96.8, 193.6 ... at 200 ms that is 3.
+tap HOME
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
+expect page 5
+spin K1 -11
+spin K1 5
+wait 60
+expect tempo 155
+drums NONE
+riff 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+seq start
+wait 20
+expect seq 1
+expect seqhits 1
+expect seqpos 0
+expect seqbar 1
+wait 180
+expect seqhits 3
+wait 1400
+expect seqhits 17
+expect seqpos 16
+expect seqbar 2
+seq stop
+expect seq 0
+expect seqhits 0
+# The kit, by name: how many of the bar's sixteen sixteenths it plays. The gallop rides the hats
+# under a kick on 1, the 'and', 3 and the 'and'; punk is the plain eighth; the d-beat is all snare.
+# 1600 ms is a bar and a half-step more, so the top of the bar counts twice: 10, 8, 5 become 11, 9, 6.
+drums GALLOP
+seq start
+wait 1600
+expect seqbeats 11
+seq stop
+drums PUNK
+seq start
+wait 1600
+expect seqbeats 9
+seq stop
+drums D-BEAT
+seq start
+wait 1600
+expect seqbeats 6
+seq stop
+drums NONE
+# One step cut into four, and a note tied over three: four hits, then one that holds
+riff 1r4 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+seq start
+wait 150
+expect seqhits 4
+seq stop
+riff 1 1^ 1^ 1^ . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+seq start
+wait 400
+expect seqhits 1
+expect note 79
+seq stop
+# And the grid obeys the hand: the lock is G natural minor, OCT +1, so the degrees climb from G5
+riff 1 3 5 7 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+seq start
+wait 20
+expect note 79
+wait 100
+expect note 82
+wait 100
+expect note 86
+seq stop
+# Swing moves the sixteenths inside the pair. The tempo does not move with it: same 155, same count
+swing 11
+riff 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+seq start
+wait 3200
+expect seqhits 34
+seq stop
+swing 0
+seq start
+wait 200
+expect seqhits 3
+shot riff.png
+seq stop

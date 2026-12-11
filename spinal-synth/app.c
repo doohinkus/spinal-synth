@@ -198,18 +198,40 @@ static void midi_in(void)                    /* audio interrupt: the packets tha
             note_off((int32_t)d1);
     }
 }
+/* R5 the grid, and the clock's few words the render and the boot need before the sequencer is
+ * written out below with the hand that plays it (dsp/engine.h's kit, the same note_on the keys use). */
+static void midi_note_on(int32_t note, uint32_t vel);
+static void midi_note_off(int32_t note);
+static void seq_walk(int32_t *lr, uint32_t n, uint32_t g);
+static void seq_stop(void);
+static riff_step riff[RIFF_STEPS];               /* the grid: sixty-four steps, the text's own */
+static volatile uint8_t seq_run;                 /* PLAY has the grid going */
+static uint32_t seq_bar;                         /* sixteenths since the top: the pattern's hand */
+/* the boot riff: a wall of muted roots, the same under the lead, a walk up, a run home. Sixty-four
+ * tokens, exactly as a record's text would carry them (riff.h reads it; riff_test.c is its proof). */
+static const char RIFF_DEFAULT[] =
+    "1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m"
+    " 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m"
+    " 1 1 2 2 3 3 4 4 1 1 2 2 3 3 4 4"
+    " 5r2 5r2 5 5 4r2 4r2 4 4 3 3 2 2 1^ . . .";
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     float f = 0.45f + 0.85f * (float)mp[0][3] / 11.0f;
+    uint32_t g;
     if (f > 1.0f)
         f = 1.0f;                          /* VOLUME: eleven is the pot's own word, and only below it does it trim */
+    g = (uint32_t)((float)master_q12 * f);
     midi_in();
-    eng_render(lr, n, (uint32_t)((float)master_q12 * f));
+    if (seq_run)
+        seq_walk(lr, n, g);                /* R5: the grid, rendered up to each edge */
+    else
+        eng_render(lr, n, g);
 }
 
 void app_panic(void)
 {
+    seq_stop();                            /* the grid's hand comes off first, or it would strike again next block */
     eng_all_off();
 }
 
@@ -243,8 +265,8 @@ void app_init(void)
 {
     settings_load();
     eng_init();
-    eng_tempo(140.0f);                    /* the rehearsal tempo until the sequencer (R5) owns it */
-    apply_preset();
+    riff_parse(RIFF_DEFAULT, riff, 0, 0, 0);   /* the boot riff, off the same text a record carries */
+    apply_preset();                                  /* and that sets the tempo the grid walks at */
 }
 
 /* --------------------------------------------------------------------- UI --- */
@@ -460,6 +482,244 @@ static void key_release(uint32_t k)
         key_gate(k);
 }
 
+/* R5 the sequencer: the grid, walking itself. The clock lives in the audio interrupt — the only
+ * place the beat is exactly on time — and it renders up to each edge, strikes, and carries on, so
+ * a step lands on its sample instead of on its block. Nothing here touches the screen's state,
+ * nothing allocates, and the grid is read-only while it runs: it is the same 128 bytes the text
+ * grammar writes (riff.h), so a record and a live riff cannot drift apart. */
+enum { DRUMS_NONE, DRUMS_PUNK, DRUMS_GALLOP, DRUMS_DBEAT, DRUMS_N };
+static const char *const DRUMS_NAME[DRUMS_N] = {"NONE", "PUNK", "GALLOP", "D-BEAT"};
+/* One bar of sixteenths, low bit first: 1 the stick lands there, bits 0-3 the first beat, 4-7 the
+ * second. Punk is the two-beat (kick 1 and 3, snare 2 and 4, hats on the eighths). The gallop is
+ * the horse: kick under 1, the "and" of 1, 3 and the "and" of 3. The d-beat is Discharge's — kick
+ * on 1 and the "and" of 3, snare on 2, 4 and the "a" of 4, and no hats: that one is all snare. */
+static const uint16_t DRUM_K[DRUMS_N] = { 0x0000u, 0x0101u, 0x0909u, 0x0401u };
+static const uint16_t DRUM_S[DRUMS_N] = { 0x0000u, 0x1010u, 0x1010u, 0x5010u };
+static const uint16_t DRUM_H[DRUMS_N] = { 0x0000u, 0x5555u, 0x5555u, 0x0000u };
+static uint8_t seq_pat = DRUMS_GALLOP;           /* the named pattern, and it follows TEMPO by itself */
+static volatile uint8_t seq_pos;                 /* the step about to sound: seq_here is the one that did */
+static volatile uint32_t seq_next;               /* frames to the next edge */
+static uint32_t seq_off;                         /* frames to the note letting go (0: none held) */
+static uint32_t seq_sub;                         /* the hit within a ratcheted step, and its spacing */
+static uint32_t seq_subf;
+static uint32_t seq_swung;                       /* the swing, in steps of eleven (0: straight) */
+static uint32_t seq_gated = 6;                   /* the gate, in steps of eleven: how long a step holds */
+#define seq_here() (seq_run && seq_struck ? (uint8_t)((seq_pos + RIFF_STEPS - 1u) % RIFF_STEPS) : 0)   /* the step now audible */
+static int32_t seq_held = -1;                    /* the note the grid is holding */
+static volatile uint32_t seq_struck;             /* pitched hits since the top: the tests count these */
+static volatile uint32_t seq_beat;               /* the kit's hits likewise, so a pattern can be checked by number */
+
+/* a sixteenth at the tempo, in frames */
+static uint32_t seq_span(void)
+{
+    return (uint32_t)(60.0f * 44100.0f / (float)(bpm ? bpm : 140u) / 4.0f);
+}
+
+/* the swing's share: a pair of sixteenths stays exactly two sixteenths long, so the tempo holds and
+ * only where the "e" and the "a" land moves (at eleven it is a near-triplet shuffle) */
+static uint32_t seq_len(uint32_t i)
+{
+    float s = (float)seq_swung / 11.0f * 0.4f;
+    float d = (float)seq_span();
+    return (uint32_t)(d * (i & 1u ? 1.0f - s : 1.0f + s));
+}
+
+/* how long a step's note is held: its own length, plus every step tied onto it after it. The tie
+ * reads forward rather than waiting to be asked, because the let-go has to be scheduled when the
+ * note is struck — by the time the tied step's edge arrives, the envelope would be gone. */
+static uint32_t seq_hold(uint32_t at, uint32_t first)
+{
+    uint32_t len = first, j = at;
+    for (;;) {
+        uint8_t nx = (uint8_t)((j + 1u) % RIFF_STEPS);
+        if (!riff[nx].pit || !(riff[nx].art & R_TIE))
+            break;
+        len += seq_len(nx);
+        j = nx;
+    }
+    return len;
+}
+
+/* what a step's pitch means: an absolute note as struck, or a degree of the mode the board is in,
+ * counted up from the tonic in the OCT's octave — no octave games: the seventh degree sits a
+ * tenth above the root, and a riff that climbs should climb */
+static int32_t seq_note_of(uint8_t pit)
+{
+    uint8_t m = set.mode < NMODES ? set.mode : 1, L = SCALE_LEN[m], d;
+    int32_t n;
+    if (!pit)
+        return -1;
+    if (pit & 0x80u)
+        return (int32_t)(pit & 0x7Fu);
+    d = (uint8_t)(pit - 1);
+    if (d >= L)
+        d = (uint8_t)(L - 1);                    /* the pentatonic's sixth is its fifth */
+    n = 60 + 12 * (int32_t)set.octave + (int32_t)set.tonic + (int32_t)SCALE_DEG[m][d];
+    return n < 0 ? 0 : n > 127 ? 127 : n;
+}
+
+static void seq_hush(void)
+{
+    if (seq_held >= 0) {
+        eng_note_off(seq_held);
+        midi_note_off(seq_held);
+        seq_held = -1;
+    }
+}
+
+/* the kit on this sixteenth, if the pattern says so. seq_beat counts the sixteenths the kit
+ * played (a step with a kick, a snare and a hat is one): the pattern's shape, by number. */
+static void seq_kit(void)
+{
+    uint32_t b = seq_bar & 15u;
+    if (!seq_pat)
+        return;
+    seq_beat += (uint32_t)((DRUM_K[seq_pat] | DRUM_S[seq_pat] | DRUM_H[seq_pat]) >> b & 1u);
+    if (DRUM_K[seq_pat] >> b & 1u)
+        eng_drum(DR_KICK, (b & 3u) ? 94u : 120u);
+    if (DRUM_S[seq_pat] >> b & 1u)
+        eng_drum(DR_SNARE, 112u);
+    if (DRUM_H[seq_pat] >> b & 1u)
+        eng_drum(DR_HAT, (b & 1u) ? 64u : 90u);
+}
+
+/* the front edge of a hit: the kit, the note, and when each of them lets go */
+static void seq_edge(void)
+{
+    const riff_step *s = &riff[seq_pos];
+    uint32_t len = seq_subf ? seq_subf : seq_len(seq_pos);
+    uint32_t gate = len * (2u + seq_gated) / 26u;         /* 1/13 .. 8/13 of the step: never overlapping */
+    int32_t n = seq_note_of(s->pit);
+    if (!seq_sub)
+        seq_kit();                                        /* the pattern is per sixteenth, not per ratchet hit */
+    if (s->art & R_TIE) {
+        /* tied on: the note before was scheduled to hold across this step already, so there is
+         * nothing to strike and nothing to let go of. A tie with nothing under it is a rest with a grudge. */
+        if (seq_held < 0 && n >= 0) {
+            uint32_t vel = (s->art & R_ACC) ? 122u : 100u;
+            note_on(n, vel);
+            midi_note_on(n, vel);
+            seq_held = n;
+            seq_struck++;
+            seq_off = (s->art & R_MUTE) ? len / 5u : seq_hold(seq_pos, len);
+        }
+    } else if (n < 0) {
+        seq_hush();                                       /* the rest is a rest: whatever was holding is through */
+        seq_off = 0;
+    } else {
+        uint32_t vel = (s->art & R_ACC) ? 122u : 100u;
+        if (seq_held >= 0 && seq_held != n)
+            seq_hush();
+        note_on(n, vel);                                  /* the voice's own: the header shows it too */
+        midi_note_on(n, vel);
+        seq_held = n;
+        seq_struck++;
+        /* the palm is on it: a choke. Otherwise the gate, grown by every step tied onto this one. */
+        seq_off = (s->art & R_MUTE) ? len / 5u : seq_hold(seq_pos, gate);
+    }
+    if (seq_off < 1u)
+        seq_off = 1u;
+    /* the next edge: the rest of a ratchet, or the next step */
+    {
+        uint32_t r = (uint32_t)riff_ratchet(s);
+        if (s->pit && seq_sub + 1u < r) {
+            seq_sub++;
+            seq_subf = len / r;                           /* the hits are even inside the step */
+            seq_next = seq_subf;
+        } else {
+            uint8_t nx = (uint8_t)((seq_pos + 1u) % RIFF_STEPS);
+            seq_sub = 0;
+            seq_subf = 0;
+            seq_pos = nx;
+            seq_bar++;
+            seq_next = seq_len(nx);
+        }
+    }
+    if (!seq_next)
+        seq_next = 1u;
+}
+
+/* render the block in runs that end on the edges, so the grid is sample-accurate (a step is a
+ * frame, not a five-millisecond block: at 168 the sixteenth is 88 frames and the chugs must not smear) */
+static void seq_walk(int32_t *lr, uint32_t n, uint32_t g)
+{
+    uint32_t done = 0;
+    while (done < n) {
+        uint32_t run = n - done, ev = seq_next;
+        if (seq_off && seq_off < ev)
+            ev = seq_off;
+        if (ev > run)
+            ev = run;
+        if (!ev)
+            ev = 1;                                       /* a tempo so slow it cannot divide: never stall */
+        eng_render(lr + 2 * done, ev, g);
+        done += ev;
+        if (seq_off) {
+            if (seq_off <= ev) {
+                seq_off = 0;
+                seq_hush();
+            } else
+                seq_off -= ev;
+        }
+        if (seq_next <= ev) {
+            seq_next = 0;
+            seq_edge();
+        } else
+            seq_next -= ev;
+    }
+}
+
+static void seq_start(void)
+{
+    seq_struck = 0;
+    seq_beat = 0;
+    seq_pos = 0;
+    seq_bar = 0;
+    seq_sub = 0;
+    seq_subf = 0;
+    seq_off = 0;
+    seq_held = -1;
+    seq_next = 1u;                             /* the first step sounds now, not one sixteenth late */
+    seq_run = 1;
+    eng_drum_level(1.0f);
+}
+
+static void seq_stop(void)
+{
+    seq_run = 0;
+    seq_struck = 0;
+    seq_beat = 0;
+    seq_off = 0;
+    seq_hush();
+    seq_pos = 0;
+    seq_bar = 0;
+    seq_sub = 0;
+    seq_subf = 0;
+}
+
+static void seq_toggle(void)
+{
+    if (seq_run) {
+        seq_stop();
+        app_say("SEQ", "STOP");
+    } else {
+        seq_start();
+        app_say("SEQ", DRUMS_NAME[seq_pat]);
+    }
+    ui.redraw = 1;
+}
+
+/* the pattern by name (the script's "drums", later the grid screen's own knob) */
+static int seq_pat_of(const char *n)
+{
+    int i;
+    for (i = 0; i < DRUMS_N; i++)
+        if (!strcmp(n, DRUMS_NAME[i]))
+            return i;
+    return -1;
+}
+
+
 /* R4 SPONTANEOUS COMBUSTION: every dial to a random step of eleven, the volume never below 7
  * (this is Spinal Tap), and the pages push what they say. */
 static void mutate(void)
@@ -561,6 +821,8 @@ static void input(void)
             app_say("FILTER", FMODE_NAME[fmode]);
         } else if (k == B_LFO) {
             mutate();
+        } else if (k == B_PLAY) {
+            seq_toggle();                  /* R5: the needle down, the needle up */
         } else {
             app_say("BUTTON", BTN_NAME[k]);
         }
@@ -624,26 +886,31 @@ static void input(void)
 
 void app_input_only(void) { input(); }
 
-/* R5 the riff grid: sixty-four steps that serialize to the text docs/RECORDS.md settled on (riff.h).
- * Nothing plays it yet: this is the state the sequencer's clock will walk, and the format a record
- * (R8) is built from — so the grid is only allowed to hold what the text can say. */
-static riff_step riff[RIFF_STEPS];
-
 #ifdef PLAT_HOST
 static char riff_txt[RIFF_STEPS * 8];               /* the grid as text, and what the script asked about it */
 static int riff_len, riff_bad = -1, riff_match;
 
-/* the script's line after its command word (host/plat_host.c: plat_host_line, an app's own commands) */
+/* the script's line after its command word (host/plat_host.c: plat_host_line, an app's own commands),
+ * with the line's newline taken off: the names on it strcmp against the tables */
 static const char *host_arg(void)
 {
+    static char arg[1024];
     const char *p = plat_host_line;
+    int n = 0;
     while (*p == ' ' || *p == '\t')
         p++;
     while (*p && *p != ' ' && *p != '\t')
         p++;
     while (*p == ' ' || *p == '\t')
         p++;
-    return p;
+    while (p[n] && p[n] != '\r' && p[n] != '\n' && n < (int)sizeof arg - 1) {
+        arg[n] = p[n];
+        n++;
+    }
+    while (n > 0 && (arg[n - 1] == ' ' || arg[n - 1] == '\t'))
+        n--;
+    arg[n] = 0;
+    return arg;
 }
 
 static int host_same(const char *t)                  /* t and the line's text, bar the trailing whitespace */
@@ -669,6 +936,49 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     }
     if (!strcmp(cmd, "riff_eq")) {                   /* and back out again, the same text? */
         riff_match = host_same(host_arg());
+        return 1;
+    }
+    if (!strcmp(cmd, "seq")) {                       /* the clock, run by hand: start, stop, at what step */
+        const char *t = host_arg();
+        if (!strcmp(t, "start"))
+            seq_start();
+        else if (!strcmp(t, "stop"))
+            seq_stop();
+        else if (!strcmp(t, "at"))
+            seq_pos = (uint8_t)(atoi(t + 2 + (t[2] == ' ')) % RIFF_STEPS);
+        else
+            seq_toggle();
+        return 1;
+    }
+    if (!strcmp(cmd, "drums")) {                     /* the kit's pattern, by the name the text uses */
+        int p = seq_pat_of(host_arg());
+        if (p >= 0)
+            seq_pat = (uint8_t)p;
+        return 1;
+    }
+    if (!strcmp(cmd, "drum")) {                      /* one drum, on its own: so its level can be measured */
+        const char *t = host_arg();
+        int v = 127, sp = 0;
+        while (t[sp] && t[sp] != ' ')
+            sp++;
+        if (t[sp] == ' ')
+            v = atoi(t + sp + 1);
+        if (!strncmp(t, "kick", sp))
+            eng_drum(DR_KICK, (uint32_t)v);
+        else if (!strncmp(t, "snare", sp))
+            eng_drum(DR_SNARE, (uint32_t)v);
+        else if (!strncmp(t, "hat", sp))
+            eng_drum(DR_HAT, (uint32_t)v);
+        return 1;
+    }
+    if (!strcmp(cmd, "swing")) {                     /* and the two feels, in steps of eleven */
+        seq_swung = (uint32_t)atoi(host_arg()) % 12u;
+        return 1;
+    }
+    if (!strcmp(cmd, "gate")) {
+        seq_gated = (uint32_t)atoi(host_arg()) % 12u;
+        if (!seq_gated)
+            seq_gated = 1;
         return 1;
     }
     return 0;
@@ -798,6 +1108,10 @@ static void draw(void)
                         if (FLAME_BITS[fr][y][b])
                             bits_row(cx - 5 + 8 * b, y + dy, FLAME_BITS[fr][y][b], fc);
             }
+        }
+        if (seq_run) {                                   /* the bar's cursor, along the band's foot */
+            for (i = 0; i < 16; i++)
+                cv_rect(6 + (int32_t)i * 8, 145, 6, 5, (seq_here() & 15u) == (uint32_t)i ? hi : dim);
         }
     }
     cv_blit(0, 28);
@@ -1040,6 +1354,20 @@ int app_expect(const char *what, int *got)
         *got = riff[atoi(what + 9) % RIFF_STEPS].pit | (riff[atoi(what + 9) % RIFF_STEPS].art << 8);
     else if (!strncmp(what, "riff_rat", 8))     /* riff_ratN: how many hits step N is cut into */
         *got = riff_ratchet(&riff[atoi(what + 8) % RIFF_STEPS]);
+    else if (!strcmp(what, "seq"))         /* R5 the clock: running, and where it is */
+        *got = seq_run;
+    else if (!strcmp(what, "seqpos"))
+        *got = seq_here();
+    else if (!strcmp(what, "seqbar"))
+        *got = (int)(seq_bar / 16u) + 1;
+    else if (!strcmp(what, "seqpat"))
+        *got = (int)seq_pat;
+    else if (!strcmp(what, "seqdrums"))    /* the kit sounding now: 0 .. 3 envelopes open */
+        *got = eng_drum_live();
+    else if (!strcmp(what, "seqhits"))     /* pitched hits since the top (ratchets count as hits) */
+        *got = (int)seq_struck;
+    else if (!strcmp(what, "seqbeats"))    /* and the kit's */
+        *got = (int)seq_beat;
 #endif
     else
         return 0;

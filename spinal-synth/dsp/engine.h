@@ -54,4 +54,12 @@ void eng_all_off(void);                          /* panic: every envelope to rel
 int eng_live(void);                              /* voices sounding: the tests watch this at 6 + 3 */
 int eng_top_note(void);                          /* the note the player last struck (-1: none held) */
 
+/* R5 the kit: three drums the sequencer strikes, no samples and no tables — a swept sine, a noisy
+ * band and a noisy top, into the stack before the arena so the band plays in one room. Safe from
+ * the audio interrupt (a plain store the render reads), and from the main loop. */
+enum { DR_KICK, DR_SNARE, DR_HAT, DR_N };
+void eng_drum(int which, uint32_t vel);          /* struck: velocity 0..127 decides how hard */
+void eng_drum_level(float on);                   /* the kit in the mix: 0 is a dry grid */
+int eng_drum_live(void);                         /* any envelope still open: the tests watch this */
+
 void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12);   /* Q23 stereo, like app_render */

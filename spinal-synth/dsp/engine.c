@@ -60,6 +60,19 @@ static float lph1, lph2;                /* LFO 1 (wah, tempo) and LFO 2 (vibrato
 static float sh_val;                    /* LFO 1's held step when it is a sample-and-hold */
 static uint32_t lfo_rng = 20261209u;    /* the S&H and the bursts' shared noise state */
 
+/* R5 the kit. One slot per drum: an envelope that only falls, and whatever the voice needs to
+ * keep its shape — the kick's swept pitch, the snare's body and its band, the hat's difference. */
+typedef struct {
+    float env;                          /* 0 = silent; a strike sets it to the velocity */
+    float dec;                          /* per-sample fall */
+    float ph;                           /* the tone's phase, turns */
+    float f, ft;                        /* its frequency now, and where it is falling to */
+    float lp, hp;                       /* the noise's leaky poles: the band, and the top */
+    uint8_t tone;                       /* 1 a swept body (kick), 2 a fixed one (snare), 0 noise only (hat) */
+} drum_t;
+static drum_t drm[DR_N];
+static float drm_mix = 1.0f;            /* the kit in the mix */
+
 /* R3 the arena: chorus, ping-pong delay, Stonehenge. The rings are the big statics, and they
  * go in the pool — a third of a megabyte of RAM is not one's to take from .bss (plat.h's
  * PLAT_POOL, same rule, stated locally so the engine unit stays free of plat.h). */
@@ -143,6 +156,90 @@ void eng_tempo(float bpm)
 }
 
 void eng_param(uint8_t id, float v) { if (id < NP) par[id] = fm_clampf(v, 0.0f, 1.0f); }
+
+/* R5 a drum struck. The velocity picks how hard, how long and — for the hat — how open. */
+void eng_drum(int which, uint32_t vel)
+{
+    float v = (float)(vel > 127u ? 127u : vel) / 127.0f;
+    drum_t *d;
+    if (which < 0 || which >= DR_N || v <= 0.0f)
+        return;
+    d = &drm[which];
+    d->env = 0.25f + 0.75f * v;
+    d->lp = d->hp = 0.0f;
+    switch (which) {
+        case DR_KICK:
+            d->dec = 1.0f - 1.0f / (0.11f + 0.09f * v) / SR;      /* the harder it is, the longer the body */
+            d->ph = 0.0f;
+            d->f = 132.0f + 40.0f * v;
+            d->ft = 44.0f;                                        /* and it falls to the chest note */
+            d->tone = 1;
+            break;
+        case DR_SNARE:
+            d->dec = 1.0f - 1.0f / (0.05f + 0.10f * v) / SR;
+            d->ph = 0.0f;
+            d->f = d->ft = 188.0f;                                /* the body stays where the shell is tuned */
+            d->tone = 2;
+            break;
+        default:
+            d->dec = 1.0f - 1.0f / (0.012f + 0.10f * v * v) / SR; /* a light tap is a closed hat */
+            d->tone = 0;
+            break;
+    }
+}
+
+void eng_drum_level(float on) { drm_mix = fm_clampf(on, 0.0f, 1.0f); }
+
+int eng_drum_live(void)
+{
+    int i, n = 0;
+    for (i = 0; i < DR_N; i++)
+        if (drm[i].env > 1.0f / 4096.0f)
+            n++;
+    return n;
+}
+
+/* one sample of the kit, already summed: the pitch drop is per sample so the kick's tail sweeps clean */
+static float drum_sample(void)
+{
+    float out = 0.0f;
+    int i;
+    for (i = 0; i < DR_N; i++) {
+        drum_t *d = &drm[i];
+        float e = d->env, x;
+        if (e <= 1.0f / 4096.0f) {
+            d->env = 0.0f;
+            continue;
+        }
+        d->env = e * d->dec;
+        if (d->tone) {
+            d->f += (d->ft - d->f) * (d->tone == 1 ? 1.4e-3f : 0.0f);   /* the kick drops; the snare holds */
+            d->ph += d->f / SR;
+            if (d->ph >= 1.0f)
+                d->ph -= 1.0f;
+            x = fm_sin_turns(d->ph) * e;
+            if (d->tone == 1)
+                x = fm_tanhf(x * 3.2f) * 0.72f;                          /* the beater's click off the head */
+        } else
+            x = 0.0f;
+        {                                       /* the noise, shaped: a band for the snare, a top for the hat */
+            float nz = rnd01() * 2.0f - 1.0f;
+            if (i == DR_SNARE) {
+                d->lp += (nz - d->lp) * 0.35f;
+                d->hp += (d->lp - d->hp) * 0.55f;
+                x += (d->lp - d->hp) * 1.5f * e;
+            } else if (i == DR_HAT) {
+                d->lp += (nz - d->lp) * 0.55f;
+                d->hp = nz - d->lp;               /* crossed: what the top end did not eat */
+                x += d->hp * 0.5f * e;
+            } else
+                x += nz * 0.10f * e * e;          /* the kick's stick, only at the front */
+        }
+        out += x * (i == DR_HAT ? 1.9f : i == DR_SNARE ? 1.15f : 2.3f);   /* the kit, against a stack
+             * of nine voices through the tube: the kick leads, the snare bites, the hat is a top end */
+    }
+    return out * drm_mix;
+}
 float eng_get(uint8_t id) { return id < NP ? par[id] : 0.0f; }
 
 /* ---------------- the oscillators: PolyBLEP saw and square ---------------- */
@@ -302,6 +399,8 @@ void eng_all_off(void)
     nheld = 0;
     for (i = 0; i < NK; i++)
         vs[i].st = 3, vs[i].held = 0;
+    for (i = 0; i < DR_N; i++)
+        drm[i].env = 0.0f;                  /* R5 the kit goes quiet with the stack (a panic is a panic) */
 }
 
 int eng_live(void)
@@ -469,6 +568,7 @@ void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     mix += fm_sin_turns(3.0f * v->p1) * v->penv * v->env * 0.45f;
             }
         }
+        mix += drum_sample();             /* R5 the kit: it rides the stack into the arena, one room */
         gain_now += (gain - gain_now) * 2.0e-3f;        /* ~5 ms: turning MASTER does not click */
         {   /* -------------------------------------- the arena (R3) --------------------------------
          * The dry stack feeds the chorus, the ping-pong and the stones; the ears get dry + three
