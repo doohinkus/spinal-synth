@@ -2,6 +2,24 @@
 
 Read **PLAN.md** (repo root) at the start of any session working on this project. It holds the settled design decisions, the milestone plan (R1–R6), the platform constraints and the current gate (CPU headroom measurement in R1).
 
+## NEVER flash without asking (hard rule — broken three times, never again)
+
+- **Never** run `tools/fm1_install.py`, `fm1_remote.py` writes, `fm1_backup.py restore`, or any other command that
+  writes to a connected FM-1's flash, unless the user has authorized **that specific install, in this turn**, after
+  the build finished. "Flash it" from an earlier turn, "let's try it on hardware", an earlier session's yes, and the
+  user having flashed something earlier in the same session, are **not** authorization for the next install.
+- Why it is not a minor courtesy: an install that is interrupted — power lost, cable yanked, the unit reset mid-write
+  — can leave the FM-1 stuck in update mode or **hard-brick** it. The user controls the physical device and the
+  moment; the agent does not.
+- The correct stopping point: build the device image, report the real numbers (image size, RAM, pool), say the package
+  is ready at `spinal-synth/build/*.fwsc`, and **stop there**. Then ask: "Install on the FM-1 now?" Wait for the
+  answer. If yes, remind them not to power down or unplug during the write, run the one install command, and nothing
+  else.
+- Reading the device (`fm1_remote.py --info`, `screen`, `log`, `crashes`, `stats`) is safe and needs no permission: it
+  writes nothing. An install always does.
+- Same rule for anything else externally visible or destructive on hardware: erasing the crash history or stats
+  (`--clear`), restoring a backup, `fm1_resources.py` writes, `git push`, publishing.
+
 ## Ground rules
 
 - The app lives in `spinal-synth/`. Everything else is fm1-base (the `upstream` remote) and its `bsp` submodule — do not rewrite platform code from the app; use `plat.h`.
