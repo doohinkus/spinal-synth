@@ -1,5 +1,5 @@
-# The manual's screenshots (template/docs/img): tools/build.py template --host, then
-#   template/build/host/template_host template/tests/screens.txt template/docs/img
+# The manual's screenshots: tools/build.py spinal-synth --host, then
+#   spinal-synth/build/host/spinal-synth_host spinal-synth/tests/screens.txt spinal-synth/build/host
 wait 900
 shot screen-ready.png
 key 7 down 90 50
@@ -14,3 +14,11 @@ wait 30
 turn PRESET 1
 wait 30
 shot screen-settings.png
+turn PRESET -1
+wait 30
+# R5: the recorder in — the REC LED is lit and the bar's cursor runs along the band's foot
+rec on
+wait 400
+shot screen-rec.png
+rec off
+seq stop

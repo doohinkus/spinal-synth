@@ -374,6 +374,110 @@ expect modal 1
 master 2000
 wait 1100
 expect modal 0
+# ------------------------------------------------------------- R5 the recorder (slice B)
+# docs/plan-drafts/R5-B-RECORDER.md: REC in, the grid rolls from the top, and every strike
+# replaces only the step it lands in. Tempo down to 80 first (page 5's TEMPO to 0): a sixteenth is
+# then 187.5 ms, so the ~90 ms pick gate and the step edges sit far enough apart that every wait
+# below is arithmetic. The lock is G natural minor, OCT +1 (set by the wheels above): the base
+# degree is G5 (MIDI 79) = 1, and 87 = Bb5 = degree 6. The boot riff's bar gets punched over.
+tap HOME
+wait 40
+tap EDIT
+wait 30
+tap EDIT
+wait 30
+tap EDIT
+wait 30
+tap EDIT
+wait 60
+expect page 5
+spin K1 -11
+wait 60
+expect tempo 80
+rec on
+expect rec 1
+said REC IN
+rec clear
+expect dirty 1
+expect riff_step0 0
+# the whole take in one pass: a short strike (m), a gallop of two short strikes (r2m) in the next
+# step, a held note over two edges (ties writing themselves), and a hard strike two steps later.
+# Steps are 187.5 ms apiece from seq start; strikes land mid-step, away from every edge.
+seq start
+wait 40
+midi 90 4F 50
+wait 20
+expect note 79
+wait 20
+midi 80 4F 00
+wait 140
+midi 90 4F 50
+wait 40
+midi 80 4F 00
+wait 40
+midi 90 4F 50
+wait 40
+midi 80 4F 00
+wait 120
+midi 90 4F 50
+wait 420
+midi 80 4F 00
+wait 70
+midi 90 57 78
+wait 130
+midi 80 57 00
+wait 300
+riff_now
+riff_eq 1m 1r2m 1 1^ 1^ 6> . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+expect riff_match 1
+expect riff_step2 1
+expect riff_step3 513
+expect riff_step5 1030
+# a power-chord key records its root once, never the fifth: one step, degree 1 (67 snaps there too)
+rec clear
+seq start
+wait 40
+key 3 down
+wait 120
+key 3 up
+wait 200
+riff_now
+expect riff_step0 1
+expect riff_step1 0
+# REC out: the grid plays on and nothing writes. Cleared first, so a written step would show:
+rec off
+expect rec 0
+said REC OUT
+rec clear
+wait 20
+seq start
+wait 40
+midi 90 4F 50
+wait 60
+midi 80 4F 00
+wait 200
+riff_now
+expect riff_step0 0
+# and REC in takes up where the hand left off: punch-in over what the bar already says — the step
+# it lands in is replaced, and only that one — from the top of a rolling grid
+rec clear
+rec on
+said REC IN
+riff 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 . 4 .
+seq start
+wait 40
+midi 90 4F 50
+wait 140
+midi 80 4F 00
+wait 400
+riff_now
+expect riff_step0 1
+expect riff_step2 4
+rec off
+seq stop
+spin K1 5
+wait 60
+expect tempo 155
 # R5 the riff grid: the text in, and the same text back out. riff.h is the one rule the firmware,
 # tools/track.py and the record pages will share (docs/RECORDS.md), so the simulator runs it as well
 # as the standalone test (cc -O2 -w -I spinal-synth -o /tmp/riff_test spinal-synth/tests/riff_test.c).

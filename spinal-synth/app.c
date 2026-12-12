@@ -5,10 +5,12 @@
  * chords on the low keys, palm mute (FX) and pinch harmonic (ARP), five pages of macros on
  * K1..K4 (EDIT walks them, HOME returns), SMELL THE GLOVE (GLO), SPONTANEOUS COMBUSTION (LFO),
  * the candle on the right going to eleven with the flame above the nine, and the filter mode on
- * SEQ. MIDI in plays it, every note out goes to USB and Bluetooth. REC is Bluetooth (held a
- * second: off/on; pressed: a device), SAVE keeps the settings, OCT-/OCT+ the octave, PRESET
- * RIFF/BOTTOM. Turn the pot past ten and the stones come down (past11.h). The keys are struck
- * with velocity and pressure (lib/touch.h). Part of the unity build (device/unity.c,
+ * SEQ. MIDI in plays it, every note out goes to USB and Bluetooth. REC punches the hand into the
+ * grid (slice B; the button swap comes with slice E, so REC is still Bluetooth on the panel), SAVE
+ * keeps the settings, OCT-/OCT+ the octave, PRESET RIFF/BOTTOM. Turn the pot past ten and the
+ * stones come down (past11.h). The keys are struck with velocity and pressure (lib/touch.h).
+ * Hold EDIT and the header shows the render's own load: the CPU gate PLAN.md has owed since R1.
+ * Part of the unity build (device/unity.c,
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 #include "dsp/engine.h"
@@ -181,6 +183,23 @@ static void note_off(int32_t note)
 }
 
 static volatile uint32_t midi_last, midi_last_port, midi_count;   /* the last message in (shown), and how many */
+
+/* R5 the recorder (slice B, docs/plan-drafts/R5-B-RECORDER.md): REC in, the grid rolls, and the
+ * hand writes steps. The state sits up here because midi_in, just below, strikes through the same
+ * writer the keys do — an external controller records for free. The functions come with the
+ * sequencer; the tie pass rides in seq_edge, where the step's edge is exactly known. Writes are
+ * single bytes (pit, art): the audio interrupt reads the same grid, and the worst it can catch
+ * mid-step is the value from before this take — which is what a punch-in over a rolling bar is. */
+static volatile uint8_t rec_run;               /* REC in: every strike replaces its step, and only its step */
+static int8_t rec_step_of[128];                /* per MIDI note: the step its strike holds, -1 = nothing struck */
+static uint32_t rec_t_of[128];                 /* and when it was struck: the ~90 ms pick gate starts there */
+static volatile uint32_t rec_edges;            /* steps gone by: two strikes, the same count, one step */
+static int32_t rec_last_s = -1;                /* the step the last strike landed in ... */
+static uint32_t rec_last_e;                    /* ... and the edge count it saw while standing there */
+static uint32_t rec_instep;                    /* strikes inside that one step: two is a gallop, three a blast */
+static void rec_strike(int32_t note, uint32_t vel);
+static void rec_release(int32_t note, uint32_t now);
+
 static void midi_in(void)                    /* audio interrupt: the packets that came in */
 {
     uint32_t pkt;
@@ -192,10 +211,15 @@ static void midi_in(void)                    /* audio interrupt: the packets tha
             midi_last_port = (uint32_t)port;
             midi_count++;
         }
-        if ((st & 0xF0u) == 0x90u && d2)
+        if ((st & 0xF0u) == 0x90u && d2) {
             note_on((int32_t)d1, d2);
-        else if ((st & 0xF0u) == 0x80u || (st & 0xF0u) == 0x90u)
+            if (rec_run)
+                rec_strike((int32_t)d1, d2);   /* R5: the cable's hand writes the grid too */
+        } else if ((st & 0xF0u) == 0x80u || (st & 0xF0u) == 0x90u) {
             note_off((int32_t)d1);
+            if (rec_run)
+                rec_release((int32_t)d1, plat_ms());
+        }
     }
 }
 /* R5 the grid, and the clock's few words the render and the boot need before the sequencer is
@@ -226,11 +250,12 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     if (seq_run)
         seq_walk(lr, n, g);                /* R5: the grid, rendered up to each edge */
     else
-        eng_render(lr, n, g);
+        PLAT_FAR(eng_render)(lr, n, g);    /* the render lives in RAM (dsp/engine.c): the call goes through a pointer */
 }
 
 void app_panic(void)
 {
+    rec_run = 0;                           /* hands off the grid first, then the needle, then the voices */
     seq_stop();                            /* the grid's hand comes off first, or it would strike again next block */
     eng_all_off();
 }
@@ -263,9 +288,12 @@ static void settings_load(void)          /* the saved settings, or the defaults 
 
 void app_init(void)
 {
+    int32_t i;
     settings_load();
     eng_init();
     riff_parse(RIFF_DEFAULT, riff, 0, 0, 0);   /* the boot riff, off the same text a record carries */
+    for (i = 0; i < 128; i++)
+        rec_step_of[i] = -1;                   /* nothing struck, nothing held: the recorder is empty */
     apply_preset();                                  /* and that sets the tempo the grid walks at */
 }
 
@@ -463,6 +491,8 @@ static void key_strike(uint32_t k, uint32_t vel)
     }
     ui.down_t[k] = plat_ms();
     ui.gated[k] = 0;
+    if (rec_run)
+        rec_strike(root, vel);               /* R5: the hand, on the grid — the root's own, never the chord's fifth */
 }
 static void key_gate(uint32_t k)          /* the palm's mute: the note ends, the key need not */
 {
@@ -586,6 +616,20 @@ static void seq_kit(void)
 /* the front edge of a hit: the kit, the note, and when each of them lets go */
 static void seq_edge(void)
 {
+    if (rec_run) {
+        /* R5 the tie watcher: a recorded note still down as its step ends says let it ring.
+         * It writes before this edge reads the step — onto the step now sounding (the one after
+         * the note's own), with the pitch the grammar demands (seq_hold reads pit && R_TIE) —
+         * and re-arms, so a long hold chains ties down the bar. */
+        uint8_t end = (uint8_t)((seq_pos + RIFF_STEPS - 1u) % RIFF_STEPS);
+        uint32_t i;
+        for (i = 0; i < 128; i++)
+            if (rec_step_of[i] == (int8_t)end) {
+                riff[seq_pos].pit = riff[end].pit;
+                riff[seq_pos].art = R_TIE;
+                rec_step_of[i] = (int8_t)seq_pos;
+            }
+    }
     const riff_step *s = &riff[seq_pos];
     uint32_t len = seq_subf ? seq_subf : seq_len(seq_pos);
     uint32_t gate = len * (2u + seq_gated) / 26u;         /* 1/13 .. 8/13 of the step: never overlapping */
@@ -628,6 +672,7 @@ static void seq_edge(void)
             seq_next = seq_subf;
         } else {
             uint8_t nx = (uint8_t)((seq_pos + 1u) % RIFF_STEPS);
+            rec_edges++;                           /* this step's window is closed: a strike now is the next one's */
             seq_sub = 0;
             seq_subf = 0;
             seq_pos = nx;
@@ -652,7 +697,7 @@ static void seq_walk(int32_t *lr, uint32_t n, uint32_t g)
             ev = run;
         if (!ev)
             ev = 1;                                       /* a tempo so slow it cannot divide: never stall */
-        eng_render(lr + 2 * done, ev, g);
+        PLAT_FAR(eng_render)(lr + 2 * done, ev, g);   /* RAM code, called through a pointer (dsp/engine.c) */
         done += ev;
         if (seq_off) {
             if (seq_off <= ev) {
@@ -719,6 +764,98 @@ static int seq_pat_of(const char *n)
     return -1;
 }
 
+/* R5 the recorder's hand (slice B): what a strike writes, and what a release adds. One pitch rule
+ * (degrees while the lock is on, the note as struck when it is off), one window (the step sounding
+ * now), one replacement (a punch-in owns the step it lands in and nothing else — a mistake is
+ * fixed by playing over it, and the clock is the metronome you hear it against). */
+static uint8_t rec_pitch(int32_t note)
+{
+    uint8_t m = set.mode < NMODES ? set.mode : 1, L = SCALE_LEN[m], d, pick = 0;
+    int32_t base = 60 + 12 * (int32_t)set.octave + (int32_t)set.tonic;
+    if (!set.locked || set.wave) {                   /* the free board and the gliding BOTTOM: as struck */
+        if (note < 0)
+            note = 0;
+        if (note > 127)
+            note = 127;
+        return (uint8_t)(0x80u | (uint8_t)note);
+    }
+    while (note > base + (int32_t)SCALE_DEG[m][L - 1u] && note > base)
+        note--;                                      /* above the tenth: the window's top is the grid's */
+    for (d = 0; d < L; d++)
+        if (base + (int32_t)SCALE_DEG[m][d] <= note)
+            pick = d;                                /* the degree at or under: the grid cannot write a wrong note */
+    return (uint8_t)(pick + 1u);
+}
+
+static void rec_strike(int32_t note, uint32_t vel)
+{
+    uint8_t s = (uint8_t)((seq_pos + RIFF_STEPS - 1u) % RIFF_STEPS);   /* the step sounding: the last one struck */
+    uint8_t art;
+    if (!seq_run || note < 0 || note > 127)
+        return;                                   /* no clock, no grid: there is no step to land in */
+    if ((int32_t)s == rec_last_s && rec_edges == rec_last_e && rec_instep < 4u)
+        rec_instep++;                             /* another pick inside the same step: r2, r3, r4 */
+    else {
+        rec_last_s = (int32_t)s;
+        rec_last_e = rec_edges;
+        rec_instep = 1;
+    }
+    art = (uint8_t)(((rec_instep - 1u) & 3u) << 3);
+    if (vel >= 110u)
+        art |= R_ACC;                             /* struck hard: the hand's own accent */
+    if (set.mute)
+        art |= R_MUTE;                            /* the toggle was already on when the pick fell */
+    riff[s].pit = rec_pitch(note);                /* the step is this take's now, whole */
+    riff[s].art = art;
+    rec_step_of[note] = (int8_t)s;                /* held down: the tie watcher reads this at the edge */
+    rec_t_of[note] = plat_ms();
+    set_dirty = 1;                                /* SAVE lights: the bar has new ink */
+}
+
+static void rec_release(int32_t note, uint32_t now)
+{
+    int8_t st;
+    if (note < 0 || note > 127)
+        return;
+    st = rec_step_of[note];
+    if (st < 0)
+        return;                                   /* not a strike the recorder wrote */
+    if (now - rec_t_of[note] < 90u)
+        riff[st].art = (uint8_t)(riff[st].art | R_MUTE);   /* gone inside a stroke: the palm was on it after all */
+    rec_step_of[note] = -1;
+}
+
+static void rec_clear(void)                       /* the held REC of the decisions: the bar, emptied */
+{
+    int32_t i;
+    for (i = 0; i < RIFF_STEPS; i++) {
+        riff[i].pit = 0;
+        riff[i].art = 0;
+    }
+    for (i = 0; i < 128; i++)
+        rec_step_of[i] = -1;
+    rec_last_s = -1;
+    rec_instep = 0;
+    set_dirty = 1;
+    app_say("REC", "CLEARED");
+}
+
+static void rec_in(void)                          /* punch in: from the top, over what is already there */
+{
+    rec_run = 1;
+    if (!seq_run)
+        seq_start();                              /* REC in means the grid rolls: the clock is the metronome */
+    app_say("REC", "IN");
+    ui.redraw = 1;
+}
+
+static void rec_out(void)                         /* and out: it plays on, and the hand comes off */
+{
+    rec_run = 0;
+    app_say("REC", "OUT");
+    ui.redraw = 1;
+}
+
 
 /* R4 SPONTANEOUS COMBUSTION: every dial to a random step of eleven, the volume never below 7
  * (this is Spinal Tap), and the pages push what they say. */
@@ -758,9 +895,13 @@ static void input(void)
         } else if (!(keys & bit) && (ui.keys & bit)) {
             ui.prs[k] = 0;
             key_release(k);
+            if (rec_run)
+                rec_release(note, plat_ms());      /* R5: how long the pick held decides m, and ends the tie */
         } else if ((keys & bit) && set.mute && !ui.gated[k] && plat_ms() - ui.down_t[k] >= 90u) {
             ui.gated[k] = 1;                 /* chug: the stroke was the pick's, the finger can keep holding */
             key_gate(k);
+            if (rec_run)
+                rec_release(note, plat_ms());      /* the pick let go at 90 ms even if the finger did not: a chug does not tie */
             ui.redraw = 1;
         } else if ((keys & bit) && touch_pressure(k) != ui.prs[k]) {   /* pressure: poly aftertouch */
             ui.prs[k] = touch_pressure(k);
@@ -876,10 +1017,18 @@ static void input(void)
     }
     if (keys != ui.keys || btn != ui.btn)
         ui.redraw = 1;
+    if (btn >> B_EDIT & 1u) {                /* EDIT held: the load meter ticks over (the gate PLAN.md owes) */
+        static uint32_t cpu_t;
+        if (plat_ms() >= cpu_t) {
+            cpu_t = plat_ms() + 250u;
+            ui.redraw = 1;
+        }
+    }
     ui.keys = keys;
     ui.btn = btn;
     plat_glow(1);                            /* the unlit buttons glow, readable in the dark */
     plat_leds(btn | (set_dirty ? 1u << B_SAVE : 0u)
+                  | (rec_run ? 1u << B_REC : 0u)          /* R5: lit means the grid is taking punches */
                   | (set.locked ? 1u << B_SEL : 0u) | (set.mute ? 1u << B_FX : 0u)
                   | (set.pinch ? 1u << B_ARP : 0u) | (set.glove ? 1u << B_GLO : 0u), keys);
 }
@@ -938,6 +1087,11 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         riff_match = host_same(host_arg());
         return 1;
     }
+    if (!strcmp(cmd, "riff_now")) {                  /* the grid as it stands (a take the hand wrote), as text */
+        riff_match = 0;
+        riff_len = riff_format(riff, riff_txt, (int)sizeof riff_txt);
+        return 1;
+    }
     if (!strcmp(cmd, "seq")) {                       /* the clock, run by hand: start, stop, at what step */
         const char *t = host_arg();
         if (!strcmp(t, "start"))
@@ -948,6 +1102,16 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             seq_pos = (uint8_t)(atoi(t + 2 + (t[2] == ' ')) % RIFF_STEPS);
         else
             seq_toggle();
+        return 1;
+    }
+    if (!strcmp(cmd, "rec")) {                       /* the recorder, run by hand from the script (slice E gives it the button) */
+        const char *t = host_arg();
+        if (!strcmp(t, "on"))
+            rec_in();
+        else if (!strcmp(t, "off"))
+            rec_out();
+        else if (!strcmp(t, "clear"))
+            rec_clear();
         return 1;
     }
     if (!strcmp(cmd, "drums")) {                     /* the kit's pattern, by the name the text uses */
@@ -1061,9 +1225,28 @@ static void draw(void)
         int32_t x = cv_text(6 + dx, 4 + dy, &FONT_B, ui.msg[0], fg);
         cv_text(x + 6, 4 + dy, &FONT_B, ui.msg[1], vol11 > 10.0f ? red : hi);
     } else {
-        if (ui.modal_until)
+        if (plat_buttons() >> B_EDIT & 1u) {   /* R5 the gate: hold EDIT and the load meter takes the wave's row
+                                                * (y 17 was tried and its digits clipped the band's foot) */
+            char u[16];
+            u[0] = 0;
+            text_cat(u, "CPU ");
+            int_text((int32_t)plat_cpu_pct(), t);
+            text_cat(u, t);
+            if (plat_xruns()) {                /* dropped blocks would say the truth the % cannot */
+                text_cat(u, " X");
+                int_text((int32_t)plat_xruns(), t);
+                text_cat(u, t);
+            }
+            if (plat_cpu_khz() >= 1000u) {     /* the clock the start left: 360 stock, 396 when the raise held */
+                text_cat(u, "@");
+                int_text((int32_t)(plat_cpu_khz() / 1000u), t);
+                text_cat(u, t);
+            }
+            cv_text(6 + dx, 4 + dy, &FONT_XS, PAGE_NAME[set.page - 1], dim);
+            cv_text(6 + dx, 13 + dy, &FONT_XS, u, hi);
+        } else if (ui.modal_until) {
             cv_text(6 + dx, 4 + dy, &FONT_B, "ONE LOUDER", fg);      /* the caption; the meter keeps the red */
-        else {
+        } else {
             cv_text(6 + dx, 4 + dy, &FONT_XS, PAGE_NAME[set.page - 1], dim);
             cv_text(6 + dx, 13 + dy, &FONT_XS, WAVE_NAME[set.wave], dim);
         }
@@ -1356,6 +1539,10 @@ int app_expect(const char *what, int *got)
         *got = riff_ratchet(&riff[atoi(what + 8) % RIFF_STEPS]);
     else if (!strcmp(what, "seq"))         /* R5 the clock: running, and where it is */
         *got = seq_run;
+    else if (!strcmp(what, "rec"))         /* R5 the recorder: punching in over the grid */
+        *got = (int)rec_run;
+    else if (!strcmp(what, "cpu"))         /* the load meter itself (real numbers come from the unit) */
+        *got = (int)plat_cpu_pct();
     else if (!strcmp(what, "seqpos"))
         *got = seq_here();
     else if (!strcmp(what, "seqbar"))
