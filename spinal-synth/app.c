@@ -3,11 +3,13 @@
 /* Spinal Synth, R4: the engine plays the stack (dsp/engine.h); this is the hand and the screen —
  * the scale lock (SEL, ENV, SELECT: six modes, twelve keys, no wrong note), one-finger power
  * chords on the low keys, palm mute (FX) and pinch harmonic (ARP), five pages of macros on
- * K1..K4 (EDIT walks them, HOME returns), SMELL THE GLOVE (GLO), SPONTANEOUS COMBUSTION (LFO),
+ * K1..K4 (EDIT walks them, HOME returns), the band's page (GLO: colour, Bluetooth, tempo, the kit's
+ * two names), SPONTANEOUS COMBUSTION (LFO),
  * the candle on the right going to eleven with the flame above the nine, and the filter mode on
  * SEQ. MIDI in plays it, every note out goes to USB and Bluetooth. REC punches the hand into the
- * grid (slice B; the button swap comes with slice E, so REC is still Bluetooth on the panel), SAVE
- * keeps the settings, OCT-/OCT+ the octave, PRESET RIFF/BOTTOM. Turn the pot past ten and the
+ * grid, and held a second it clears the bar first; GLO opens the band's page — the colour, Bluetooth
+ * with its device list, the tempo with a tap, the kit and the pattern (slice E). SAVE keeps the
+ * settings, OCT-/OCT+ the octave, PRESET RIFF/BOTTOM. Turn the pot past ten and the
  * stones come down (past11.h). The keys are struck with velocity and pressure (lib/touch.h).
  * Hold EDIT and the header shows the render's own load: the CPU gate PLAN.md has owed since R1.
  * Part of the unity build (device/unity.c,
@@ -32,7 +34,7 @@ typedef struct {
     uint8_t locked;                      /* R4 the scale lock on (SEL) */
     uint8_t mute;                        /* R4 the palm mute (FX) */
     uint8_t pinch;                       /* R4 the pinch harmonic (ARP) */
-    uint8_t glove;                       /* R4 SMELL THE GLOVE: the inverted screen (GLO) */
+    uint8_t glove;                       /* R4 SMELL THE GLOVE: the inverted screen (a settings row since E) */
     uint8_t page;                        /* R4 the visible macro page, 1 .. 5 */
     uint8_t kit;                         /* R5 slice D: the kit's face (KIT_*, dsp/engine.h) ... */
     uint8_t pat;                         /* R5 slice D: ... and the drum pattern's name (DRUMS_*) */
@@ -92,7 +94,10 @@ static int32_t map_note(uint32_t k)
 /* R4 the macros: five pages of four, every one in steps of eleven. mp[page-1][slot]; apply_macro
  * pushes one onto the engine; apply_page pushes a page's four; apply_preset seeds all twenty. */
 #define NPAGES 5
-static const char *const PAGE_NAME[NPAGES] = {"AMP STACK", "OSCILLATORS", "FILTER & DRIVE", "ENV & LFO", "RIFF & FX"};
+#define NPAGE_SET (NPAGES + 1)              /* R5 slice E: the sixth screen, the band's own page. GLO opens
+                                             * it; the EDIT walk stays inside the five macro pages */
+static const char *const PAGE_NAME[NPAGE_SET] = {"AMP STACK", "OSCILLATORS", "FILTER & DRIVE", "ENV & LFO",
+                                                 "RIFF & FX", "SETTINGS"};
 static const char *const MAC_NAME[NPAGES][4] = {
     {"CRUNCH", "SUSTAIN", "SHRED", "VOLUME"},
     {"SHAPE", "DETUNE", "XMOD", "BIG BOTTOM"},
@@ -305,7 +310,7 @@ static void settings_load(void)          /* the saved settings, or the defaults 
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
         || set.octave < -2 || set.octave > 2 || set.wave > 1u || set.ble_off > 1u
         || set.mode >= NMODES || set.tonic >= 12u || set.locked > 1u || set.mute > 1u
-        || set.pinch > 1u || set.glove > 1u || set.page < 1u || set.page > NPAGES
+        || set.pinch > 1u || set.glove > 1u || set.page < 1u || set.page > NPAGE_SET
         || set.kit >= KIT_N || set.pat >= DRUMS_N)
         settings_defaults();
     /* the grid needs no gate: bytes the sixteenths cannot make of, seq_note_of clamps anyway
@@ -335,6 +340,8 @@ static struct {
     int32_t last_key;                    /* the key pressed last: its numbers in the header */
     uint8_t looking;                     /* Bluetooth MIDI devices: REC pressed, the scan's list up (lib/btdev) */
     uint32_t rec_t;                      /* REC went down (0: not held, or its hold already acted) */
+    uint8_t set_row;                     /* R5 slice E: the settings page's cursor, 0 .. NSET-1 */
+    uint32_t tap_t;                      /* R5 slice E: when TEMPO was last tapped (0: no run going) */
     int32_t turns[NE];                   /* detents since boot, per encoder */
     uint32_t turned_at[NE];              /* when each was last turned: it shows lit for a moment */
     uint32_t down_t[NKEYS];              /* R4 when each key fell: the palm mute's gate starts there */
@@ -460,7 +467,9 @@ static void octave_step(int32_t d)
 
 int template_ble_off(void) { return set.ble_off; }
 
-/* REC held a second: Bluetooth off or on (kept with the settings, so it stays so at the next power-on) */
+/* The settings page's BLUETOOTH row: off or on (kept with the settings, so it stays so at the next
+ * power-on). Slice E took the switch off the REC hold and put it on the row; REC's own tap on that
+ * row is the device list below */
 static void ble_toggle(void)
 {
     set.ble_off = (uint8_t)!set.ble_off;
@@ -595,6 +604,106 @@ static void settings_apply(void)
     seq_pat = set.pat;
     seq_kit_sel = set.kit;
     eng_kit(set.kit);
+}
+
+/* R5 slice E: the band's page. The rows are the band's own switches — the screen's colour, Bluetooth,
+ * the clock, and the two names the kit goes by — and the last row is the recorder's undo, whose trigger
+ * is a held REC, so nothing new had to be bought for it. SELECT walks the rows; any of ALGO and K1..K4
+ * turns the row the cursor is on; PRESET stays the wave, and on TEMPO, PLAY keeps time. */
+enum { SET_COLOUR, SET_BT, SET_TEMPO, SET_KIT, SET_DRUMS, SET_CLEAR, NSET };
+static const char *const SET_NAME[NSET] = {"COLOUR", "BLUETOOTH", "TEMPO", "KIT", "DRUMS", "CLEAR RIFF"};
+
+static const char *settings_value(char *t, int row)   /* what the row shows, on the screen and in the voice */
+{
+    switch (row) {
+    case SET_COLOUR:
+        return set.glove ? "NONE MORE BRIGHT" : "NONE MORE BLACK";
+    case SET_BT:
+        if (ui.looking)
+            return btdev_found(btdev_pick(), t, 0) ? t : "SCANNING";
+        return set.ble_off ? "OFF" : "ON";
+    case SET_TEMPO:
+        int_text((int32_t)bpm, t);
+        return t;
+    case SET_KIT:
+        return KIT_NAME[seq_kit_sel < KIT_N ? seq_kit_sel : 0];
+    case SET_DRUMS:
+        return DRUMS_NAME[seq_pat < DRUMS_N ? seq_pat : 0];
+    default:
+        return "HOLD REC";
+    }
+}
+
+static void settings_say(void)
+{
+    char t[24];
+    app_say(SET_NAME[ui.set_row], settings_value(t, ui.set_row));
+}
+
+static void settings_turn(int e)
+{
+    char t[12];
+    switch (ui.set_row) {
+    case SET_COLOUR:
+        set.glove ^= 1u;
+        set_dirty = 1;
+        lcd_fill(0, 0, 240, 240, set.glove ? C_WHITE : C_BLACK);   /* the invert lands whole, as it always did */
+        app_say("COLOUR", set.glove ? "NONE MORE BRIGHT" : "NONE MORE BLACK");
+        break;
+    case SET_BT:
+        ble_toggle();
+        break;
+    case SET_TEMPO: {
+        int32_t b = (int32_t)bpm + e;
+        if (b < 40)
+            b = 40;
+        if (b > 240)
+            b = 240;
+        bpm = (uint32_t)b;
+        eng_tempo((float)bpm);
+        int_text((int32_t)bpm, t);
+        app_say("TEMPO", t);
+        break; }
+    case SET_KIT: {
+        int i = ((int)seq_kit_sel + e) % KIT_N;
+        if (i < 0)
+            i += KIT_N;
+        eng_kit(i);
+        seq_kit_sel = (uint8_t)i;
+        set_dirty = 1;                       /* the face rides in the record (slice D) */
+        app_say("KIT", KIT_NAME[i]);
+        break; }
+    case SET_DRUMS: {
+        int i = ((int)seq_pat + e) % DRUMS_N;
+        if (i < 0)
+            i += DRUMS_N;
+        seq_pat = (uint8_t)i;
+        set_dirty = 1;
+        app_say("DRUMS", DRUMS_NAME[i]);
+        break; }
+    default:
+        app_say("CLEAR RIFF", "HOLD REC");   /* the row explains its own undo; held REC does the deed */
+        break;
+    }
+    ui.redraw = 1;
+}
+
+/* R5 slice E: on the TEMPO row, PLAY is not the needle — it is the hand keeping time.
+ * Two taps set the beat between them; a gap of over 2.5 s starts the count again. */
+static void tempo_tap(void)
+{
+    uint32_t now = plat_ms(), gap = now - ui.tap_t;
+    char t[12];
+    if (ui.tap_t && gap < 2500u) {
+        if (gap < 250u)
+            gap = 250u;                      /* the double-tap's floor: 240 is the ceiling anyway */
+        bpm = 60000u / gap;
+        eng_tempo((float)bpm);
+    }
+    ui.tap_t = now;
+    int_text((int32_t)bpm, t);
+    app_say("TEMPO", t);
+    ui.redraw = 1;
 }
 
 /* a sixteenth at the tempo, in frames */
@@ -980,8 +1089,8 @@ static void input(void)
             octave_step(-1);
         else if (k == B_OCTUP)
             octave_step(1);
-        else if (k == B_REC && FM1B_BLE)
-            ui.rec_t = plat_ms();                /* a press: on release (a hold switches Bluetooth) */
+        else if (k == B_REC)
+            ui.rec_t = plat_ms();                /* slice E: the tap or the hold acts on release, below */
         else if (k == B_SAVE) {
             RIFF_COPY(set.riff, riff, sizeof riff);  /* slice D: the record takes what the hand left —
                                                       * the grid moves here, not with every strike */
@@ -1010,11 +1119,13 @@ static void input(void)
             set.pinch ^= 1u;
             set_dirty = 1;
             app_say("PINCH", set.pinch ? "ON" : "OFF");
-        } else if (k == B_GLO) {
-            set.glove ^= 1u;
+        } else if (k == B_GLO) {                  /* slice E: GLO opens and shuts the band's page — the
+                                                  * invert moved to the page's COLOUR row, and its light too */
+            set.page = (uint8_t)(set.page == NPAGE_SET ? 1u : NPAGE_SET);
+            ui.set_row = 0;
             set_dirty = 1;
-            lcd_fill(0, 0, 240, 240, set.glove ? C_WHITE : C_BLACK);
-            app_say("GLOVE", set.glove ? "ON" : "NONE MORE BLACK");
+            ui.redraw = 1;
+            app_say("PAGE", PAGE_NAME[set.page - 1]);
         } else if (k == B_EDIT) {
             set.page = (uint8_t)(set.page >= NPAGES ? 1 : set.page + 1);
             set_dirty = 1;
@@ -1030,23 +1141,35 @@ static void input(void)
         } else if (k == B_LFO) {
             mutate();
         } else if (k == B_PLAY) {
-            seq_toggle();                  /* R5: the needle down, the needle up */
+            if (set.page == NPAGE_SET && ui.set_row == SET_TEMPO)
+                tempo_tap();                 /* slice E: on that row, PLAY keeps time; elsewhere it's the needle */
+            else
+                seq_toggle();                /* R5: the needle down, the needle up */
         } else {
             app_say("BUTTON", BTN_NAME[k]);
         }
     }
-    if (FM1B_BLE && ui.rec_t) {             /* REC: held a second, Bluetooth on / off; a press, a device */
+    if (ui.rec_t) {                          /* R5 slice E: held a second, REC clears the bar first — the whole
+                                             * undo story, and it costs no new control. A tap is the recorder,
+                                             * in and out; on the settings page's BLUETOOTH row it keeps its old
+                                             * job, the device list, and holds do nothing there */
         if (btn >> B_REC & 1u) {
             if (plat_ms() - ui.rec_t >= 1000u) {
                 ui.rec_t = 0;
-                ble_toggle();
+                if (!(set.page == NPAGE_SET && ui.set_row == SET_BT))
+                    rec_clear();
             }
         } else {
             ui.rec_t = 0;
-            if (FM1B_BLE_CENTRAL && !set.ble_off)
-                ble_device_button();
+            if (set.page == NPAGE_SET && ui.set_row == SET_BT) {
+                if (FM1B_BLE_CENTRAL && !set.ble_off)
+                    ble_device_button();
+                else
+                    app_say("BLUETOOTH", set.ble_off ? "OFF" : "ON");
+            } else if (rec_run)
+                rec_out();
             else
-                app_say("BUTTON", "REC");
+                rec_in();
         }
     }
     for (k = 0; k < NE; k++) {               /* an encoder turned: its count; PRESET the patch, SELECT the key */
@@ -1059,6 +1182,15 @@ static void input(void)
         if (k == EN_ALGO && FM1B_BLE_CENTRAL && ui.looking) {
             btdev_choose(btdev_pick() + e);
             ble_device_say();
+        } else if (set.page == NPAGE_SET && k == EN_SELECT) {   /* slice E: on the band's page, SELECT walks the rows */
+            int r = ((int)ui.set_row + e) % NSET;
+            if (r < 0)
+                r += NSET;
+            ui.set_row = (uint8_t)r;
+            settings_say();
+            ui.redraw = 1;
+        } else if (set.page == NPAGE_SET && (k == EN_ALGO || (k >= EN_K1 && k <= EN_K4))) {
+            settings_turn(e);              /* slice E: any knob turns the row the cursor is on; PRESET stays the wave */
         } else if (k == EN_PRESET) {
             set.wave ^= 1u;
             set_dirty = 1;
@@ -1097,7 +1229,7 @@ static void input(void)
     plat_leds(btn | (set_dirty ? 1u << B_SAVE : 0u)
                   | (rec_run ? 1u << B_REC : 0u)          /* R5: lit means the grid is taking punches */
                   | (set.locked ? 1u << B_SEL : 0u) | (set.mute ? 1u << B_FX : 0u)
-                  | (set.pinch ? 1u << B_ARP : 0u) | (set.glove ? 1u << B_GLO : 0u), keys);
+                  | (set.pinch ? 1u << B_ARP : 0u) | (set.page == NPAGE_SET ? 1u << B_GLO : 0u), keys);
 }
 
 void app_input_only(void) { input(); }
@@ -1265,6 +1397,10 @@ void app_host_reboot(void)
     rec_last_s = -1;
     rec_last_e = 0;
     rec_instep = 0;
+    ui.set_row = 0;                      /* slice E: the page's cursor, and a half-kept beat, are RAM's too */
+    ui.tap_t = 0;
+    ui.rec_t = 0;
+    ui.looking = 0;
     seq_pat = DRUMS_NONE;                  /* zeroed RAM: no pattern, the ANALOG face */
     eng_kit(KIT_ANALOG);
 }
@@ -1385,6 +1521,19 @@ static void draw(void)
     cv_begin(240, 152, bg);
     if (ui.modal_until) {
         past_stage((240 - PAST_W) / 2, 0, ui.modal_frame, fg);
+    } else if (set.page == NPAGE_SET) {
+        char v[24];
+        for (i = 0; i < NSET; i++) {                   /* R5 slice E: the band's six lines, one cursor */
+            int32_t y = 2 + (int32_t)i * 23 + dy, cur = (int32_t)i == (int32_t)ui.set_row;
+            if (cur)
+                cv_rect(0, y + 1, 3, 10, hi);
+            cv_text(8 + dx, y, &FONT_XS, SET_NAME[i], cur ? hi : dim);
+            cv_text(126 + dx, y, &FONT_XS, settings_value(v, (int)i), cur ? hi : fg);
+        }
+        if (seq_run) {                                 /* the bar still says it is rolling, under the list */
+            for (i = 0; i < 16; i++)
+                cv_rect(6 + (int32_t)i * 8, 145, 6, 5, (seq_here() & 15u) == (uint32_t)i ? hi : dim);
+        }
     } else {
         for (i = 0; i < 4u; i++) {
             int32_t y = 6 + (int32_t)i * 36 + dy, p = mp[set.page - 1][i];
@@ -1674,6 +1823,8 @@ int app_expect(const char *what, int *got)
         *got = (int)seq_pat;
     else if (!strcmp(what, "setsize"))   /* R5 slice D: the SPN3 record, bytes and all */
         *got = (int)sizeof set;
+    else if (!strcmp(what, "row"))       /* R5 slice E: the settings page's cursor row */
+        *got = (int)ui.set_row;
     else if (!strcmp(what, "kit"))         /* R5 slice C: the face the kit wears */
         *got = eng_kit_now();
     else if (!strncmp(what, "gm", 2))      /* gmN: the GM map's answer, one up (-1 unmapped reads 0) */

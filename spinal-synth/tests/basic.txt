@@ -113,27 +113,35 @@ expect prs >40
 shot touch.png
 key 7 up
 wait 50
-# REC held a second: Bluetooth off (and saved: off after a restart too), then on again
+# Slice E moved the radio onto the band's page: GLO opens it, SELECT walks to the BLUETOOTH row,
+# and turning a knob flips it (and it saves: off after a restart too), then on again
 listen
 wait 1200
-press REC
-wait 1100
-release REC
-wait 50
+tap GLO
+wait 60
+said PAGE SETTINGS
+expect page 6
+spin SELECT 1
+wait 60
+expect row 1
+spin K1 1
+wait 60
 said BLUETOOTH OFF
 expect ble 0
 tap SAVE
 wait 30
 reboot
 wait 1200
+expect page 6
+expect row 0
 expect ble 0
-press REC
-wait 1100
-release REC
+spin SELECT 1
+wait 60
+spin K1 1
 wait 1200
 said BLUETOOTH ON
 expect ble 2
-# REC: look for Bluetooth MIDI devices, connect to the one found, let it go (lib/btdev)
+# the device list, same row: tap REC looks, ALGO picks, tap REC connects, tap REC lets go (lib/btdev)
 tap REC
 said BLE SCANNING
 wait 700
@@ -202,8 +210,13 @@ tap REC
 wait 100
 expect ble_dev 0
 expect room_ble_dev 0
-# R4's pages: FILTER & DRIVE is page 3, reached by walking EDIT from HOME. Eleven steps apiece,
+# R4's pages: FILTER & DRIVE is page 3, reached by walking EDIT from HOME — and the walk stays
+# inside the five macro pages (slice E: EDIT never lands on the band's own page, GLO owns that).
+# Eleven steps apiece,
 # and the filter takes what the knobs give it even wide open and fully driven
+tap HOME
+wait 40
+expect page 1
 tap EDIT
 wait 30
 tap EDIT
@@ -318,14 +331,22 @@ expect mute 0
 spin K1 2
 wait 60
 expect tempo 185
-# SMELL THE GLOVE: none more bright
+# SMELL THE GLOVE: off its button, a line on the band's page. Open, colour, close:
+# none more bright, then none more black
 tap GLO
-wait 40
+wait 60
+expect page 6
+spin K1 1
+wait 60
+said COLOUR NONE MORE BRIGHT
 expect glove 1
 shot glove.png
-tap GLO
-wait 40
+spin K1 -1
+wait 60
 expect glove 0
+tap GLO
+wait 60
+expect page 1
 # the mode wheel and the key wheel
 tap ENV
 wait 40
@@ -758,3 +779,86 @@ panic
 wait 400
 expect seqdrums 0
 shot spn3.png
+# R5 slice E: the band's page, worked to the end — the two names the kit goes by, the undo row that
+# only teaches, and the hand's two new button jobs: a REC tap punches, a REC hold clears the bar.
+tap GLO
+wait 60
+expect page 6
+spin SELECT 2
+wait 60
+expect row 2
+# TEMPO's row: PLAY is not the needle here, it is the hand keeping time. Two taps a third of a
+# second apart set the beat between them — near 170, since a tap costs about 40 ms of its own, and
+# the clock did not start.
+tap PLAY
+wait 300
+tap PLAY
+wait 60
+expect tempo >140
+expect tempo <200
+expect seq 0
+# and a knob turns the same row by ones, to the ends: the clamps are arithmetic even when the tap
+# is not, and a walked number comes back in the voice
+spin K1 -300
+wait 60
+expect tempo 40
+spin K1 300
+wait 60
+expect tempo 240
+spin K1 -195
+wait 60
+said TEMPO 45
+# the two names: slice D left DISCO on the sticks and D-BEAT under the hand; each walks one step
+spin SELECT 1
+wait 60
+expect row 3
+expect kit 3
+spin K1 1
+wait 60
+said KIT ANALOG
+expect kit 0
+spin SELECT 1
+wait 60
+expect row 4
+expect seqpat 3
+spin K1 -1
+wait 60
+said DRUMS GALLOP
+expect seqpat 2
+# the undo row turns nothing: it says the hand what the hand does — hold REC
+spin SELECT 1
+wait 60
+expect row 5
+spin K1 1
+wait 60
+said CLEAR RIFF HOLD REC
+tap GLO
+wait 60
+expect page 1
+# held REC clears the bar first, anywhere: ink down, hold, and the ink is gone (the tap that
+# follows the hold punched nothing: a hold's release does not also toggle)
+riff 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+expect dirty 1
+expect riff_step0 1
+press REC
+wait 1100
+release REC
+wait 60
+said REC CLEARED
+expect riff_step0 0
+expect rec 0
+# and a tap is the recorder, in and out: in takes the clock along, out leaves it rolling
+tap REC
+wait 60
+expect rec 1
+expect seq 1
+tap REC
+wait 60
+expect rec 0
+expect seq 1
+seq stop
+tap GLO
+wait 60
+shot page6.png
+tap GLO
+wait 40

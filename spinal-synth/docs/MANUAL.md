@@ -1,11 +1,11 @@
 # Spinal Synth
 
 Spinal Synth is a metal riff machine for the M-VAVE FM-1, being built on Charles Vestal's fm1-base. This manual
-is still the template's: it describes what the firmware plays today — a simple voice with velocity and pressure,
-octave, wave and volume controls, and saving — until the riff engine, the drums and the key lock land. As you use
+is still growing: it covers the controls that ship — keys and voice, octave, wave, volume, saving, the settings
+page and MIDI — while the riff grid, the sequencer and the kit are landing in pages of their own. As you use
 a control, its name shows on the screen.
 
-![The Spinal Synth screen at rest: the name at the top, the 14 buttons in four rows, the seven knobs with their counts, the keys, then OCT +0, PRESET SINE, VOL 50%](img/screen-ready.png "Spinal Synth at rest")
+![Spinal Synth at rest: the AMP STACK page with its four macros, the candle at five, the keys, then OCT +0, E4 PENTA, VOL 50%](img/screen-ready.png "Spinal Synth at rest")
 
 ---
 
@@ -38,15 +38,15 @@ can recover an FM-1 that doesn't start, too. For details, see felucca-bsp's `too
 
 ## 2. The screen
 
-![Spinal Synth while a key is held: C4 in the header with V 90 P 64, FX lit among the buttons, K3 at 3, the key filled on the keyboard](img/screen-playing.png "A key held, FX pressed, K3 turned")
+![Spinal Synth while a key is held with FX in: SHRED turned to 6, MUTE lit in the footer, a key filled](img/screen-playing.png "A key held, FX (palm mute) pressed, SHRED turned")
 
 | Part | What it shows |
 | --- | --- |
-| Header | The name, and BLE, which lights while a computer or tablet is connected over Bluetooth. While you play a key, it shows the note, the velocity it landed at (V) and how hard you're pressing it (P). After a change, a message shows here for a moment. |
-| Buttons | All 14, by their names. A button lights while you hold it. |
-| Knobs | The seven encoders, each with a count of its turns. A knob lights for a moment as you turn it. |
+| Header | The page you're on, and the wave (RIFF or BOTTOM) under it. BLE lights while a computer or tablet is connected over Bluetooth. While a key is held, the note shows on the right; a short message shows here for a moment after a change. Past ten on MASTER, the 11 comes up in red. |
+| The four bars | The page's four macros, left, each with its value 0–11. EDIT walks the five pages; K1–K4 turn them. ONE LOUDER past eleven, and the whole screen shakes. |
+| The candle | The house meter on the right: ten stones of wax, and a flame above the nine when the volume runs hot. |
 | Keys | The 27 keys, black above white. A held key fills up to its velocity, and white over that shows its pressure. |
-| Bottom line | The octave, the wave (on PRESET) and the volume (MASTER). |
+| Footer | The octave (OCT), the scale when it's locked (the tonic and the mode) or FREE, MUTE and PINCH when they're on, the last MIDI message in and from where, and the volume. |
 
 ---
 
@@ -59,8 +59,11 @@ can recover an FM-1 that doesn't start, too. For details, see felucca-bsp's `too
 | PRESET | Picks the wave: sine or triangle. |
 | MASTER | Sets the volume. |
 | SAVE | Saves everything the band remembers: the riff grid, the scale lock and its mode and tonic, the octave, the wave, the macro page, the drum kit and pattern, and whether Bluetooth is on. SAVE lights while there's something to save. |
-| REC | Press it to find and connect a Bluetooth MIDI device. Hold it for a second to switch Bluetooth off or on. For details, see MIDI and audio. |
-| Every other button and knob | Shows its name on the screen, and does nothing else. This is where you wire up your own firmware. |
+| REC | Punches the hand into the riff grid: press it once to record, and every key you play over the rolling bar writes its step; press again to stop, and the bar plays on. Hold it a second and it clears the bar first. While the settings page is open on its BLUETOOTH row, a press instead looks for Bluetooth MIDI devices (see below). |
+| GLO | Opens and shuts the settings page: the screen colour, Bluetooth, tempo with a tap, and the drum kit and pattern. The button light shows when the page is open. |
+| SEL · ENV · SELECT | The scale lock: SEL switches the lock on and off, ENV walks the six modes, and SELECT picks the tonic key. With the lock on, no key can play a wrong note. |
+| FX · ARP | The playing hand's switches: FX is the palm mute, ARP the pinch harmonic. Each lights while it's on. |
+| EDIT · HOME · SEQ · LFO · PLAY | EDIT walks the five pages of macros on K1–K4, HOME returns to the first, SEQ cycles the filter mode, LFO throws SPONTANEOUS COMBUSTION (every dial moves somewhere, and the screen admits it), and PLAY starts and stops the riff grid. On the settings page's TEMPO row, PLAY taps time instead. |
 
 ---
 
@@ -70,27 +73,49 @@ Press SAVE to keep what the band remembers: the riff grid, the scale lock with i
 the wave, the macro page, the drum kit and pattern, and whether Bluetooth is on. They come back the next time the
 FM-1 starts. SAVE stays lit while there are changes to save.
 
-![After OCT+ and PRESET: OCT +1 and PRESET TRIANGLE, SAVE waiting](img/screen-settings.png "OCT+ and PRESET changed, not saved yet")
+![After OCT+ and turning PRESET: OCT +1 and WAVE BOTTOM, the footer showing FREE (lock off)](img/screen-settings.png "OCT+ and PRESET changed")
+
+### The settings page
+
+![The settings page as GLO opens it: six rows, the cursor on the colour](img/screen-page6.png "The band's own page")
+
+Press GLO and the sixth screen comes up: a short list, the band's own switches. Turn SELECT to walk
+the rows; any of ALGO and K1–K4 turns whichever row the cursor is on; press GLO again to leave.
+
+| Row | What it does |
+| --- | --- |
+| COLOUR | The screen, black on white or white on black — NONE MORE BLACK or NONE MORE BRIGHT. |
+| BLUETOOTH | ON or OFF. With it on, the row is also where you connect a Bluetooth MIDI device — see MIDI and audio. |
+| TEMPO | The clock, in beats a minute. Here PLAY is not the needle: tap it in time and the row sets the tempo to your taps. |
+| KIT | What the sticks wear: ANALOG, PUNK, BLAST or DISCO. |
+| DRUMS | The pattern the kit plays under the bar: NONE, PUNK, GALLOP or D-BEAT. |
+| CLEAR RIFF | A row that turns nothing. It says what the hand does: hold REC for a second and the bar is emptied. |
+
+Whatever the rows change is kept by SAVE like everything else, so the kit, the pattern and the page
+come back the next time the FM-1 starts.
 
 ---
 
 ## 5. MIDI and audio
 
 MIDI comes in over USB, Bluetooth and the TRS jack. A note on any channel plays the voice, and a note off releases
-it. The keys send notes with their velocity, and poly aftertouch, out over USB and Bluetooth.
+it — except channel 10, which is percussion: its notes strike the drum kit on the General MIDI map (kick 36, snare
+38, clap 39, tom 45, closed hat 42, open hat 46, ride 51, crash 49) and never play a keyboard note.
+The keys send notes with their velocity, and poly aftertouch, out over USB and Bluetooth.
 
 Over Bluetooth, Spinal Synth shows up as "FM-1". On a Mac, open Audio MIDI Setup, choose Window > Show MIDI Studio,
 click the Bluetooth button, then click Connect next to FM-1. On an iPad or iPhone, connect from a music app's
 Bluetooth MIDI settings.
 
-To switch Bluetooth off, hold REC for a second. The screen says BLUETOOTH OFF, and the FM-1 stops advertising and
-drops any connection. Hold REC again to switch it back on. To keep your choice for the next time the FM-1 starts,
-press SAVE.
+To switch Bluetooth off, open the settings page (GLO), walk SELECT to the BLUETOOTH row, and turn a
+knob. The screen says BLUETOOTH OFF, and the FM-1 stops advertising and drops any connection. Turn it
+again to switch it back on. To keep your choice for the next time the FM-1 starts, press SAVE.
 
-To connect Spinal Synth to a Bluetooth MIDI device, such as a keyboard or a controller, first put the device in its
-pairing or advertising mode. Then press REC, and the screen says BLE SCANNING. Turn ALGORITHM to pick the device
-by its name, and press REC again to connect. DEV in the header lights while it's connected, and the bottom line
-shows the last message it sent. To disconnect, press REC once more.
+To connect Spinal Synth to a Bluetooth MIDI device, such as a keyboard or a controller, first put the
+device in its pairing or advertising mode. Then open the settings page, walk to the BLUETOOTH row, and
+press REC: the screen says BLE SCANNING. Turn ALGORITHM to pick the device by its name, and press REC
+again to connect. DEV in the header lights while it's connected, and the bottom line shows the last
+message it sent. To disconnect, press REC once more.
 
 The keys sense how hard you play them, with no change to the FM-1. The 20 lowest keys
 (F3 to C5) give velocity and pressure. The top seven give velocity only.

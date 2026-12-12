@@ -1,8 +1,8 @@
 # R5 — Live recording, the 8-lane kit, and the settings page
 
-Status: **decided 2026-12-10**, work runs now. Slices B and D are R5; the kit (C) waits on the CPU
-gate, and the settings page (E) is R5's last slice because it moves controls people lean on.
-Parent: `PLAN.md` R5. The clock and the 3-voice kit landed in `496ec83`.
+Status: **decided 2026-12-10; all five slices landed 2026-12-11** (A `496ec83`, B `367e125`, C `57e6774`,
+D `0abbf32`, E this commit). The kit (C) rode in behind the CPU gate; the settings page (E) came last
+because it moves controls people lean on. Parent: `PLAN.md` R5. The clock and the 3-voice kit landed in `496ec83`.
 
 ## The decisions
 
@@ -113,7 +113,7 @@ afterwards, because the buttons mean different things.
 | B | the recorder: strike paths write steps while REC is in | done 2026-12-11: `367e125`, scripted take round-trips to canonical text |
 | C | 8 lanes + KIT names | done 2026-12-11 (this session): the gate was measured first (PLAN.md's verdict), then the lanes; GM ch10 in, per-lane four-bar patterns, `kit`/`drum`/`panic` script words, +34 assertions |
 | D | SPN3, the grid in the settings record | done 2026-12-11: 144-byte SPN3, DISCO + D-BEAT + a written bar round-trips through `reboot` (which now forgets RAM the way power does, via `app_host_reboot` — without it the test would pass on RAM that never left) |
-| E | the settings page, REC and GLO swapped | manual, words and the moved tests all agree |
+| E | the settings page, REC and GLO swapped | done 2026-12-11 (this session): the six rows walked, the buttons moved, and the manual + `words.tsv` + moved tests tell it the same way — 252 assertions green |
 
 ## Open questions
 

@@ -1,6 +1,6 @@
 # The manual's screenshots: tools/build.py spinal-synth --host, then
 #   spinal-synth/build/host/spinal-synth_host spinal-synth/tests/screens.txt spinal-synth/build/host
-wait 900
+wait 2200
 shot screen-ready.png
 key 7 down 90 50
 press FX
@@ -22,3 +22,7 @@ wait 400
 shot screen-rec.png
 rec off
 seq stop
+# R5 slice E: the band's page, as GLO opens it — six rows, the cursor on the colour
+tap GLO
+wait 400
+shot screen-page6.png
