@@ -116,9 +116,8 @@ afterwards, because the buttons mean different things.
   arrangement choice, not a step.
 - Whether `KIT` belongs in the tune block or the band block of `.spn`. Band: it is how the stack is
   dressed, and R8's records carry their band inline.
-- ~~The CPU gate's number before/after the kit~~ — answered 2026-12-11: the gate was measured and
-  re-baselined before this slice shipped (PLAN.md's Top risk: full polyphony ~74 % at stock clock,
-  live band 52–78 %, never an `X`). The eight lanes measure cheap: all eight struck every block
-  cost ~175 ns/sample on the host bench, about a sixth of one voice (`tests/engbench.c`). One
-  hardware reading of kit-on-top (BLAST with a ringing crash under six voices) would close it to
-  the last decimal; the live numbers say the kit will not be what moves the meter.
+- ~~The CPU gate's number before/after the kit~~ — answered 2026-12-11, on hardware: the gate was measured and
+  re-baselined before this slice shipped (PLAN.md's Top risk), and the kit-on-top reading came the same day:
+  six voices + the gallop through its fill bar, **71–82 % at stock 360, never an `X`** (build DB844DFF). The
+  eight lanes measure cheap and the bench agrees: all eight struck every block cost ~175 ns/sample, about a
+  sixth of one voice (`tests/engbench.c`). The kit fits; the second core stays parked.
