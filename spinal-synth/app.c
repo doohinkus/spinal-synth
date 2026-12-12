@@ -19,7 +19,9 @@
 #include "candle.h"
 #include "past11.h"
 
-#define SET_MAGIC 0x53504E32u            /* "SPN2": the settings record; another magic loads defaults */
+#define SET_MAGIC 0x53504E33u            /* "SPN3": the settings record — R5 slice D took it 16 bytes to 144
+                                         * so the grid rides in it. Another magic (or size) loads defaults:
+                                         * the decisions say nothing migrates, one reset is paid knowingly */
 typedef struct {
     uint32_t magic;
     int8_t octave;                       /* -2 .. +2 */
@@ -32,10 +34,17 @@ typedef struct {
     uint8_t pinch;                       /* R4 the pinch harmonic (ARP) */
     uint8_t glove;                       /* R4 SMELL THE GLOVE: the inverted screen (GLO) */
     uint8_t page;                        /* R4 the visible macro page, 1 .. 5 */
-    uint8_t rsv;
+    uint8_t kit;                         /* R5 slice D: the kit's face (KIT_*, dsp/engine.h) ... */
+    uint8_t pat;                         /* R5 slice D: ... and the drum pattern's name (DRUMS_*) */
+    riff_step riff[RIFF_STEPS];          /* R5 slice D: the grid itself, the same 128 bytes the text
+                                          * grammar writes (riff.h). 4 + 12 + 128 = 144 exactly */
 } settings_t;
 static settings_t set;
 static uint8_t set_dirty;                /* changed since the last save: SAVE is lit */
+
+/* The pattern ids, hoisted above the settings record because its defaults name one; the patterns'
+ * names and their per-lane tables live with the kit, further down. */
+enum { DRUMS_NONE, DRUMS_PUNK, DRUMS_GALLOP, DRUMS_DBEAT, DRUMS_N };
 
 static const char *const WAVE_NAME[] = {"RIFF", "BOTTOM"};
 /* the controls by their names in plat.h, in its order */
@@ -271,6 +280,7 @@ void app_panic(void)
 }
 
 /* --------------------------------------------------------------- settings --- */
+static void settings_apply(void);        /* the record becomes the instrument (defined with the kit it selects) */
 static void settings_defaults(void)
 {
     set.magic = SET_MAGIC;
@@ -284,7 +294,10 @@ static void settings_defaults(void)
     set.pinch = 0;
     set.glove = 0;
     set.page = 1;
-    set.rsv = 0;
+    set.kit = KIT_ANALOG;                /* what the unit boots wearing, and its pattern playing */
+    set.pat = DRUMS_GALLOP;
+    riff_parse(RIFF_DEFAULT, set.riff, 0, 0, 0);   /* an empty record carries the boot riff, so a
+                                                    * unit with nothing saved shows the boot grid */
 }
 
 static void settings_load(void)          /* the saved settings, or the defaults when there are none or they are wrong */
@@ -292,8 +305,11 @@ static void settings_load(void)          /* the saved settings, or the defaults 
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
         || set.octave < -2 || set.octave > 2 || set.wave > 1u || set.ble_off > 1u
         || set.mode >= NMODES || set.tonic >= 12u || set.locked > 1u || set.mute > 1u
-        || set.pinch > 1u || set.glove > 1u || set.page < 1u || set.page > NPAGES)
+        || set.pinch > 1u || set.glove > 1u || set.page < 1u || set.page > NPAGES
+        || set.kit >= KIT_N || set.pat >= DRUMS_N)
         settings_defaults();
+    /* the grid needs no gate: bytes the sixteenths cannot make of, seq_note_of clamps anyway
+     * (degrees past the scale's last fold down to it, and nothing indexes off a step raw) */
 }
 
 void app_init(void)
@@ -301,9 +317,12 @@ void app_init(void)
     int32_t i;
     settings_load();
     eng_init();
-    riff_parse(RIFF_DEFAULT, riff, 0, 0, 0);   /* the boot riff, off the same text a record carries */
+    settings_apply();                    /* slice D: the grid, the kit and the pattern come out of the record */
     for (i = 0; i < 128; i++)
         rec_step_of[i] = -1;                   /* nothing struck, nothing held: the recorder is empty */
+    rec_last_s = -1;
+    rec_instep = 0;
+    set_dirty = 0;                       /* the flash's own words: nothing has changed since the save */
     apply_preset();                                  /* and that sets the tempo the grid walks at */
 }
 
@@ -527,7 +546,6 @@ static void key_release(uint32_t k)
  * a step lands on its sample instead of on its block. Nothing here touches the screen's state,
  * nothing allocates, and the grid is read-only while it runs: it is the same 128 bytes the text
  * grammar writes (riff.h), so a record and a live riff cannot drift apart. */
-enum { DRUMS_NONE, DRUMS_PUNK, DRUMS_GALLOP, DRUMS_DBEAT, DRUMS_N };
 static const char *const DRUMS_NAME[DRUMS_N] = {"NONE", "PUNK", "GALLOP", "D-BEAT"};
 static const char *const KIT_NAME[KIT_N] = {"ANALOG", "PUNK", "BLAST", "DISCO"};
 /* R5 slice C: the pattern is a per-lane table over the grid's whole four bars, not three one-bar
@@ -567,6 +585,17 @@ static uint32_t seq_gated = 6;                   /* the gate, in steps of eleven
 static int32_t seq_held = -1;                    /* the note the grid is holding */
 static volatile uint32_t seq_struck;             /* pitched hits since the top: the tests count these */
 static volatile uint32_t seq_beat;               /* the kit's hits likewise, so a pattern can be checked by number */
+
+/* Slice D: the record's words become the instrument's — the grid, the pattern, the face. Run at
+ * boot and again when the computer sends a settings file: type a riff on the keyboard, hand it
+ * over, and the board holds it. That is R8's cheapest part falling out of R5, no new protocol. */
+static void settings_apply(void)
+{
+    RIFF_COPY(riff, set.riff, sizeof riff);
+    seq_pat = set.pat;
+    seq_kit_sel = set.kit;
+    eng_kit(set.kit);
+}
 
 /* a sixteenth at the tempo, in frames */
 static uint32_t seq_span(void)
@@ -954,6 +983,10 @@ static void input(void)
         else if (k == B_REC && FM1B_BLE)
             ui.rec_t = plat_ms();                /* a press: on release (a hold switches Bluetooth) */
         else if (k == B_SAVE) {
+            RIFF_COPY(set.riff, riff, sizeof riff);  /* slice D: the record takes what the hand left —
+                                                      * the grid moves here, not with every strike */
+            set.pat = seq_pat;
+            set.kit = seq_kit_sel;
             if (plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0) {
                 set_dirty = 0;
                 app_say("SAVED", "");
@@ -1111,9 +1144,10 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         const char *t = host_arg();
         riff_bad = -1;
         riff_match = 0;
-        if (riff_parse(t, riff, &riff_bad, NULL, 0) == RIFF_STEPS)
+        if (riff_parse(t, riff, &riff_bad, NULL, 0) == RIFF_STEPS) {
             riff_len = riff_format(riff, riff_txt, (int)sizeof riff_txt);
-        else
+            set_dirty = 1;                           /* slice D: typed ink is ink: SAVE lights, and it belongs in the record */
+        } else
             riff_len = -1;
         return 1;
     }
@@ -1156,8 +1190,10 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     }
     if (!strcmp(cmd, "drums")) {                     /* the kit's pattern, by the name the text uses */
         int p = seq_pat_of(host_arg());
-        if (p >= 0)
+        if (p >= 0) {
             seq_pat = (uint8_t)p;
+            set_dirty = 1;                           /* slice D: the pattern rides in the record */
+        }
         return 1;
     }
     if (!strcmp(cmd, "drum")) {                      /* one drum, on its own: so its level can be measured */
@@ -1184,6 +1220,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             if (!strncmp(t, KIT_NAME[i], (size_t)sp)) {
                 eng_kit(i);
                 seq_kit_sel = (uint8_t)i;
+                set_dirty = 1;                       /* slice D: the face rides in the record */
                 break;
             }
         return 1;
@@ -1200,6 +1237,38 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     }
     return 0;
 }
+
+#ifdef APP_HOST_REBOOT
+/* What real RAM forgets at power-off, forgotten here too: the simulator's statics otherwise walk
+ * across a "reboot", and a persistence test would pass on a grid that never left RAM. With this,
+ * slice D's test means what it says — the unit comes back holding a bar because the record said so. */
+void app_host_reboot(void)
+{
+    int32_t i;
+    seq_hush();                            /* the grid's held note dies with the power */
+    seq_run = 0;
+    seq_bar = 0;
+    seq_pos = 0;
+    seq_off = 0;
+    seq_sub = 0;
+    seq_struck = 0;
+    seq_beat = 0;
+    rec_run = 0;
+    for (i = 0; i < RIFF_STEPS; i++) {
+        riff[i].pit = 0;
+        riff[i].art = 0;
+    }
+    for (i = 0; i < 128; i++) {
+        rec_step_of[i] = -1;
+        rec_t_of[i] = 0;
+    }
+    rec_last_s = -1;
+    rec_last_e = 0;
+    rec_instep = 0;
+    seq_pat = DRUMS_NONE;                  /* zeroed RAM: no pattern, the ANALOG face */
+    eng_kit(KIT_ANALOG);
+}
+#endif
 #endif
 
 /* one row of a 1-bit mask (MSB is the left pixel) as runs of ink */
@@ -1514,6 +1583,7 @@ void app_file_changed(uint32_t obj)      /* the computer replaced the settings: 
     if (obj != OBJ_SETTINGS)
         return;
     settings_load();
+    settings_apply();                    /* slice D: the sent record is the instrument now, grid and all */
     set_dirty = 0;
     ui.redraw = 1;
 }
@@ -1602,6 +1672,8 @@ int app_expect(const char *what, int *got)
         *got = (int)(seq_bar / 16u) + 1;
     else if (!strcmp(what, "seqpat"))
         *got = (int)seq_pat;
+    else if (!strcmp(what, "setsize"))   /* R5 slice D: the SPN3 record, bytes and all */
+        *got = (int)sizeof set;
     else if (!strcmp(what, "kit"))         /* R5 slice C: the face the kit wears */
         *got = eng_kit_now();
     else if (!strncmp(what, "gm", 2))      /* gmN: the GM map's answer, one up (-1 unmapped reads 0) */

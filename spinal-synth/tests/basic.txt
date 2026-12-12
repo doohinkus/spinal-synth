@@ -720,3 +720,41 @@ wait 200
 expect seqhits 3
 shot riff.png
 seq stop
+# R5 slice D: SPN3. The record carries the grid, the kit and the named pattern: a saved bar outlives
+# the reboot, and a typed riff lands on the unit with no new protocol (R8's cheapest part, falling
+# out of R5). app_host_reboot forgets RAM the way power does, so anything that comes back below
+# came out of the flash record, not out of the simulator's own memory.
+panic
+seq stop
+wait 400
+tap SAVE
+wait 30
+expect dirty 0
+expect setsize 144
+kit DISCO
+drums D-BEAT
+riff 1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2 1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2 1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2 1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2
+expect dirty 1
+tap SAVE
+wait 30
+expect dirty 0
+reboot
+wait 600
+expect kit 3
+expect seqpat 3
+expect seq 0
+expect rec 0
+riff_now
+riff_eq 1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2 1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2 1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2 1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2
+expect riff_match 1
+# and the face that came back is the face that went in: the saved DISCO kit answers a GM snare with
+# its own lane, and no keyboard voice — while the grid sits silent, because a power-off stops the
+# clock and this boot is no different
+midi 99 26 7F
+wait 60
+expect seqdrums 1
+expect live 0
+panic
+wait 400
+expect seqdrums 0
+shot spn3.png

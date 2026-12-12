@@ -45,3 +45,8 @@ int app_expect(const char *what, int *got);
  * the grammar is tested through the same header the firmware runs. The whole line is plat_host_line. */
 #define APP_HOST_CMD
 int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d);
+
+/* what the app forgets when RAM does (host "reboot"/"crash"/"power", app.c): R5 slice D needs it,
+ * or the persistence test would pass on a grid that never left the simulator's RAM at all */
+#define APP_HOST_REBOOT
+void app_host_reboot(void);

@@ -84,6 +84,12 @@ takes the defaults, as it already does. The companion's settings file grows and 
 the page moves today, so a riff can be typed on the computer and land on the unit with no new
 protocol — which is the cheapest part of R8 falling out of R5.
 
+**Landed 2026-12-11** as exactly that: the `rsv` byte bought the kit and pattern ids (indices, not
+name strings — the record is binary, the words are UI); SAVE copies the live grid in (the grid moves
+at SAVE, not at every strike); `settings_apply()` runs at boot and on a sent file; and the simulator's
+`reboot` now forgets app RAM through `app_host_reboot` (the first app in the repo to use the hook), so
+the persistence assertions test the flash record and not the simulator's own memory.
+
 ## E — the settings page
 
 A sixth screen, opened by GLO, walked by K1–K4 like every other page:
@@ -106,7 +112,7 @@ afterwards, because the buttons mean different things.
 | A | commit the clock and the kit | done: `496ec83` |
 | B | the recorder: strike paths write steps while REC is in | done 2026-12-11: `367e125`, scripted take round-trips to canonical text |
 | C | 8 lanes + KIT names | done 2026-12-11 (this session): the gate was measured first (PLAN.md's verdict), then the lanes; GM ch10 in, per-lane four-bar patterns, `kit`/`drum`/`panic` script words, +34 assertions |
-| D | SPN3, the grid in the settings record | survives a reboot in the simulator |
+| D | SPN3, the grid in the settings record | done 2026-12-11: 144-byte SPN3, DISCO + D-BEAT + a written bar round-trips through `reboot` (which now forgets RAM the way power does, via `app_host_reboot` — without it the test would pass on RAM that never left) |
 | E | the settings page, REC and GLO swapped | manual, words and the moved tests all agree |
 
 ## Open questions
