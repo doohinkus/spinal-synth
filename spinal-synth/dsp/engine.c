@@ -76,18 +76,88 @@ static float lph1, lph2;                /* LFO 1 (wah, tempo) and LFO 2 (vibrato
 static float sh_val;                    /* LFO 1's held step when it is a sample-and-hold */
 static uint32_t lfo_rng = 20261209u;    /* the S&H and the bursts' shared noise state */
 
-/* R5 the kit. One slot per drum: an envelope that only falls, and whatever the voice needs to
- * keep its shape — the kick's swept pitch, the snare's body and its band, the hat's difference. */
+/* R5 the kit, and its four faces. A lane is one slot: an envelope that only falls, a body that may
+ * sweep, and noise that one of four shapes dresses — and a strike copies its KIT's numbers into
+ * the slot, so the render reads only RAM (the tables stay in flash, touched once per strike).
+ * The shapes: the kick's raw stick click; the snare's and clap's band; the hat's and ride's
+ * crossed top; the crash's held-back, dull wash. */
+enum { SHP_CLICK, SHP_BAND, SHP_CROSS, SHP_DULL };
 typedef struct {
     float env;                          /* 0 = silent; a strike sets it to the velocity */
     float dec;                          /* per-sample fall */
     float ph;                           /* the tone's phase, turns */
-    float f, ft;                        /* its frequency now, and where it is falling to */
+    float f, ft, drop;                  /* its frequency now, where it falls to, how fast */
     float lp, hp;                       /* the noise's leaky poles: the band, and the top */
-    uint8_t tone;                       /* 1 a swept body (kick), 2 a fixed one (snare), 0 noise only (hat) */
+    float a, b;                         /* the shape's own coefficients */
+    float bl, nl, lvl;                  /* body level, noise level, the lane's trim in the mix */
+    float peak;                         /* the clap's later bursts re-hit this env */
+    uint16_t bt, gap;                   /* samples to the next burst, and the gap's length */
+    uint8_t tone;                       /* 1 a swept body (kick, tom), 2 a held one (snare, ping), 0 none */
+    uint8_t shape;                      /* SHP_* */
+    uint8_t burst;                      /* bursts left to re-hit (the clap's stacked hands) */
 } drum_t;
 static drum_t drm[DR_N];
 static float drm_mix = 1.0f;            /* the kit in the mix */
+
+/* the kit table, flash-const: pitch, decay, band, level — PLAN R5's slice C, eight lanes per face.
+ * ANALOG is the 80s stadium: the three voices the clock commit shipped, untouched, plus the five
+ * new lanes tuned beside them. PUNK is short and dry; BLAST everything close and hard; DISCO is
+ * built around the clap and an open hat that keeps its breath. */
+typedef struct {
+    uint8_t tone, shape, vsq, burst;    /* vsq: decay rides v*v (metal keeps its ring when tapped) */
+    uint16_t gap_ms;                    /* the clap's burst spacing */
+    float f0, fv, ft, drop;             /* the body: start, velocity's share, target, sweep rate */
+    float a, b, bl, nl, lvl;            /* the shape's coefficients, and the three levels */
+    float d0, dv;                       /* the decay's seconds: base plus velocity's share */
+} drum_cfg;
+static uint8_t kit_now;                 /* the face the next strikes wear */
+
+static const drum_cfg DRUM_KIT[KIT_N][DR_N] = {{
+    /* ANALOG — the stadium. kick 132→44, snare over its 188 Hz shell, hat crossed: all as struck
+     * since 496ec83; the new lanes sit at the levels a bar of rock wants them at. One flat row per
+     * lane: tone, shape, vsq, burst, gap_ms, f0, fv, ft, drop, a, b, bl, nl, lvl, d0, dv. */
+    {1, SHP_CLICK, 0, 0, 0, 132.f, 40.f, 44.f, 1.4e-3f, 0.f, 0.f, 1.f, .10f, 2.3f, .11f, .09f},    /* kick */
+    {2, SHP_BAND, 0, 0, 0, 188.f, 0.f, 188.f, 0.f, .35f, .55f, 1.f, 1.5f, 1.15f, .05f, .10f},       /* snare */
+    {0, SHP_BAND, 0, 3, 8, 0.f, 0.f, 0.f, 0.f, .45f, .65f, 0.f, 2.2f, 1.8f, .05f, .06f},            /* clap: 3 hands, 8 ms */
+    {1, SHP_CLICK, 0, 0, 0, 198.f, 40.f, 66.f, 1.2e-3f, 0.f, 0.f, 1.f, .08f, 2.0f, .25f, .12f},     /* tom */
+    {0, SHP_CROSS, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .55f, 0.f, 0.f, .5f, 1.9f, .012f, .10f},            /* closed hat */
+    {0, SHP_CROSS, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .55f, 0.f, 0.f, .5f, 1.7f, .05f, .20f},             /* open hat */
+    {2, SHP_CROSS, 1, 0, 0, 3730.f, 0.f, 3730.f, 0.f, .30f, 0.f, .12f, .35f, 1.1f, .60f, .40f},     /* ride */
+    {0, SHP_DULL, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .25f, 0.f, 0.f, 1.2f, 1.2f, 1.0f, .6f},              /* crash */
+}, {
+    /* PUNK — short, dry, no hats breathing over the snare. The kick is a thump, not a note; the
+     * ride is out of the room entirely and the crash chokes off like a tight kit did. */
+    {1, SHP_CLICK, 0, 0, 0, 130.f, 45.f, 48.f, 2.2e-3f, 0.f, 0.f, 1.f, .12f, 2.3f, .08f, .05f},
+    {2, SHP_BAND, 0, 0, 0, 200.f, 0.f, 200.f, 0.f, .30f, .60f, 1.f, 1.5f, 1.2f, .04f, .06f},
+    {0, SHP_BAND, 0, 3, 8, 0.f, 0.f, 0.f, 0.f, .45f, .65f, 0.f, 2.2f, 1.0f, .03f, .04f},
+    {1, SHP_CLICK, 0, 0, 0, 210.f, 30.f, 90.f, 1.6e-3f, 0.f, 0.f, 1.f, .06f, 1.7f, .10f, .06f},
+    {0, SHP_CROSS, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .55f, 0.f, 0.f, .5f, 1.9f, .009f, .04f},
+    {0, SHP_CROSS, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .55f, 0.f, 0.f, .5f, 1.5f, .015f, .04f},
+    {2, SHP_CROSS, 1, 0, 0, 3730.f, 0.f, 3730.f, 0.f, .30f, 0.f, .12f, .35f, .1f, .2f, .1f},
+    {0, SHP_DULL, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .30f, 0.f, 0.f, 1.2f, 1.0f, .30f, .2f},
+}, {
+    /* BLAST — everything close and hard: the metal is tight, the toms are punches, nothing rings
+     * while the beat runs double-kick speed. */
+    {1, SHP_CLICK, 0, 0, 0, 140.f, 50.f, 50.f, 2.6e-3f, 0.f, 0.f, 1.f, .14f, 2.4f, .07f, .04f},
+    {2, SHP_BAND, 0, 0, 0, 205.f, 0.f, 205.f, 0.f, .32f, .58f, 1.f, 1.6f, 1.25f, .045f, .04f},
+    {0, SHP_BAND, 0, 3, 8, 0.f, 0.f, 0.f, 0.f, .45f, .62f, 0.f, 2.2f, 1.3f, .04f, .04f},
+    {1, SHP_CLICK, 0, 0, 0, 220.f, 30.f, 85.f, 1.8e-3f, 0.f, 0.f, 1.f, .08f, 1.8f, .08f, .05f},
+    {0, SHP_CROSS, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .55f, 0.f, 0.f, .5f, 1.9f, .008f, .03f},
+    {0, SHP_CROSS, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .55f, 0.f, 0.f, .5f, 1.5f, .03f, .06f},
+    {2, SHP_CROSS, 1, 0, 0, 3730.f, 0.f, 3730.f, 0.f, .32f, 0.f, .12f, .35f, .4f, .25f, .15f},
+    {0, SHP_DULL, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .30f, 0.f, 0.f, 1.2f, 1.3f, .35f, .15f},
+}, {
+    /* DISCO — Sex Farm Funk: the kick is a machine, the clap is four hands, and the open hat keeps
+     * its full 250 ms of breath on the "and". */
+    {1, SHP_CLICK, 0, 0, 0, 126.f, 40.f, 42.f, 1.5e-3f, 0.f, 0.f, 1.f, .10f, 2.4f, .10f, .06f},
+    {2, SHP_BAND, 0, 0, 0, 190.f, 0.f, 190.f, 0.f, .35f, .55f, 1.f, 1.5f, .8f, .05f, .08f},
+    {0, SHP_BAND, 0, 4, 7, 0.f, 0.f, 0.f, 0.f, .42f, .62f, 0.f, 2.4f, 2.1f, .045f, .05f},
+    {1, SHP_CLICK, 0, 0, 0, 198.f, 40.f, 66.f, 1.2e-3f, 0.f, 0.f, 1.f, .08f, 1.8f, .22f, .10f},
+    {0, SHP_CROSS, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .55f, 0.f, 0.f, .5f, 1.8f, .010f, .06f},
+    {0, SHP_CROSS, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .55f, 0.f, 0.f, .5f, 1.8f, .07f, .25f},
+    {2, SHP_CROSS, 1, 0, 0, 3730.f, 0.f, 3730.f, 0.f, .28f, 0.f, .14f, .38f, 1.2f, .70f, .40f},
+    {0, SHP_DULL, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .22f, 0.f, 0.f, 1.3f, 1.2f, .9f, .6f},
+}};
 
 /* R3 the arena: chorus, ping-pong delay, Stonehenge. The rings are the big statics, and they
  * go in the pool — a third of a megabyte of RAM is not one's to take from .bss (plat.h's
@@ -191,36 +261,50 @@ void eng_tempo(float bpm)
 
 void eng_param(uint8_t id, float v) { if (id < NP) par[id] = fm_clampf(v, 0.0f, 1.0f); }
 
-/* R5 a drum struck. The velocity picks how hard, how long and — for the hat — how open. */
+/* R5 a drum struck. The velocity picks how hard and, on the metal, how long; the numbers come off
+ * the kit's face, copied into the slot so the render never reaches for the flash table. */
 void eng_drum(int which, uint32_t vel)
 {
     float v = (float)(vel > 127u ? 127u : vel) / 127.0f;
+    const drum_cfg *c;
     drum_t *d;
     if (which < 0 || which >= DR_N || v <= 0.0f)
         return;
+    c = &DRUM_KIT[kit_now < KIT_N ? kit_now : 0][which];
     d = &drm[which];
-    d->env = 0.25f + 0.75f * v;
+    d->env = d->peak = 0.25f + 0.75f * v;
     d->lp = d->hp = 0.0f;
-    switch (which) {
-        case DR_KICK:
-            d->dec = 1.0f - 1.0f / (0.11f + 0.09f * v) / SR;      /* the harder it is, the longer the body */
-            d->ph = 0.0f;
-            d->f = 132.0f + 40.0f * v;
-            d->ft = 44.0f;                                        /* and it falls to the chest note */
-            d->tone = 1;
-            break;
-        case DR_SNARE:
-            d->dec = 1.0f - 1.0f / (0.05f + 0.10f * v) / SR;
-            d->ph = 0.0f;
-            d->f = d->ft = 188.0f;                                /* the body stays where the shell is tuned */
-            d->tone = 2;
-            break;
-        default:
-            d->dec = 1.0f - 1.0f / (0.012f + 0.10f * v * v) / SR; /* a light tap is a closed hat */
-            d->tone = 0;
-            break;
-    }
+    d->dec = 1.0f - 1.0f / (c->d0 + c->dv * (c->vsq ? v * v : v)) / SR;
+    d->ph = 0.0f;
+    d->f = c->f0 + c->fv * v;
+    d->ft = c->ft;
+    d->drop = c->drop;
+    d->a = c->a;
+    d->b = c->b;
+    d->bl = c->bl;
+    d->nl = c->nl;
+    d->lvl = c->lvl;
+    d->tone = c->tone;
+    d->shape = c->shape;
+    d->burst = (uint8_t)(c->burst ? c->burst - 1u : 0u);      /* the strike itself is the first */
+    d->gap = (uint16_t)(c->gap_ms * SR / 1000.0f);
+    d->bt = 0u;
 }
+
+/* the GM percussion map, R5: 36 38 39 45 42 46 51 49 — the notes a pad sends, the notes R8's
+ * MIDI out will. Unmapped notes are nobody's drum. */
+int eng_drum_gm(uint32_t note)
+{
+    static const uint8_t gm_note[DR_N] = {36u, 38u, 39u, 45u, 42u, 46u, 51u, 49u};
+    int i;
+    for (i = 0; i < DR_N; i++)
+        if (gm_note[i] == (uint8_t)(note & 127u))
+            return i;
+    return -1;
+}
+
+void eng_kit(int which) { if (which >= 0 && which < KIT_N) kit_now = (uint8_t)which; }
+int eng_kit_now(void) { return (int)kit_now; }
 
 void eng_drum_level(float on) { drm_mix = fm_clampf(on, 0.0f, 1.0f); }
 
@@ -233,44 +317,55 @@ int eng_drum_live(void)
     return n;
 }
 
-/* one sample of the kit, already summed: the pitch drop is per sample so the kick's tail sweeps clean */
+/* one sample of the kit, already summed: the pitch drop is per sample so the kick's tail sweeps
+ * clean, and a clap's later bursts re-hit the envelope on their own countdown */
 static PLAT_RAM_CODE float drum_sample(void)
 {
     float out = 0.0f;
     int i;
     for (i = 0; i < DR_N; i++) {
         drum_t *d = &drm[i];
-        float e = d->env, x;
-        if (e <= 1.0f / 4096.0f) {
+        float e = d->env, x = 0.0f, nz;
+        if (e <= 1.0f / 4096.0f && !d->burst) {
             d->env = 0.0f;
             continue;
         }
+        if (d->burst && !d->bt) {                 /* the next hand of the clap lands */
+            d->burst--;
+            d->bt = d->gap;
+            d->env = e = d->peak;
+            d->lp = d->hp = 0.0f;
+        } else if (d->bt)
+            d->bt--;
         d->env = e * d->dec;
         if (d->tone) {
-            d->f += (d->ft - d->f) * (d->tone == 1 ? 1.4e-3f : 0.0f);   /* the kick drops; the snare holds */
+            d->f += (d->ft - d->f) * d->drop;                 /* the kick drops; the shells hold */
             d->ph += d->f / SR;
             if (d->ph >= 1.0f)
                 d->ph -= 1.0f;
-            x = fm_sin_turns(d->ph) * e;
+            x = fm_sin_turns(d->ph) * d->bl * e;
             if (d->tone == 1)
-                x = fm_tanhf(x * 3.2f) * 0.72f;                          /* the beater's click off the head */
-        } else
-            x = 0.0f;
-        {                                       /* the noise, shaped: a band for the snare, a top for the hat */
-            float nz = rnd01() * 2.0f - 1.0f;
-            if (i == DR_SNARE) {
-                d->lp += (nz - d->lp) * 0.35f;
-                d->hp += (d->lp - d->hp) * 0.55f;
-                x += (d->lp - d->hp) * 1.5f * e;
-            } else if (i == DR_HAT) {
-                d->lp += (nz - d->lp) * 0.55f;
-                d->hp = nz - d->lp;               /* crossed: what the top end did not eat */
-                x += d->hp * 0.5f * e;
-            } else
-                x += nz * 0.10f * e * e;          /* the kick's stick, only at the front */
+                x = fm_tanhf(x * 3.2f) * 0.72f;               /* the beater's click off the head */
         }
-        out += x * (i == DR_HAT ? 1.9f : i == DR_SNARE ? 1.15f : 2.3f);   /* the kit, against a stack
-             * of nine voices through the tube: the kick leads, the snare bites, the hat is a top end */
+        {                                       /* the noise, shaped: a band for the shells, a top for the metal */
+            nz = rnd01() * 2.0f - 1.0f;
+            if (d->shape == SHP_BAND) {
+                d->lp += (nz - d->lp) * d->a;
+                d->hp += (d->lp - d->hp) * d->b;
+                x += (d->lp - d->hp) * d->nl * e;
+            } else if (d->shape == SHP_CROSS) {
+                d->lp += (nz - d->lp) * d->a;
+                d->hp = nz - d->lp;               /* crossed: what the top end did not eat */
+                x += d->hp * d->nl * e;
+            } else if (d->shape == SHP_DULL) {
+                d->lp += (nz - d->lp) * d->a;     /* the crash: no top end held, a wash */
+                x += d->lp * d->nl * e;
+            } else
+                x += nz * d->nl * e * e;          /* the kick's stick, only at the front */
+        }
+        out += x * d->lvl;                        /* the kit, against a stack of nine voices through
+                                                   * the tube: the kick leads, the shells bite, the
+                                                   * metal is a top end */
     }
     return out * drm_mix;
 }

@@ -212,10 +212,20 @@ static void midi_in(void)                    /* audio interrupt: the packets tha
             midi_count++;
         }
         if ((st & 0xF0u) == 0x90u && d2) {
-            note_on((int32_t)d1, d2);
-            if (rec_run)
-                rec_strike((int32_t)d1, d2);   /* R5: the cable's hand writes the grid too */
+            if ((st & 0x0Fu) == 9u) {           /* R5: channel 10 is percussion — it strikes the kit's
+                                                 * lanes on the GM map, it never plays a keyboard note
+                                                 * and it never writes a grid step */
+                int lane = eng_drum_gm(d1);
+                if (lane >= 0)
+                    eng_drum(lane, d2);
+            } else {
+                note_on((int32_t)d1, d2);
+                if (rec_run)
+                    rec_strike((int32_t)d1, d2);   /* R5: the cable's hand writes the grid too */
+            }
         } else if ((st & 0xF0u) == 0x80u || (st & 0xF0u) == 0x90u) {
+            if ((st & 0x0Fu) == 9u)
+                continue;                       /* the kit takes no releases: drums fall on their own */
             note_off((int32_t)d1);
             if (rec_run)
                 rec_release((int32_t)d1, plat_ms());
@@ -519,14 +529,33 @@ static void key_release(uint32_t k)
  * grammar writes (riff.h), so a record and a live riff cannot drift apart. */
 enum { DRUMS_NONE, DRUMS_PUNK, DRUMS_GALLOP, DRUMS_DBEAT, DRUMS_N };
 static const char *const DRUMS_NAME[DRUMS_N] = {"NONE", "PUNK", "GALLOP", "D-BEAT"};
-/* One bar of sixteenths, low bit first: 1 the stick lands there, bits 0-3 the first beat, 4-7 the
- * second. Punk is the two-beat (kick 1 and 3, snare 2 and 4, hats on the eighths). The gallop is
- * the horse: kick under 1, the "and" of 1, 3 and the "and" of 3. The d-beat is Discharge's — kick
- * on 1 and the "and" of 3, snare on 2, 4 and the "a" of 4, and no hats: that one is all snare. */
-static const uint16_t DRUM_K[DRUMS_N] = { 0x0000u, 0x0101u, 0x0909u, 0x0401u };
-static const uint16_t DRUM_S[DRUMS_N] = { 0x0000u, 0x1010u, 0x1010u, 0x5010u };
-static const uint16_t DRUM_H[DRUMS_N] = { 0x0000u, 0x5555u, 0x5555u, 0x0000u };
+static const char *const KIT_NAME[KIT_N] = {"ANALOG", "PUNK", "BLAST", "DISCO"};
+/* R5 slice C: the pattern is a per-lane table over the grid's whole four bars, not three one-bar
+ * masks — which is what lets a fill live in bar four (the last sixteen bits) without the format
+ * growing a per-step drum lane. Written bar over bar: the fill bar's field is leftmost. */
+static const uint64_t DRUM_L[DRUMS_N][DR_N] = {
+    {/* NONE */  0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+    {/* PUNK */  0x0101010101010101ull,                 /* kick on 1 and 3, every bar */
+               0xF010101010101010ull,                   /* snare backbeat; four-roll into bar 4 */
+               0u, 0u,
+               0x5555555555555555ull, 0u, 0u,           /* eighth hats the whole way */
+               0x0000000000000001ull},                  /* crash tops the loop */
+    {/* GALLOP */ 0x0001090909090909ull,                /* 1, the 'and', 3, the 'and'; bar 4: just 1 */
+               0x1010101010101010ull,                   /* snare on 2 and 4 */
+               0u,
+               0xF000000000000000ull,                   /* the fill: tom sixteenths over the bar 4 walk */
+               0x5555555555555555ull, 0u, 0u,
+               0x0000000000000001ull},
+    {/* D-BEAT */ 0x0401040104010401ull,                /* kick on 1 and the 'and' of 3, every bar */
+               0xF010501050105010ull,                   /* snare on 2, 4 and the 'a' of 4; roll into bar 4 */
+               0u,
+               0xC000000000000000ull,                   /* the fill's last two, under the snare roll */
+               0u, 0u, 0u,
+               0x0000000000000001ull},
+};
+static const uint8_t DRUM_V[DR_N] = {120u, 112u, 110u, 104u, 90u, 96u, 84u, 118u};   /* a lane's plain strike */
 static uint8_t seq_pat = DRUMS_GALLOP;           /* the named pattern, and it follows TEMPO by itself */
+static uint8_t seq_kit_sel = KIT_ANALOG;         /* the face the kit wears (slice E gives it a knob) */
 static volatile uint8_t seq_pos;                 /* the step about to sound: seq_here is the one that did */
 static volatile uint32_t seq_next;               /* frames to the next edge */
 static uint32_t seq_off;                         /* frames to the note letting go (0: none held) */
@@ -601,16 +630,21 @@ static void seq_hush(void)
  * played (a step with a kick, a snare and a hat is one): the pattern's shape, by number. */
 static void seq_kit(void)
 {
-    uint32_t b = seq_bar & 15u;
+    uint32_t b = seq_bar & (RIFF_STEPS - 1u), i, any = 0;
     if (!seq_pat)
         return;
-    seq_beat += (uint32_t)((DRUM_K[seq_pat] | DRUM_S[seq_pat] | DRUM_H[seq_pat]) >> b & 1u);
-    if (DRUM_K[seq_pat] >> b & 1u)
-        eng_drum(DR_KICK, (b & 3u) ? 94u : 120u);
-    if (DRUM_S[seq_pat] >> b & 1u)
-        eng_drum(DR_SNARE, 112u);
-    if (DRUM_H[seq_pat] >> b & 1u)
-        eng_drum(DR_HAT, (b & 1u) ? 64u : 90u);
+    for (i = 0; i < DR_N; i++) {
+        uint32_t v = DRUM_V[i];
+        if (!(DRUM_L[seq_pat][i] >> b & 1u))
+            continue;
+        any = 1;
+        if (i == DR_KICK && (b & 3u))
+            v = 94u;                            /* the gallop's pickups ride lighter than the beats */
+        else if (i == DR_CHAT)
+            v = (b & 1u) ? 64u : 90u;           /* a tap off the eighth, a strike on it */
+        eng_drum((int)i, v);
+    }
+    seq_beat += any;
 }
 
 /* the front edge of a hit: the kit, the note, and when each of them lets go */
@@ -1104,6 +1138,12 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             seq_toggle();
         return 1;
     }
+    if (!strcmp(cmd, "panic")) {                     /* R5 slice C: app_panic through the script: every
+                                                     * envelope to nothing, so a kit tail cannot blur a measure */
+        app_panic();
+        ui.redraw = 1;
+        return 1;
+    }
     if (!strcmp(cmd, "rec")) {                       /* the recorder, run by hand from the script (slice E gives it the button) */
         const char *t = host_arg();
         if (!strcmp(t, "on"))
@@ -1121,18 +1161,31 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         return 1;
     }
     if (!strcmp(cmd, "drum")) {                      /* one drum, on its own: so its level can be measured */
+        static const char *const LANE[DR_N] = {"kick", "snare", "clap", "tom", "closed", "open", "ride", "crash"};
         const char *t = host_arg();
-        int v = 127, sp = 0;
+        int v = 127, sp = 0, i, hit = -1;
         while (t[sp] && t[sp] != ' ')
             sp++;
         if (t[sp] == ' ')
             v = atoi(t + sp + 1);
-        if (!strncmp(t, "kick", sp))
-            eng_drum(DR_KICK, (uint32_t)v);
-        else if (!strncmp(t, "snare", sp))
-            eng_drum(DR_SNARE, (uint32_t)v);
-        else if (!strncmp(t, "hat", sp))
-            eng_drum(DR_HAT, (uint32_t)v);
+        for (i = 0; i < DR_N; i++)
+            if (!strncmp(t, LANE[i], (size_t)sp) || (i == DR_CHAT && !strncmp(t, "hat", (size_t)sp)))
+                hit = i;                            /* "hat" still means the closed one, as it did */
+        if (hit >= 0)
+            eng_drum(hit, (uint32_t)v);
+        return 1;
+    }
+    if (!strcmp(cmd, "kit")) {                       /* the kit's face: what the next strikes wear */
+        const char *t = host_arg();
+        int sp = 0, i;
+        while (t[sp] && t[sp] != ' ')
+            sp++;
+        for (i = 0; i < KIT_N; i++)
+            if (!strncmp(t, KIT_NAME[i], (size_t)sp)) {
+                eng_kit(i);
+                seq_kit_sel = (uint8_t)i;
+                break;
+            }
         return 1;
     }
     if (!strcmp(cmd, "swing")) {                     /* and the two feels, in steps of eleven */
@@ -1549,7 +1602,11 @@ int app_expect(const char *what, int *got)
         *got = (int)(seq_bar / 16u) + 1;
     else if (!strcmp(what, "seqpat"))
         *got = (int)seq_pat;
-    else if (!strcmp(what, "seqdrums"))    /* the kit sounding now: 0 .. 3 envelopes open */
+    else if (!strcmp(what, "kit"))         /* R5 slice C: the face the kit wears */
+        *got = eng_kit_now();
+    else if (!strncmp(what, "gm", 2))      /* gmN: the GM map's answer, one up (-1 unmapped reads 0) */
+        *got = eng_drum_gm((uint32_t)atoi(what + 2)) + 1;
+    else if (!strcmp(what, "seqdrums"))    /* the kit sounding now: 0 .. 8 envelopes open */
         *got = eng_drum_live();
     else if (!strcmp(what, "seqhits"))     /* pitched hits since the top (ratchets count as hits) */
         *got = (int)seq_struck;

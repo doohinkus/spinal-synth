@@ -54,11 +54,17 @@ void eng_all_off(void);                          /* panic: every envelope to rel
 int eng_live(void);                              /* voices sounding: the tests watch this at 6 + 3 */
 int eng_top_note(void);                          /* the note the player last struck (-1: none held) */
 
-/* R5 the kit: three drums the sequencer strikes, no samples and no tables — a swept sine, a noisy
- * band and a noisy top, into the stack before the arena so the band plays in one room. Safe from
+/* R5 the kit: eight synthesized lanes, no samples and no tables — a swept sine, a noisy band and
+ * a noisy top, per-lane numbers that a KIT name re-dresses (ANALOG, PUNK, BLAST, DISCO) — into the
+ * stack before the arena so the band plays in one room. Lanes answer to the GM percussion notes,
+ * which is what channel 10 means on any pad or cable and what R8's MIDI out will send. Safe from
  * the audio interrupt (a plain store the render reads), and from the main loop. */
-enum { DR_KICK, DR_SNARE, DR_HAT, DR_N };
+enum { DR_KICK, DR_SNARE, DR_CLAP, DR_TOM, DR_CHAT, DR_OHAT, DR_RIDE, DR_CRASH, DR_N };
+enum { KIT_ANALOG, KIT_PUNK, KIT_BLAST, KIT_DISCO, KIT_N };
 void eng_drum(int which, uint32_t vel);          /* struck: velocity 0..127 decides how hard */
+int eng_drum_gm(uint32_t note);                  /* a GM percussion note's lane, -1 if unmapped */
+void eng_kit(int which);                         /* the character the next strikes wear */
+int eng_kit_now(void);
 void eng_drum_level(float on);                   /* the kit in the mix: 0 is a dry grid */
 int eng_drum_live(void);                         /* any envelope still open: the tests watch this */
 

@@ -104,8 +104,8 @@ afterwards, because the buttons mean different things.
 | | what | lands when |
 | --- | --- | --- |
 | A | commit the clock and the kit | done: `496ec83` |
-| B | the recorder: strike paths write steps while REC is in | scripted take round-trips to canonical text |
-| C | 8 lanes + KIT names | after the CPU gate is measured |
+| B | the recorder: strike paths write steps while REC is in | done 2026-12-11: `367e125`, scripted take round-trips to canonical text |
+| C | 8 lanes + KIT names | done 2026-12-11 (this session): the gate was measured first (PLAN.md's verdict), then the lanes; GM ch10 in, per-lane four-bar patterns, `kit`/`drum`/`panic` script words, +34 assertions |
 | D | SPN3, the grid in the settings record | survives a reboot in the simulator |
 | E | the settings page, REC and GLO swapped | manual, words and the moved tests all agree |
 
@@ -116,4 +116,9 @@ afterwards, because the buttons mean different things.
   arrangement choice, not a step.
 - Whether `KIT` belongs in the tune block or the band block of `.spn`. Band: it is how the stack is
   dressed, and R8's records carry their band inline.
-- The CPU gate's number before/after the kit, which is the measurement `PLAN.md` has owed since R1.
+- ~~The CPU gate's number before/after the kit~~ — answered 2026-12-11: the gate was measured and
+  re-baselined before this slice shipped (PLAN.md's Top risk: full polyphony ~74 % at stock clock,
+  live band 52–78 %, never an `X`). The eight lanes measure cheap: all eight struck every block
+  cost ~175 ns/sample on the host bench, about a sixth of one voice (`tests/engbench.c`). One
+  hardware reading of kit-on-top (BLAST with a ringing crash under six voices) would close it to
+  the last decimal; the live numbers say the kit will not be what moves the meter.

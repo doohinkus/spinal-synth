@@ -556,6 +556,135 @@ wait 1600
 expect seqbeats 6
 seq stop
 drums NONE
+# R5 slice C: the eight lanes. The KIT names re-dress the same voices, the GM map says which lane
+# a cable's channel 10 strikes, and the per-lane tables let a fill live in bar four of the grid.
+kit PUNK
+expect kit 1
+kit BLAST
+expect kit 2
+kit DISCO
+expect kit 3
+kit ANALOG
+expect kit 0
+# the GM percussion notes, as lane + 1 (0 is the unmapped answer): kick 36, snare 38, clap 39,
+# tom 45, closed 42, open 46, ride 51, crash 49 — and 37 belongs to no lane at all
+expect gm36 1
+expect gm38 2
+expect gm39 3
+expect gm45 4
+expect gm42 5
+expect gm46 6
+expect gm51 7
+expect gm49 8
+expect gm37 0
+# channel 10 strikes the kit and nothing else: an unmapped note opens no lane, a mapped one opens
+# exactly its own (and no keyboard voice), and it never writes a grid step. The panic first: the
+# loop's crash has a twelve-second tail, and a count wants the grid silent underneath it.
+panic
+wait 400
+expect seqdrums 0
+midi 99 25 7F
+wait 60
+expect seqdrums 0
+expect live 0
+midi 99 25 00
+panic
+wait 400
+midi 99 24 7F
+wait 60
+expect seqdrums 1
+expect live 0
+peakreset
+wav gm.wav
+wait 400
+wavstop
+expect peak_db_min -30
+expect peak_db_max -0.5
+midi 99 24 00
+panic
+# the whole kit, one lane at a time, all of it speaking: the old three keep their measure (kick
+# struck alone still lands near its documented -16.6 dBFS), and the new five are audible in turn.
+drum kick 127
+peakreset
+wav k.wav
+wait 500
+wavstop
+expect peak_db_min -20
+expect peak_db_max -12
+drum snare 127
+peakreset
+wav s.wav
+wait 500
+wavstop
+expect peak_db_min -26
+drum clap 127
+peakreset
+wav c.wav
+wait 600
+wavstop
+expect peak_db_min -34
+drum tom 127
+peakreset
+wav t.wav
+wait 700
+wavstop
+expect peak_db_min -28
+drum closed 127
+peakreset
+wav h.wav
+wait 300
+wavstop
+expect peak_db_min -34
+drum open 127
+peakreset
+wav o.wav
+wait 700
+wavstop
+expect peak_db_min -34
+drum ride 127
+peakreset
+wav r.wav
+wait 1400
+wavstop
+expect peak_db_min -34
+drum crash 127
+peakreset
+wav x.wav
+wait 2000
+wavstop
+expect peak_db_min -34
+# and all eight struck on one sample still leave the wall a full head of room
+drum kick 127
+drum snare 127
+drum clap 127
+drum tom 127
+drum closed 127
+drum open 127
+drum ride 127
+drum crash 127
+peakreset
+wav eight.wav
+wait 800
+wavstop
+expect peak_db_max -0.2
+expect peak_db_min -20
+# the bar-four fills, counted: the gallop's tom run and the d-beat's roll add to the loop's sixteenths
+drums GALLOP
+seq start
+wait 6400
+expect seqbeats 42
+seq stop
+drums PUNK
+seq start
+wait 6400
+expect seqbeats 36
+seq stop
+drums D-BEAT
+seq start
+wait 6400
+expect seqbeats 23
+seq stop
+drums NONE
 # One step cut into four, and a note tied over three: four hits, then one that holds
 riff 1r4 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 seq start
