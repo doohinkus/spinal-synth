@@ -6,7 +6,7 @@ Strict 1-bit black-and-white pixel art — the thrash logo splash, the candle me
 (see `docs/img/references/`) — with a *SMELL THE GLOVE* inverted mode and one red flash past ten.
 See the repo-root [PLAN.md](../PLAN.md) for the engine and milestones.
 
-Started from fm1-base's `template/`; `app.c` still plays the template's voice until the riff engine lands.
+Started from fm1-base's `template/`; R1–R5 have landed since — the engine, the arena FX, the candle UI, the riff grid with its recorder and its own screen (see PLAN.md).
 
 | File | What |
 | --- | --- |
