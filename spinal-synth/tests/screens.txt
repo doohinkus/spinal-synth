@@ -26,3 +26,15 @@ seq stop
 tap GLO
 wait 400
 shot screen-page6.png
+tap GLO
+wait 60
+# R5 the grid's own screen: ALGO opens the bar over the boot riff — the kit and its tombstone
+spin ALGO 1
+wait 200
+shot screen-riff.png
+seq start
+wait 300
+shot screen-riff-run.png
+seq stop
+spin ALGO -1
+wait 40

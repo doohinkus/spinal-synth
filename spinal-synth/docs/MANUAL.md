@@ -61,6 +61,7 @@ can recover an FM-1 that doesn't start, too. For details, see felucca-bsp's `too
 | SAVE | Saves everything the band remembers: the riff grid, the scale lock and its mode and tonic, the octave, the wave, the macro page, the drum kit and pattern, and whether Bluetooth is on. SAVE lights while there's something to save. |
 | REC | Punches the hand into the riff grid: press it once to record, and every key you play over the rolling bar writes its step; press again to stop, and the bar plays on. Hold it a second and it clears the bar first. While the settings page is open on its BLUETOOTH row, a press instead looks for Bluetooth MIDI devices (see below). |
 | GLO | Opens and shuts the settings page: the screen colour, Bluetooth, tempo with a tap, and the drum kit and pattern. The button light shows when the page is open. |
+| ALGO | Opens the riff grid's own screen: the sixty-four steps drawn at their notes' heights, the kit and its tombstone under them, and a cursor that keeps the beat while the grid runs. Turn it again to go back; walking the pages (EDIT) or going HOME closes it too. On the settings page it is a knob like the rest. |
 | SEL · ENV · SELECT | The scale lock: SEL switches the lock on and off, ENV walks the six modes, and SELECT picks the tonic key. With the lock on, no key can play a wrong note. |
 | FX · ARP | The playing hand's switches: FX is the palm mute, ARP the pinch harmonic. Each lights while it's on. |
 | EDIT · HOME · SEQ · LFO · PLAY | EDIT walks the five pages of macros on K1–K4, HOME returns to the first, SEQ cycles the filter mode, LFO throws SPONTANEOUS COMBUSTION (every dial moves somewhere, and the screen admits it), and PLAY starts and stops the riff grid. On the settings page's TEMPO row, PLAY taps time instead. |
@@ -93,6 +94,18 @@ the rows; any of ALGO and K1–K4 turns whichever row the cursor is on; press GL
 
 Whatever the rows change is kept by SAVE like everything else, so the kit, the pattern and the page
 come back the next time the FM-1 starts.
+
+### The grid's own screen
+
+![The riff grid as ALGO opens it: the boot bar over the kit and its tombstone](img/screen-riff.png "THE RIFF")
+
+Turn ALGO and the bar comes up as its own picture: sixty-four columns, each note at its own height,
+the articulations as shapes — a tie is a carried dash, a mute reads thin, an accent reaches a pixel
+wider, and ratchets tick in a lane of their own under the rolls. The kit and its tombstone sit below,
+with the two names, the tempo and the bar count at their right. While the grid runs, the beat is the
+cursor: a stripe through the column now sounding, with the bar's foot ticking under it. K1–K4 still
+turn the macros of the page underneath. It is a lens, not a fifth page: EDIT, HOME and GLO close it,
+and so does turning ALGO again.
 
 ---
 

@@ -862,3 +862,72 @@ wait 60
 shot page6.png
 tap GLO
 wait 40
+# ---------------------------------------------------------- R5: the grid's screen ---
+# ALGO opens the bar as its own screen: a lens over whatever macro page is up, not a page of
+# the record's. The knobs under it are still the page's; the band's page keeps its ALGO to
+# itself (slice E); the walk closes it rather than lie; and power forgets it, cursor and all.
+riff 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1 1 2 2 3 3 4 4 1 1 2 2 3 3 4 4 5r2 5r2 5 5 4r2 4r2 4 4 3 3 2 2 1^ . . .
+spin ALGO 1
+wait 60
+expect riffview 1
+said RIFF VIEW
+shot riff.png
+# under the lens the knobs are the page's own: FILTER & DRIVE's cutoff turns through the screen
+tap EDIT
+wait 30
+tap EDIT
+wait 60
+expect page 3
+expect riffview 0
+spin ALGO 1
+wait 60
+expect riffview 1
+spin K1 -20
+wait 60
+expect cut 0
+said CUTOFF 0
+spin K1 3
+wait 60
+expect cut 3
+said CUTOFF 3
+expect riffview 1
+# GLO's page is its own screen: there ALGO turns rows, and opening the page closes the lens
+tap GLO
+wait 60
+expect page 6
+expect riffview 0
+spin ALGO 1
+wait 60
+expect riffview 0
+tap GLO
+wait 60
+expect page 1
+# the walk and HOME close the lens rather than lie about the page underneath
+spin ALGO 1
+wait 60
+tap EDIT
+wait 60
+expect riffview 0
+expect page 2
+# and again shuts it
+spin ALGO 1
+wait 60
+spin ALGO -1
+wait 60
+expect riffview 0
+said RIFF BACK
+# the lens over a rolling clock: the cursor is the beat and the screen ticks with it (host time
+# proves the redraws land: no assertion can see a stripe, but the suite would say so if a
+# step-edge redraw starved anything). The lens is RAM's: the reboot below forgets it.
+seq start
+spin ALGO 1
+wait 400
+expect seq 1
+expect riffview 1
+shot riff-run.png
+seq stop
+tap HOME
+wait 60
+reboot
+wait 400
+expect riffview 0
