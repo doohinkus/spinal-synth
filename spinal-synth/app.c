@@ -8,7 +8,9 @@
  * the candle on the right going to eleven with the flame above the nine, and the filter mode on
  * SEQ. MIDI in plays it, every note out goes to USB and Bluetooth. REC punches the hand into the
  * grid, and held a second it clears the bar first; GLO opens the band's page — the colour, Bluetooth
- * with its device list, the tempo with a tap, the kit and the pattern (slice E). SAVE keeps the
+ * with its device list, the tempo with a tap, the kit and the pattern (slice E). ALGO opens the
+ * grid's own screen (slice F): the bar as sixty-four columns at their notes' heights, the kit and
+ * its tombstone under it, the cursor the beat. SAVE keeps the
  * settings, OCT-/OCT+ the octave, PRESET RIFF/BOTTOM. Turn the pot past ten and the
  * stones come down (past11.h). The keys are struck with velocity and pressure (lib/touch.h).
  * Hold EDIT and the header shows the render's own load: the CPU gate PLAN.md has owed since R1.
@@ -20,6 +22,7 @@
 #include "splash.h"
 #include "candle.h"
 #include "past11.h"
+#include "kit.h"
 
 #define SET_MAGIC 0x53504E33u            /* "SPN3": the settings record — R5 slice D took it 16 bytes to 144
                                          * so the grid rides in it. Another magic (or size) loads defaults:
@@ -341,6 +344,7 @@ static struct {
     uint8_t looking;                     /* Bluetooth MIDI devices: REC pressed, the scan's list up (lib/btdev) */
     uint32_t rec_t;                      /* REC went down (0: not held, or its hold already acted) */
     uint8_t set_row;                     /* R5 slice E: the settings page's cursor, 0 .. NSET-1 */
+    uint8_t riff_view;                   /* R5 the grid's own screen: ALGO's lens, RAM's and the record's not */
     uint32_t tap_t;                      /* R5 slice E: when TEMPO was last tapped (0: no run going) */
     int32_t turns[NE];                   /* detents since boot, per encoder */
     uint32_t turned_at[NE];              /* when each was last turned: it shows lit for a moment */
@@ -1123,15 +1127,18 @@ static void input(void)
                                                   * invert moved to the page's COLOUR row, and its light too */
             set.page = (uint8_t)(set.page == NPAGE_SET ? 1u : NPAGE_SET);
             ui.set_row = 0;
+            ui.riff_view = 0;                 /* the lens belongs to the macros; the band's page is its own screen */
             set_dirty = 1;
             ui.redraw = 1;
             app_say("PAGE", PAGE_NAME[set.page - 1]);
         } else if (k == B_EDIT) {
             set.page = (uint8_t)(set.page >= NPAGES ? 1 : set.page + 1);
+            ui.riff_view = 0;                 /* the walk moves the page under the lens: it closes rather than lie */
             set_dirty = 1;
             app_say("PAGE", PAGE_NAME[set.page - 1]);
         } else if (k == B_HOME) {
             set.page = 1;
+            ui.riff_view = 0;
             set_dirty = 1;
             app_say("PAGE", PAGE_NAME[0]);
         } else if (k == B_SEQ) {
@@ -1191,6 +1198,11 @@ static void input(void)
             ui.redraw = 1;
         } else if (set.page == NPAGE_SET && (k == EN_ALGO || (k >= EN_K1 && k <= EN_K4))) {
             settings_turn(e);              /* slice E: any knob turns the row the cursor is on; PRESET stays the wave */
+        } else if (k == EN_ALGO) {         /* R5 the grid's own screen: the knob FM outlived, turned loose on the
+                                           * bar. ALGO opens the lens over any macro page; again closes it. */
+            ui.riff_view ^= 1u;
+            ui.redraw = 1;
+            app_say("RIFF", ui.riff_view ? "VIEW" : "BACK");
         } else if (k == EN_PRESET) {
             set.wave ^= 1u;
             set_dirty = 1;
@@ -1398,6 +1410,7 @@ void app_host_reboot(void)
     rec_last_e = 0;
     rec_instep = 0;
     ui.set_row = 0;                      /* slice E: the page's cursor, and a half-kept beat, are RAM's too */
+    ui.riff_view = 0;                    /* the lens is RAM's as well: power closes it */
     ui.tap_t = 0;
     ui.rec_t = 0;
     ui.looking = 0;
@@ -1443,6 +1456,83 @@ static int32_t past_frame(uint32_t t)
         t -= PAST_MS[i];
     }
     return PAST_FRAMES - 1;
+}
+
+/* R5 the grid's own screen, opened by ALGO: the bar as the hand reads it — sixty-four columns
+ * three pixels wide, a note at its own height in the bar's window, the grammar's four marks as
+ * shapes (tie a dash, mute a choke, accent a reach into the gap, ratchet its own lane of ticks
+ * under the rolls) — over the kit and its tombstone (kit.h, the drums-tombstone reference cut
+ * to its native pixel grid and drawn 1:1). The cursor is the beat: a stripe through the column
+ * now sounding, and the bar's foot ticking under it; it moves with the clock, hand or no hand. */
+#define RIFF_ROWS 24                             /* the window: semitones the roll shows, two panel pixels each */
+static void riff_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16_t hi)
+{
+    char v[24];
+    int32_t i, b, top = 2, lane = 57;
+    uint16_t col;
+    uint32_t cur = seq_run ? seq_bar & (RIFF_STEPS - 1u) : 0u;
+    if (seq_run) {                               /* the stripe first: the ink punches through it */
+        i = 6 + (int32_t)cur * 3 + (int32_t)(cur / 16u);
+        cv_rect(i - 1 + dx, top + dy, 1, lane - top, C_GRAY);
+    }
+    {
+        int32_t hi_n = -1, lo_n = 128;
+        for (i = 0; i < RIFF_STEPS; i++) {       /* the window: what the bar reaches, kept inside the rolls */
+            int32_t n = seq_note_of(riff[i].pit);
+            if (n < 0)
+                continue;
+            if (n > hi_n)
+                hi_n = n;
+            if (n < lo_n)
+                lo_n = n;
+        }
+        if (hi_n < lo_n)
+            hi_n = lo_n = 60 + 12 * (int32_t)set.octave + (int32_t)set.tonic;   /* an empty bar: no window to fit */
+        if (hi_n - lo_n > RIFF_ROWS - 1)
+            lo_n = hi_n - (RIFF_ROWS - 1);
+        for (i = 0; i < RIFF_STEPS; i++) {
+            const riff_step *s = &riff[i];
+            int32_t x, y, n = seq_note_of(s->pit), r;
+            if (n < 0)
+                continue;
+            x = 6 + i * 3 + i / 16;
+            y = top + 2 * (hi_n - n);
+            col = !seq_run ? fg : (uint32_t)i == cur ? hi : dim;   /* stopped: the bar is all ink; running: the beat's column is */
+            if (s->art & R_TIE)
+                cv_rect(x + dx, y + 1 + dy, 3, 1, col);        /* a tie is a dash carried over, not a strike */
+            else if (s->art & R_MUTE)
+                cv_rect(x + dx, y + dy, 2, 1, col);            /* the choke reads thin */
+            else if (s->art & R_ACC)
+                cv_rect(x + dx, y + dy, 3, 2, col);            /* the accent reaches into the gap */
+            else
+                cv_rect(x + dx, y + dy, 2, 2, col);
+            r = riff_ratchet(s);
+            if (r > 1)
+                cv_rect(x + 1 + dx, lane - r + dy, 1, r, col); /* the cut hits, in a lane of their own */
+        }
+    }
+    for (i = 0; i < KIT_H; i++)                  /* the kit and its tombstone, 1:1 under the bar */
+        for (b = 0; b < KIT_W / 8; b++)
+            if (KIT_BITS[i][b])
+                bits_row(4 + dx + 8 * b, 62 + dy + i, KIT_BITS[i][b], fg);
+    cv_text(138 + dx, 62 + dy, &FONT_XS, "KIT", dim);
+    cv_text(164 + dx, 62 + dy, &FONT_XS, KIT_NAME[seq_kit_sel < KIT_N ? seq_kit_sel : 0], fg);
+    cv_text(138 + dx, 76 + dy, &FONT_XS, "DRUMS", dim);
+    cv_text(174 + dx, 76 + dy, &FONT_XS, DRUMS_NAME[seq_pat < DRUMS_N ? seq_pat : 0], fg);
+    cv_text(138 + dx, 90 + dy, &FONT_XS, "TEMPO", dim);
+    int_text((int32_t)bpm, v);
+    cv_text(174 + dx, 90 + dy, &FONT_XS, v, fg);
+    if (rec_run)
+        cv_text(138 + dx, 104 + dy, &FONT_XS, "REC IN", hi);
+    else if (seq_run) {
+        v[0] = 0;
+        text_cat(v, "BAR ");
+        int_text((int32_t)(cur / 16u) + 1, v + 4);
+        text_cat(v, "/4");
+        cv_text(138 + dx, 104 + dy, &FONT_XS, v, dim);
+    }
+    for (i = 0; i < 16; i++)                     /* and the bar's foot, ticking as every page's does */
+        cv_rect(6 + i * 8, 145, 6, 5, seq_run && (cur & 15u) == (uint32_t)i ? hi : dim);
 }
 
 static void key_cell(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t k, uint16_t off, uint16_t hit, uint16_t prs_c){
@@ -1500,12 +1590,12 @@ static void draw(void)
                 int_text((int32_t)(plat_cpu_khz() / 1000u), t);
                 text_cat(u, t);
             }
-            cv_text(6 + dx, 4 + dy, &FONT_XS, PAGE_NAME[set.page - 1], dim);
+            cv_text(6 + dx, 4 + dy, &FONT_XS, ui.riff_view ? "THE RIFF" : PAGE_NAME[set.page - 1], dim);
             cv_text(6 + dx, 13 + dy, &FONT_XS, u, hi);
         } else if (ui.modal_until) {
             cv_text(6 + dx, 4 + dy, &FONT_B, "ONE LOUDER", fg);      /* the caption; the meter keeps the red */
         } else {
-            cv_text(6 + dx, 4 + dy, &FONT_XS, PAGE_NAME[set.page - 1], dim);
+            cv_text(6 + dx, 4 + dy, &FONT_XS, ui.riff_view ? "THE RIFF" : PAGE_NAME[set.page - 1], dim);
             cv_text(6 + dx, 13 + dy, &FONT_XS, WAVE_NAME[set.wave], dim);
         }
         if (note >= 0) {
@@ -1534,6 +1624,8 @@ static void draw(void)
             for (i = 0; i < 16; i++)
                 cv_rect(6 + (int32_t)i * 8, 145, 6, 5, (seq_here() & 15u) == (uint32_t)i ? hi : dim);
         }
+    } else if (ui.riff_view) {                         /* R5 the grid's own screen: the lens ALGO opens */
+        riff_screen(dx, dy, fg, dim, hi);
     } else {
         for (i = 0; i < 4u; i++) {
             int32_t y = 6 + (int32_t)i * 36 + dy, p = mp[set.page - 1][i];
@@ -1716,6 +1808,20 @@ void app_frame(void)
             ui.msg_until = 0;
         ui.redraw = 1;
     }
+    if (seq_run) {                         /* R5 the cursor ticks with the clock — but throttled: the strip and
+                                          * the lens want a moving beat, not a repaint every edge. A full panel
+                                          * paint at 16 Hz on top of an 80 % render starved the UI context on
+                                          * the device (buttons went dead seconds at a time, slice F's hardware
+                                          * pass: "the drums don't stop"). Four a second reads as moving and
+                                          * leaves the panel answering the hand. The audio is sample-accurate
+                                          * anyway: this is only the picture of the beat. */
+        static uint32_t last_bar, tick_t;
+        if (seq_bar != last_bar && now - tick_t >= 250u) {
+            last_bar = seq_bar;
+            tick_t = now;
+            ui.redraw = 1;
+        }
+    }
     if (ui.redraw) {
         if (ui.splash_until) return;           /* the stones hold the screen; the UI paints when they leave */
         ui.redraw = 0;
@@ -1825,6 +1931,8 @@ int app_expect(const char *what, int *got)
         *got = (int)sizeof set;
     else if (!strcmp(what, "row"))       /* R5 slice E: the settings page's cursor row */
         *got = (int)ui.set_row;
+    else if (!strcmp(what, "riffview"))  /* R5: ALGO's lens, the grid's own screen */
+        *got = (int)ui.riff_view;
     else if (!strcmp(what, "kit"))         /* R5 slice C: the face the kit wears */
         *got = eng_kit_now();
     else if (!strncmp(what, "gm", 2))      /* gmN: the GM map's answer, one up (-1 unmapped reads 0) */
