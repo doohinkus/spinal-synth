@@ -107,6 +107,11 @@ cursor: a stripe through the column now sounding, with the bar's foot ticking un
 turn the macros of the page underneath. It is a lens, not a fifth page: EDIT, HOME and GLO close it,
 and so does turning ALGO again.
 
+Two of the grid's feels are still waiting for a panel control: **swing** — how far the late half of
+each pair leans back, up to a near-triplet shuffle — and **gate** — how long a step holds before it
+lets go. Both live in the clock, but today they answer only the test rig: no knob, no saved file, no
+cable sets them. On the instrument they run straight at a middle gate until R6 gives them a row.
+
 ---
 
 ## 5. MIDI and audio

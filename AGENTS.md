@@ -41,6 +41,6 @@ Read **PLAN.md** (repo root) at the start of any session working on this project
 
 ## Where plans live (house rule, 2026-12-10)
 
-- `PLAN.md` (repo root) is the single plan of record: decisions, milestone status, next steps. Update it as work lands; keep it lean — long-form specs go in `spinal-synth/docs/` (e.g. `docs/RECORDS.md`) with a pointer line here.
+- `PLAN.md` (repo root) is the single plan of record: decisions, milestone status, next steps. Update it as work lands; keep it lean — long-form specs go in `spinal-synth/docs/` (e.g. `docs/RECORDS.md` for the records format, `docs/UI.md` for the screen-by-screen UI inventory) with a pointer line here.
 - OpenCode's plan mode keeps its own convention (plan files under the machine's `~/.opencode/plan/`); we don't override or fight it. What this project adds is only the cleanup habit: when a plan-mode session produces a plan file for Spinal Synth here, fold its decisions into `PLAN.md` and remove the scratch copy afterwards, so the repo stays the one place a finished plan lives.
 - Working drafts written outside plan mode can live in `spinal-synth/docs/plan-drafts/` if it's useful; same graduation rule.
