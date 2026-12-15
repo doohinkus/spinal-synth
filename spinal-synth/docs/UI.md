@@ -19,8 +19,8 @@ Date: 2026-12-13; docs sync 2026-12-14 (host suite re-run green: 273 assertions,
 | Term (use this) | Code identifier | Meaning |
 | --- | --- | --- |
 | **macro page** | `set.page` (1–5) | One of the five screens of four macro bars |
-| **the band's page** / **SETTINGS** | `set.page == NPAGE_SET` (6), `PAGE_NAME[5]` = `"SETTINGS"` | The sixth screen: six setting rows |
-| **setting row** | `ui.set_row`, `SET_NAME[]` = `COLOUR, BLUETOOTH, TEMPO, KIT, DRUMS, CLEAR RIFF` | A line on the band's page |
+| **the band's page** / **SETTINGS** | `set.page == NPAGE_SET` (6), `PAGE_NAME[5]` = `"SETTINGS"` | The sixth screen: seven setting rows (a PATCH row arrived with R6 slice A; the list walks at a 20 px pitch) |
+| **setting row** | `ui.set_row`, `SET_NAME[]` = `COLOUR, BLUETOOTH, TEMPO, KIT, DRUMS, PATCH, CLEAR RIFF` | A line on the band's page |
 | **THE RIFF lens** | `ui.riff_view` | The grid's own screen, opened by ALGO over any macro page; a lens, not a page (`set.page` never moves) |
 | **ONE LOUDER modal** | `ui.modal_until`, caption `"ONE LOUDER"`, art `past11.h` | The past-11 stone-collapse overlay |
 | **header** | `cv_begin(240, 28, …)` band, y 0–27 | Page name, wave, note, messages, CPU readout |
@@ -148,8 +148,9 @@ Sections/actions per macro (`apply_macro`, page-major slot index):
 
 ## 3. SETTINGS — the band's page (page 6, opened by `GLO`)
 
-Layout: header as usual · body band = **six rows** (`SET_NAME`), one cursor tick (`ui.set_row`),
-value column right · the 16-tick bar foot at the bottom while the sequencer runs · keys band.
+Layout: header as usual · body band = **seven rows** (`SET_NAME`, 20 px pitch since slice A),
+one cursor tick (`ui.set_row`), value column right · the 16-tick bar foot at the bottom while the
+sequencer runs · keys band.
 
 Row list with exact value strings (`settings_value`):
 
@@ -160,15 +161,24 @@ Row list with exact value strings (`settings_value`):
 | `TEMPO` | bpm number | ±1 detent | `bpm` clamp **40 … 240**, `eng_tempo`; **`PLAY` here taps time instead of the needle** (`tempo_tap`: two taps set the gap, ≥250 ms floor, >2.5 s gap restarts) |
 | `KIT` | `ANALOG / PUNK / BLAST / DISCO` (`KIT_NAME`) | ±1 detent | cycles `seq_kit_sel`, `eng_kit(i)`, marks dirty |
 | `DRUMS` | `NONE / PUNK / GALLOP / D-BEAT` (`DRUMS_NAME`) | ±1 detent | cycles `seq_pat`, marks dirty |
+| `PATCH` | `SETLIST[set.patch].name` — one of 64 (`THE RIFF`, `BIG BOTTOM`, …, `ENCORE`) | ±1 detent, wraps | `patch_load(i)`: seeds all twenty macros, wears the patch's `wave`, `fmode`, `kit`, `pat`; marks dirty. Rows stay live overrides (see slice A below) |
 | `CLEAR RIFF` | `HOLD REC` (constant) | — | **row turns nothing** by design; a turn just re-says `CLEAR RIFF / HOLD REC`. The deed is the held `REC` (`rec_clear()`) |
 
 Encoders on this page (priority order in `input()`):
 
 | Encoder | Action here |
 | --- | --- |
-| `SELECT` | walks the cursor `ui.set_row` ±1 mod `NSET` (6); says `ROW VALUE` |
+| `SELECT` | walks the cursor `ui.set_row` ±1 mod `NSET` (7); says `ROW VALUE` |
 | `ALGO`, `K1..K4` | all four are equivalent: `settings_turn(detent)` — turns the row under the cursor. The per-page macro identities of K1–K4 are **inactive** on this screen |
 | `PRESET` | unchanged global: still toggles the wave |
+
+PATCH (row 5) is R6 slice A's: `settings_value` answers `SETLIST[set.patch].name` (a `const patch_t
+SETLIST[NPATCH]` table of 24-byte rows — name, twenty macros, wave, fmode, kit, pattern); a turn
+runs `patch_load(i)` — wraps 0..63, seeds every macro, wears the patch's kit and pattern, `set_dirty`
+(the number rides the SPN4 record, 148 bytes now) — and says `PATCH <name>`. Patches 0/1 are exactly
+the two faces PRESET walks, so the knob and the row agree about home. `oldrec` (host script) forges
+the old 144-byte SPN3 record so the size gate's refusal is tested, not asserted; `patchbad` counts
+the table's own violations (0 is the only pass).
 
 Buttons: `GLO` closes the page. `REC` tap = device-list action **only on the `BLUETOOTH` row**,
 otherwise the normal recorder. `PLAY` = tap tempo **only on the `TEMPO` row**, otherwise the
@@ -262,7 +272,7 @@ held key fills to velocity, pressure drawn over it (`key_cell`). Footer row text
 | `CLEAR RIFF` row | intentional inert row ("turns nothing; it says HOLD REC") — kept in §3 with its flag. |
 | Swing / gate | `seq_swung` / `seq_gated` exist and are scripted (`swing N`, `gate N` host commands, verified in `app.c`) but have **no panel control yet** — planned UI, currently inaccessible from the hardware. Registered in PLAN.md ("Still in R5" and the R6 debts list): a knob or row in R6, or named computer-only in the manual. |
 | BT scan leak (§3 item 4) | Confirmed 2026-12-14: `ui.looking` survives leaving the BLUETOOTH row / closing GLO; only a second `REC` (or power-off) ends it. PLAN.md's slice-E note has been corrected; the fix (stop the scan on leave) is an R6 to-do. While looking, `ALGO` is the device picker on every screen, so the riff lens can't open until the scan ends — also R6's to weigh. |
-| MIDI-learn, patch store ("The Setlist") | R6 — not built, nothing to inventory. MIDI learn is **declined for R6** by `docs/plan-drafts/R6-C-MIDI.md` (fixed CC 20..39 map ships; learn is R7's to want). The Setlist and the user bank are planned in `R6-A-SETLIST.md` / `R6-B-PATCHES.md`. |
+| MIDI-learn, patch store ("The Setlist") | The **factory** half built with R6 slice A (2026-12-14): 64 `const` rows, the PATCH row, SPN4. The **user** bank (OBJ_PATCH, CRC32, SAVE TO) is still R6 slice B. MIDI learn stays **declined for R6** by `docs/plan-drafts/R6-C-MIDI.md` (fixed CC 20..39 map ships; learn is R7's to want). |
 | Web emulator page (R7) | hosts this same firmware UI; its chrome (font, red-glow frame, keyboard hints) is fork-local page styling, not a firmware screen. |
 
 ## 9. Maintenance anchors

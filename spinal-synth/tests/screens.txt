@@ -22,10 +22,14 @@ wait 400
 shot screen-rec.png
 rec off
 seq stop
-# R5 slice E: the band's page, as GLO opens it — six rows, the cursor on the colour
+# R5 slice E: the band's page, as GLO opens it — R6's seven rows, the cursor on the colour
 tap GLO
 wait 400
 shot screen-page6.png
+# R6 slice A: SELECT walks to the PATCH row — the Setlist's name in the value column
+spin SELECT 5
+wait 200
+shot screen-patch.png
 tap GLO
 wait 60
 # R5 the grid's own screen: ALGO opens the bar over the boot riff — the kit and its tombstone

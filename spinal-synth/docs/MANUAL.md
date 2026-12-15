@@ -56,11 +56,11 @@ can recover an FM-1 that doesn't start, too. For details, see felucca-bsp's `too
 | --- | --- |
 | Keys | Play the voice, louder the harder they land. Each key also sends its note with its velocity over USB and Bluetooth, on channel 1. Press a held key harder to send aftertouch. The last key you pressed is the one that sounds. |
 | OCT− · OCT+ | Set the octave, from −2 to +2. |
-| PRESET | Picks the wave: sine or triangle. |
+| PRESET | Walks the two faces the instrument came with: THE RIFF, and the BIG BOTTOM unison with its glide. |
 | MASTER | Sets the volume. |
-| SAVE | Saves everything the band remembers: the riff grid, the scale lock and its mode and tonic, the octave, the wave, the macro page, the drum kit and pattern, and whether Bluetooth is on. SAVE lights while there's something to save. |
+| SAVE | Saves everything the band remembers: the riff grid, the scale lock and its mode and tonic, the octave, the wave, the patch worn, the macro page, the drum kit and pattern, and whether Bluetooth is on. SAVE lights while there's something to save. |
 | REC | Punches the hand into the riff grid: press it once to record, and every key you play over the rolling bar writes its step; press again to stop, and the bar plays on. Hold it a second and it clears the bar first. While the settings page is open on its BLUETOOTH row, a press instead looks for Bluetooth MIDI devices (see below). |
-| GLO | Opens and shuts the settings page: the screen colour, Bluetooth, tempo with a tap, and the drum kit and pattern. The button light shows when the page is open. |
+| GLO | Opens and shuts the settings page: the screen colour, Bluetooth, tempo with a tap, the drum kit and pattern, and the patch. The button light shows when the page is open. |
 | ALGO | Opens the riff grid's own screen: the sixty-four steps drawn at their notes' heights, the kit and its tombstone under them, and a cursor that keeps the beat while the grid runs. Turn it again to go back; walking the pages (EDIT) or going HOME closes it too. On the settings page it is a knob like the rest. |
 | SEL · ENV · SELECT | The scale lock: SEL switches the lock on and off, ENV walks the six modes, and SELECT picks the tonic key. With the lock on, no key can play a wrong note. |
 | FX · ARP | The playing hand's switches: FX is the palm mute, ARP the pinch harmonic. Each lights while it's on. |
@@ -70,15 +70,15 @@ can recover an FM-1 that doesn't start, too. For details, see felucca-bsp's `too
 
 ## 4. Saving
 
-Press SAVE to keep what the band remembers: the riff grid, the scale lock with its mode and tonic, the octave,
-the wave, the macro page, the drum kit and pattern, and whether Bluetooth is on. They come back the next time the
-FM-1 starts. SAVE stays lit while there are changes to save.
+Press SAVE to keep what the band remembers: the riff grid, the scale lock with its mode and tonic,
+the octave, the wave, the patch worn, the macro page, the drum kit and pattern, and whether Bluetooth
+is on. They come back the next time the FM-1 starts. SAVE stays lit while there are changes to save.
 
 ![After OCT+ and turning PRESET: OCT +1 and WAVE BOTTOM, the footer showing FREE (lock off)](img/screen-settings.png "OCT+ and PRESET changed")
 
 ### The settings page
 
-![The settings page as GLO opens it: six rows, the cursor on the colour](img/screen-page6.png "The band's own page")
+![The settings page as GLO opens it: seven rows, the cursor on the colour](img/screen-page6.png "The band's own page")
 
 Press GLO and the sixth screen comes up: a short list, the band's own switches. Turn SELECT to walk
 the rows; any of ALGO and K1–K4 turns whichever row the cursor is on; press GLO again to leave.
@@ -90,10 +90,22 @@ the rows; any of ALGO and K1–K4 turns whichever row the cursor is on; press GL
 | TEMPO | The clock, in beats a minute. Here PLAY is not the needle: tap it in time and the row sets the tempo to your taps. |
 | KIT | What the sticks wear: ANALOG, PUNK, BLAST or DISCO. |
 | DRUMS | The pattern the kit plays under the bar: NONE, PUNK, GALLOP or D-BEAT. |
+| PATCH | Which of the sixty-four patches the band is wearing. Turn it and the row walks the setlist, one stop a click, wrapping at the ends; the patch sets the sound, and the kit and pattern come along with it. Turn KIT or DRUMS afterwards to wear a different face — that's yours until SAVE. |
 | CLEAR RIFF | A row that turns nothing. It says what the hand does: hold REC for a second and the bar is emptied. |
 
-Whatever the rows change is kept by SAVE like everything else, so the kit, the pattern and the page
-come back the next time the FM-1 starts.
+Whatever the rows change is kept by SAVE like everything else, so the kit, the pattern, the patch
+and the page come back the next time the FM-1 starts.
+
+### The setlist
+
+![The PATCH row walked to its own line: THE RIFF, the first of sixty-four](img/screen-patch.png "PATCH")
+
+Sixty-four patches ship with the instrument — riffs, leads, basses, pads and oddities, hand-set,
+names borrowed freely: GOES TO 11, STONEHENGE, SEX FARM, RABBIT, ENCORE. A patch is the whole face:
+all twenty macros, the wave, the filter mode, and the drum kit and pattern it was written with.
+The first two are THE RIFF and BIG BOTTOM — the faces the PRESET knob walks — so from anywhere in
+the setlist, PRESET takes you home. Turning PRESET does not touch the kit or the pattern you chose;
+turning PATCH does both, and the KIT and DRUMS rows stay yours to override after it.
 
 ### The grid's own screen
 

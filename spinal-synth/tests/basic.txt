@@ -751,7 +751,7 @@ wait 400
 tap SAVE
 wait 30
 expect dirty 0
-expect setsize 144
+expect setsize 148
 kit DISCO
 drums D-BEAT
 riff 1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2 1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2 1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2 1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2
@@ -825,10 +825,15 @@ spin K1 -1
 wait 60
 said DRUMS GALLOP
 expect seqpat 2
-# the undo row turns nothing: it says the hand what the hand does — hold REC
+# R6: the patch row came between the names and the undo — SELECT walks it too, it says the face worn
 spin SELECT 1
 wait 60
 expect row 5
+said PATCH THE RIFF
+# the undo row turns nothing: it says the hand what the hand does — hold REC
+spin SELECT 1
+wait 60
+expect row 6
 spin K1 1
 wait 60
 said CLEAR RIFF HOLD REC
@@ -931,3 +936,93 @@ wait 60
 reboot
 wait 400
 expect riffview 0
+# ------------------------------------------------------ R6 slice A: the Setlist ---
+# 64 patches worn whole from the PATCH row: ±1 detents that wrap, the drum face coming with the
+# sound, the rows staying live overrides, the record keeping the number — and an old SPN3 record
+# (144 bytes, old magic) refused at the gate so the paid reset is proven, not asserted.
+# patch 0 was worn at the boot above; the row says its name. HOME first: page 1 is the starting
+# point of this section no matter what the record wore.
+tap HOME
+wait 60
+expect page 1
+tap GLO
+wait 60
+expect page 6
+spin SELECT 5
+wait 60
+expect row 5
+expect patch 0
+said PATCH THE RIFF
+# turn one: BIG BOTTOM — the same face PRESET has always picked, wave and unison and all
+spin K1 1
+wait 60
+expect patch 1
+expect wave 1
+expect uni 1
+said PATCH BIG BOTTOM
+spin K1 -1
+wait 60
+expect patch 0
+expect wave 0
+# a patch owns the drum face: SEX FARM (slot 38) wears DISCO on the gallop
+patch 38
+wait 60
+expect patch 38
+expect kit 3
+expect seqpat 2
+# ...and the rows stay live overrides: the hand outlives the patch through SAVE (the boot order)
+kit ANALOG
+drums PUNK
+expect kit 0
+expect seqpat 1
+tap SAVE
+wait 60
+reboot
+wait 600
+expect patch 38
+expect kit 0
+expect seqpat 1
+expect dirty 0
+expect page 6                        # the record was saved with the band's page up: it came back, as slice E taught
+# the row walks the whole 64 the short way round: slot 63 wraps to THE RIFF, and back
+patch 63
+wait 60
+spin SELECT 5
+wait 60
+said PATCH ENCORE
+spin K1 1
+wait 60
+expect patch 0
+spin K1 -1
+wait 60
+expect patch 63
+tap GLO
+wait 60
+# a known patch moves known macros: RABBIT (55) is all teeth, CRUNCH at eleven
+patch 55
+wait 60
+expect patch 55
+expect mac0 11
+expect mac8 11
+expect mac16 11
+# PRESET still walks the two home faces from any patch, and the number agrees with it
+turn PRESET 1
+wait 60
+expect wave 1
+expect patch 1
+turn PRESET 1
+wait 60
+expect wave 0
+expect patch 0
+# the table answers for itself: named, in range, unique
+expect patchbad 0
+# the old record is refused: SPN3's 144 bytes fail the size gate, and the defaults come back whole
+patch 55
+wait 60
+oldrec
+reboot
+wait 600
+expect patch 0
+expect kit 0
+expect seqpat 2
+expect dirty 0
