@@ -262,7 +262,7 @@ held key fills to velocity, pressure drawn over it (`key_cell`). Footer row text
 | `CLEAR RIFF` row | intentional inert row ("turns nothing; it says HOLD REC") — kept in §3 with its flag. |
 | Swing / gate | `seq_swung` / `seq_gated` exist and are scripted (`swing N`, `gate N` host commands, verified in `app.c`) but have **no panel control yet** — planned UI, currently inaccessible from the hardware. Registered in PLAN.md ("Still in R5" and the R6 debts list): a knob or row in R6, or named computer-only in the manual. |
 | BT scan leak (§3 item 4) | Confirmed 2026-12-14: `ui.looking` survives leaving the BLUETOOTH row / closing GLO; only a second `REC` (or power-off) ends it. PLAN.md's slice-E note has been corrected; the fix (stop the scan on leave) is an R6 to-do. While looking, `ALGO` is the device picker on every screen, so the riff lens can't open until the scan ends — also R6's to weigh. |
-| MIDI-learn, patch store ("The Setlist") | R6 — not built, nothing to inventory. |
+| MIDI-learn, patch store ("The Setlist") | R6 — not built, nothing to inventory. MIDI learn is **declined for R6** by `docs/plan-drafts/R6-C-MIDI.md` (fixed CC 20..39 map ships; learn is R7's to want). The Setlist and the user bank are planned in `R6-A-SETLIST.md` / `R6-B-PATCHES.md`. |
 | Web emulator page (R7) | hosts this same firmware UI; its chrome (font, red-glow frame, keyboard hints) is fork-local page styling, not a firmware screen. |
 
 ## 9. Maintenance anchors
