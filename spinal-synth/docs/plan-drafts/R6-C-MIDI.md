@@ -46,8 +46,8 @@ Page-major, matching the screen: page 1's `CRUNCH SUSTAIN SHRED VOLUME` are CC 2
   where the page is showing it). The footer's `MIDI IN` readout already proves arrival.
 - **Channel: omni, like notes** (proposed; see Open questions). A CC from any channel turns the
   macro — the FM-1's keys play omni today, and the metal player's board has one cable and one
-  keyboard. A fixed channel is a settings row slice D could add cheaply if omni misbehaves on
-  stage.
+  keyboard. A fixed channel is a settings row the debts slice (D) could add cheaply if omni
+  misbehaves on stage.
 - **No fight with the hand**: a CC lands exactly as a detent would (both end in `apply_macro`);
   last-write-wins, no takeover logic — the knobs are absolute values, 0..11 apart, on both sides.
 - TEMPO as CC 36 rides the same `bpm = 80 + 15·p` line as the knob (40..240 clamp lives above it).
@@ -117,7 +117,7 @@ real R7. The line in UI.md updates with the paper.
   for R6.
 - **TRS out**: the hardware has none.
 - **APP_PARAMS table** (the companion page's sliders): desirable, cheap, and it makes CC 20..39
-  and the web page say the same numbers — but it is the ship pass's polish, slice D's candidate,
+  and the web page say the same numbers — but it is the ship pass's polish, slice E's candidate,
   not this map's job.
 - **MIDI learn** (above).
 

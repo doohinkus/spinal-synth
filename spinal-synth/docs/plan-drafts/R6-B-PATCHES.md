@@ -26,7 +26,8 @@ included. The patch store object PLAN's R6 asks for, with CRC32 per patch.
   `app_file_changed(obj)` is the app's cue to re-read. `app_file_busy()` currently returns 0
   ("a file may come at any time") — keep it, and see the race note below.
 - The host script already drives and counts MIDI (`midi [PORT] B0 B1 B2`, `expect midi_out`), and
-  slice D's `app_host_reboot` + flash-buffer plumbing makes a bank round-trip testable the same way
+  R5 slice D's `app_host_reboot` + flash-buffer plumbing makes a bank round-trip testable the same
+  way
   the grid got tested.
 
 ## The bank
@@ -76,7 +77,7 @@ static patch_bank_t bank;            /* RAM mirror; flash writes happen at SAVE 
 ## The race, stated honestly
 
 The render reads `mp` through `apply_*` paths only from the main loop today; the bank is main-loop
-and file-context only — same as SETTINGS was in slice D — so the one new truth is: a file write
+and file-context only — same as SETTINGS was in R5 slice D — so the one new truth is: a file write
 during playback lands fine (`app_file_busy()` 0 is still true — the bank is never read in the
 audio path), and `app_file_changed(OBJ_PATCH)` re-validates CRCs, re-loads the patch if the worn
 one is a user slot, and marks the UI for redraw. `reboot` in the host forgets the RAM mirror
@@ -92,12 +93,12 @@ same magic, an SPN4 record from slice A stays valid. Nothing else in `settings_t
 - Bank round-trip through `reboot`: `patch 66`, `save to 3`, reboot, `expect patch == 68` — the
   worn face and the named slot both come out of the flash buffer, and the *clock* still doesn't.
 - CRC honesty: scribble one byte of a slot inside the flash buffer (script: `bank_bad 2` — a small
-  host-command addition mirroring slice D's `riff_now` honesty), reboot: `PATCH EMPTY 3` said, the
+  host-command addition mirroring R5 slice D's `riff_now` honesty), reboot: `PATCH EMPTY 3` said, the
   walk still visits 67..71, the *other* slots survive.
 - SAVE TO row: walked, turned, its number spoken; a press writes the current face (a known macro
   turned first, then `patch 0` back, then load the user slot, `expect mac` says the turned value).
 - Companion: the object lists with the right kind/flags (`tools/fm1_companion.py --list` against
-  the emulator or host, whichever the settings-file test path already uses in slice D's wake);
+  the emulator or host, whichever the settings-file test path already uses in R5 slice D's wake);
   a written file boots as the bank (`file_changed` path), with a bad file CRC refused whole.
 - Screens: page 6 re-shot with nine rows; `words.tsv` gains `USER` spoken forms.
 - Size: image +~1 KB (the bank plumbing), store untouched (a new 8 KiB flash home, not code);
@@ -117,4 +118,4 @@ same magic, an SPN4 record from slice A stays valid. Nothing else in `settings_t
    stays the plain 8–17 ms window (audio silence during a patch save is honest — the amp is being
    swapped, after all).
 2. **Slot count 8 vs 16** — 8 keeps the walk bearable and the story small; the format costs
-   nothing to grow. Proposed: 8, and let the ship pass (slice D) hear complaints.
+   nothing to grow. Proposed: 8, and let the ship pass (slice E) hear complaints.

@@ -1,7 +1,7 @@
 # R6 slice A — The Setlist (patch table, PATCH row, SPN4)
 
 Working paper, 2026-12-14. Parent: `PLAN.md` R6. Lands before the user-patch store (slice B),
-MIDI maps (slice C) and the ship pass (slice D).
+the MIDI maps (slice C) and the ship pass (slice E).
 
 ## What this slice is
 
@@ -20,7 +20,7 @@ is slice B's job.
   turns and the 14 buttons.
 - `settings_t` is 144 bytes with **no spare field** (4 + 12 + 128). Adding a patch number changes
   the record's size → a new magic, and per the decisions, nothing migrates: one knowingly-paid
-  reset again (the slice D precedent — an old record fails the size check and defaults).
+  reset again (the R5 slice D precedent — an old record fails the size check and defaults).
 - Flash geography: the store lives in 0x97000..0xDFFFF plus the map at 0xFC000 (SETTINGS), 0xDC000
   (PANEL), 0xDE000 (BLE); each object is two 4 KiB sectors. **0xFA000–0xFBFFF is free** — that is
   slice B's OBJ_PATCH home, reserved by this plan, unused by this slice.
@@ -75,9 +75,11 @@ came with" — and keeps every existing test true.
 
 ## The record: SPN3 → SPN4
 
-- `settings_t` grows one field: `uint8_t patch;` (+ pad) — 144 → 148 bytes.
+- `settings_t` grows one field: `uint8_t patch;` (+ pad) — 144 → 148 bytes. **Amended 2026-12-14
+  (slice D):** the same growth carries `uint8_t swing, gate;` too — 144+3 fits the padded 148 —
+  unused until slice D gives them rows, so **SPN4 stays R6's one and only paid reset**.
 - `SET_MAGIC` becomes `"SPN4"`. An SPN3 record fails the size/magic check and defaults: the paid
-  reset is the house pattern (slice D did exactly this; the boot riff and defaults return).
+  reset is the house pattern (R5 slice D did exactly this; the boot riff and defaults return).
 - `settings_load()` gains the range check (`patch < 64`); on load, `app_init` calls
   `patch_load(set.patch)` instead of `apply_preset()` (which stays as the slot-0/1 special case —
   `patch_load` *is* the generalization of it).
@@ -106,7 +108,7 @@ came with" — and keeps every existing test true.
 
 - User patches / writeable bank (OBJ_PATCH at 0xFA000, CRC32 per patch, SAVE TO SLOT) — slice B.
 - MIDI CC maps and grid MIDI out — slice C.
-- Manual/site/words full rewrite and the ship build — slice D.
+- Manual/site/words full rewrite and the ship build — slice E.
 
 ## Open questions — none, decided 2026-12-14
 
