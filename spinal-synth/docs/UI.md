@@ -209,7 +209,10 @@ the kit tombstone art (`kit.h`) at left, info column at right · bar foot cursor
 
 Grammar shapes shown (`riff.h` articulations): tie = carried dash · mute = thin 2-px block ·
 accent = 3×2 block reaching into the gap · ratchet `r2..r4` = tick lane under the rolls.
-Cursor = gray stripe through the sounding column when `seq_run`; all-ink when stopped.
+Cursor = gray stripe through the sounding column when `seq_run`; while running, the bar's columns
+are label-gray (`C_GRAY`) and only the beat's column is `fg` — D5, found on the panel 2026-12-14:
+the old `C_DIM` ink vanished at 2 px on the real screen though it photographed fine; stopped = all
+ink at `fg`.
 
 Info column texts: `KIT <name>` · `DRUMS <name>` · `TEMPO <bpm>` · `REC IN` (when armed, hi color)
 or `BAR n/4` (when running).

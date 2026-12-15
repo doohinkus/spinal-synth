@@ -96,6 +96,22 @@ the before/after at the ship worst case (six voices + gallop + arena at 11), whi
 Top-risk bullet and closes the gate's story. No behavior tests needed — the skip is invisible or it
 breaks the null, and the null is scripted.
 
+## D5 — LENS INK CONTRAST — landed early, 2026-12-14, straight off the unit
+
+What the hand reported after slice A's install: the lens shows "just a vertical line scrolling — no
+grid values." True: the run-state bar was painted `C_DIM` (74/255) two pixels at a time — invisible
+on the panel, invisible in every host PNG we'd ever judged it from, because a PNG on a Mac
+magnifies. The cursor stripe flickering bright where invisible dots live was the bar's silhouette.
+Fix (same day, `app.c:riff_screen`): while the clock runs, the bar's columns ride `C_GRAY` and the
+beat's column keeps the `fg` extreme — now/then/never, symmetric through the glove. Foot ticks and
+text labels unchanged. Screens re-shot (`screen-riff-run.png` new in `docs/img/`); suite unchanged
+at 312 (no assertion sees pixels — which is the whole lesson, and the reason E's hardware list
+should include an eyeball at the lens, rolling).
+
+The discipline this writes down, for every slice after: **a screen judgement is made on the panel,
+not on the shot.** `fm1_remote` reads what the *reader* says; nothing remote sees the canvas.
+Between host PNG and unit, slice A shipped a legibility bug no test could name.
+
 ## Verification (whole slice)
 
 Host suite green (count will read 273 + D1's ~6 + D2's ~12 + D4's nulls unchanged), screens green

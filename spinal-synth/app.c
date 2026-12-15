@@ -1657,10 +1657,15 @@ static void riff_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint1
     char v[24];
     int32_t i, b, top = 2, lane = 57;
     uint16_t col;
+    /* found on the unit 2026-12-14 (slice D5): the run-state ink at C_DIM — two gray pixels, one of
+     * them tall — reads as nothing on the panel, though it photographs fine into a host PNG.
+     * The bar's columns go label-gray while the clock runs, the beat's column keeps the extreme:
+     * three reads, now / then / never, and gray-on-black inverts to gray-on-white for the glove. */
+    uint16_t ink = C_GRAY;
     uint32_t cur = seq_run ? seq_bar & (RIFF_STEPS - 1u) : 0u;
     if (seq_run) {                               /* the stripe first: the ink punches through it */
         i = 6 + (int32_t)cur * 3 + (int32_t)(cur / 16u);
-        cv_rect(i - 1 + dx, top + dy, 1, lane - top, C_GRAY);
+        cv_rect(i - 1 + dx, top + dy, 1, lane - top, ink);
     }
     {
         int32_t hi_n = -1, lo_n = 128;
@@ -1684,7 +1689,7 @@ static void riff_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint1
                 continue;
             x = 6 + i * 3 + i / 16;
             y = top + 2 * (hi_n - n);
-            col = !seq_run ? fg : (uint32_t)i == cur ? hi : dim;   /* stopped: the bar is all ink; running: the beat's column is */
+            col = !seq_run ? fg : (uint32_t)i == cur ? hi : ink;   /* stopped: the bar is all ink; running: the beat's column is */
             if (s->art & R_TIE)
                 cv_rect(x + dx, y + 1 + dy, 3, 1, col);        /* a tie is a dash carried over, not a strike */
             else if (s->art & R_MUTE)
