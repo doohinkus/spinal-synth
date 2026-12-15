@@ -4,7 +4,7 @@ Purpose: the canonical vocabulary for assessing and updating the UI. Every name 
 **string the code itself uses** (`spinal-synth/app.c`), quoted with its source anchor, so sections
 can be referenced and changed without guessing terminology.
 
-Verified against: `app.c` (1951 lines, UI section from `/* ----- UI ----- */`), `app.h`,
+Verified against: `app.c` (UI section from `/* ----- UI ----- */`), `app.h`,
 `fm1-base/include/plat.h` (control enums), `docs/MANUAL.md`, `tests/screens.txt`, `fm1.toml`.
 Date: 2026-12-13; docs sync 2026-12-14 (host suite re-run green: 273 assertions, exit clean).
 
@@ -19,14 +19,13 @@ Date: 2026-12-13; docs sync 2026-12-14 (host suite re-run green: 273 assertions,
 | Term (use this) | Code identifier | Meaning |
 | --- | --- | --- |
 | **macro page** | `set.page` (1–5) | One of the five screens of four macro bars |
-| **the band's page** / **SETTINGS** | `set.page == NPAGE_SET` (6), `PAGE_NAME[5]` = `"SETTINGS"` | The sixth screen: seven setting rows (a PATCH row arrived with R6 slice A; the list walks at a 20 px pitch) |
+| **the band's page** / **SETTINGS** | `set.page == NPAGE_SET` (6), `PAGE_NAME[5]` = `"SETTINGS"` | The sixth screen: seven setting rows at a 24 px pitch (PATCH arrived with R6 slice A; the band grew with the keys retirement) |
 | **setting row** | `ui.set_row`, `SET_NAME[]` = `COLOUR, BLUETOOTH, TEMPO, KIT, DRUMS, PATCH, CLEAR RIFF` | A line on the band's page |
 | **THE RIFF lens** | `ui.riff_view` | The grid's own screen, opened by ALGO over any macro page; a lens, not a page (`set.page` never moves) |
 | **ONE LOUDER modal** | `ui.modal_until`, caption `"ONE LOUDER"`, art `past11.h` | The past-11 stone-collapse overlay |
 | **header** | `cv_begin(240, 28, …)` band, y 0–27 | Page name, wave, note, messages, CPU readout |
-| **body band** | `cv_begin(240, 152, …)` band, y 28–179 | Four macro bars + candle, or the settings list, or the lens, or the modal |
-| **keys band** | `cv_begin(240, 60, …)` band, y 180–239 | 27 keys + footer strip |
-| **footer strip** | text rows inside the keys band, y 36/48 of that band | `OCT`, scale (`E4 PENTA`) or `FREE`, `MUTE`, `PINCH`, `MIDI IN …`, `VOL` |
+| **body band** | `cv_begin(240, 212, …)` band, y 28–239 | Four macro bars + candle, or the settings list, or the lens, or the modal — plus the status strip along its foot (R6: the keys band retired, its 60 rows folded in here) |
+| **status strip** | one `FONT_XS` row at body-band y 198 | `OCT ±n`, scale (`E4 PENTA`) or `FREE`, `MUTE`, `PINCH`, last MIDI in (`<port> <hex>` — bytes only while the line has room), the volume number (red `11` past ten) |
 | **wave** | `set.wave`, `WAVE_NAME[]` = `RIFF, BOTTOM` | The two engine presets PRESET switches between |
 | **candle** | `candle.h` (`WAX_BITS`, `FLAME_BITS`) | The house volume meter, right side of the body band |
 | **grid / bar** | `riff[RIFF_STEPS]` (64 steps) | The riff sequencer's 64-step pattern |
@@ -68,16 +67,16 @@ Overlay **states** of the header (not separate screens):
 - **Bluetooth scan list** — on the SETTINGS `BLUETOOTH` row: `ui.looking`; the row's value field
   becomes device names (`btdev_found`), header messages `BLE SCANNING` / `DEVICE <name>`.
 
-The **keys band** and **footer strip** are drawn on every screen (except the modal covers the body
-only; keys stay live). The web emulator (`build/emu/`, R7) renders this same firmware UI — it is not
-a separate screen set.
+The **status strip** is drawn along the body band's foot on every screen (except under the modal,
+which owns the band; the panel keys stay live). The web emulator (`build/emu/`, R7) renders this
+same firmware UI — it is not a separate screen set.
 
 ---
 
 ## 2. Macro pages 1–5 (AMP STACK · OSCILLATORS · FILTER & DRIVE · ENV & LFO · RIFF & FX)
 
 Shared layout: header (page name + wave) · body band with **four macro rows** (label, 0–11 bar,
-number) left and the **candle** right · bar's foot cursor (16 ticks) when the sequencer runs · keys band.
+number) left and the **candle** right · bar's foot cursor (16 ticks) when the sequencer runs · status strip.
 
 ### Encoders — the four macro knobs, `K1..K4`, always mapped by slot to `MAC_NAME[page-1][slot]`
 
@@ -129,9 +128,9 @@ Sections/actions per macro (`apply_macro`, page-major slot index):
 
 | Button | Action | Notes / LED |
 | --- | --- | --- |
-| `OCT-` / `OCT+` | `octave_step(±1)`, clamped **−2 … +2**; kills held notes first; header/footer show `OCT ±n` | |
-| `FX` | toggle palm mute (`set.mute`), re-applies `eff_cut` | lit while on; footer shows `MUTE` |
-| `ARP` | toggle pinch harmonic (`set.pinch`) — arms the squeal for the next strike | lit while on; footer shows `PINCH` |
+| `OCT-` / `OCT+` | `octave_step(±1)`, clamped **−2 … +2**; kills held notes first; header/strip show `OCT ±n` | |
+| `FX` | toggle palm mute (`set.mute`), re-applies `eff_cut` | lit while on; strip shows `MUTE` |
+| `ARP` | toggle pinch harmonic (`set.pinch`) — arms the squeal for the next strike | lit while on; strip shows `PINCH` |
 | `SEL` | toggle scale lock (`set.locked`) | lit while locked |
 | `ENV` | cycle scale mode: `PENTA → NAT MINOR → PHRYG DOM → HARM MIN → DORIAN → BLUES` (`NMODES 6`) | |
 | `SEQ` | cycle filter mode `fmode`: `LADDER → BAND → HIGH` (`P_FMODE = fmode/2`) | |
@@ -148,9 +147,9 @@ Sections/actions per macro (`apply_macro`, page-major slot index):
 
 ## 3. SETTINGS — the band's page (page 6, opened by `GLO`)
 
-Layout: header as usual · body band = **seven rows** (`SET_NAME`, 20 px pitch since slice A),
+Layout: header as usual · body band = **seven rows** (`SET_NAME`, 24 px pitch since the keys retired),
 one cursor tick (`ui.set_row`), value column right · the 16-tick bar foot at the bottom while the
-sequencer runs · keys band.
+sequencer runs · status strip along the foot.
 
 Row list with exact value strings (`settings_value`):
 
@@ -204,11 +203,13 @@ Bluetooth device sub-mode (`ui.looking`, `FM1B_BLE_CENTRAL` in `fm1.toml` = true
 Opened over any macro page 1–5 by turning `ALGO`; never shown over SETTINGS (`GLO` clears it).
 `set.page` does not move — the record never learns about it; it dies at power (`app_host_reboot`).
 
-Layout (body band): 64 step-columns 3 px wide in a 24-semitone window fitted to the bar's reach ·
-the kit tombstone art (`kit.h`) at left, info column at right · bar foot cursor (16 ticks).
+Layout (body band): 64 step-columns 3 px wide in a 30-semitone window at 3 px/row (grown from
+slice A's 24×2 when the keys band retired) fitted to the bar's reach · the kit tombstone art
+(`kit.h`) at left starting y 104, info column at right · ratchet tick lane just under the notes (y 99)
+· bar foot cursor (16 ticks, y 187).
 
-Grammar shapes shown (`riff.h` articulations): tie = carried dash · mute = thin 2-px block ·
-accent = 3×2 block reaching into the gap · ratchet `r2..r4` = tick lane under the rolls.
+Grammar shapes shown (`riff.h` articulations): tie = 3×2 carried dash · mute = 2×2 short block ·
+accent = 3×3 block reaching into the gap · plain = 2×3 · ratchet `r2..r4` = 1-px tick lane under the rolls.
 Cursor = gray stripe through the sounding column when `seq_run`; while running, the bar's columns
 are label-gray (`C_GRAY`) and only the beat's column is `fg` — D5, found on the panel 2026-12-14:
 the old `C_DIM` ink vanished at 2 px on the real screen though it photographed fine; stopped = all
@@ -235,12 +236,12 @@ Note: the lens is **read-only** — no knob edits grid steps here; writing the b
 ## 5. ONE LOUDER modal (past-11, `ui.modal_until`)
 
 - Trigger: `plat_master() > 3723` (10.0 on the house scale) and not yet `modal_hot`.
-- Content: full-width body-band cover, four poses from `past11.h`, dwell `PAST_MS` =
+- Content: full-width body-band cover (centred in the 212 rows at y 30), four poses from `past11.h`, dwell `PAST_MS` =
   300/170/90/420 ms (980 total), header caption `ONE LOUDER`. Strict black-and-white — the only
   red lives in the meter, the `11` and `VOL`.
-- Behavior: fires once; rearms only when the pot drops below 3538 (9.5). Keys band stays live,
+- Behavior: fires once; rearms only when the pot drops below 3538 (9.5). The panel stays live,
   audio never stops. All buttons/encoders act normally underneath (the modal just replaces the
-  body-band paint while it runs).
+  body-band paint while it runs, and the strip goes with it — it returns when the stones settle).
 
 ---
 
@@ -258,10 +259,11 @@ Note: the lens is **read-only** — no knob edits grid steps here; writing the b
 `WAVE_NAME` under it; right = held note (`note_name`); red `11` past ten; message overlay
 (`app_say`) replaces it for 1300 ms; `CPU …` replaces the wave line while `EDIT` is held.
 
-**Keys band (y 180–239):** 16 white + 11 black keys (`PLAT_WHITE_KEYS`/`PLAT_BLACK_KEYS`);
-held key fills to velocity, pressure drawn over it (`key_cell`). Footer row texts, left→right:
+**Status strip (body band y 198, since the keys band retired — R6):** measured widths, left→right:
 `OCT ±n` · locked: `<tonic> <mode>` (e.g. `E4 PENTA`) else `FREE` · `MUTE` (when on) ·
-`PINCH` (when on) · `MIDI IN <USB|BLE|TRS> <hex>` (after first message) · `VOL <pct>%` (or red `11`).
+`PINCH` (when on) · last MIDI in: `<port>` + `<hex6>` when the line has room (`903C64`) ·
+right-pinned `<pct>%` (or red `11` past ten). The 27 keys are no longer mirrored: `key_cell` and the
+`PLAT_WHITE_KEYS`/`PLAT_BLACK_KEYS` drawing retired; the held note still names itself in the header.
 
 ---
 
@@ -287,6 +289,6 @@ When changing the UI, update this file at the named anchor:
 - Setting rows → `SET_NAME`, `NSET`, `settings_value`, `settings_turn`
 - Button behavior → `input()` button loop (`B_*`) · encoder behavior → `input()` encoder loop (`EN_*`)
 - Lens drawing/texts → `riff_screen` · modal → `app_frame` past-11 block, `past11.h`
-- Header/footer texts → `draw()`
+- Header/status-strip texts → `draw()`
 - Screenshots for the manual → `tests/screens.txt` (`screen-ready/playing/settings/rec/page6/riff/riff-run.png`)
 - Spoken forms → `words.tsv`; user-facing prose → `docs/MANUAL.md`

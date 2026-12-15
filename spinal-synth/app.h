@@ -9,8 +9,8 @@
 #define APP_NAME "SPINAL SYNTH"
 #define APP_SPLASH_RGB RGB(235, 235, 235)   /* the logo splash's white field: red is eleven's alone */
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */
-#define APP_CANVAS_PX (240u * 152u)       /* the body band is 152 tall (the candle's full run to eleven);
-                                          * gfx.c's default is 144, which silently clipped its foot */
+#define APP_CANVAS_PX (240u * 212u)       /* the body band is 212 tall (the keys band retired into it,
+                                          * R6); gfx.c's default 144 is the fork-era default, not ours */
 #define APP_TOUCH                        /* velocity and pressure from the keys (lib/touch.h) */
 #define APP_CPU_KHZ                      /* plat_cpu_khz(): the clock's own readback, for the gate's header line */
 #define APP_BTDEV                        /* Bluetooth MIDI devices (lib/btdev.h) */

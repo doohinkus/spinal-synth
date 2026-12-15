@@ -98,6 +98,20 @@ EDIT-held FX page is a placeholder for R4's RIFF & FX page; FX tap tempo at 140 
   vertical line scrolling"); the bar's columns now ride label-gray while the beat's keeps the
   extreme, symmetric through the glove, `screen-riff-run.png` re-shot. The lesson for every slice
   after: a screen judgement is made on the panel, not on the shot.
+- **Keys band retired (2026-12-14, straight off play):** "The keyboard displays at the bottom of
+  every screen. It's not needed. It just takes up space." Decided with the hand: **no on-screen key
+  mirror at all** (the panel has the real 27, the header still names the held note, the reader still
+  speaks velocity) and the six status texts (OCT / scale / MUTE / PINCH / MIDI-in / volume) fold into
+  **one thin strip** along the foot of what is now a 240×212 body band (`APP_CANVAS_PX` grew 152→212;
+  the pool pays +28.8 KB for it — 286680 of 344064, headroom intact; RAM unchanged; flash and blits
+  *down*, `key_cell` gone, 162→112 blits a screens run). The freed 60 rows went where the hand asked:
+  the lens grew to a **30-semitone window at 3 px/row** with taller marks (mute short, accent fills
+  its cell and reaches into the gap, plain 2×3), the macro bars and the settings list loosened their
+  pitch, the ONE LOUDER stones centre in the taller band, and the candle stands on the new foot.
+  Suite unchanged at 312 green (the strip's adaptive width and the reader path both hold; no
+  assertion saw pixels, which is exactly the D5 lesson again — so this went on the panel to judge).
+  Device `B789F358`, wasm 108239 B. `docs/UI.md` §0/§2/§3/§4/§7 and the manual's screen table now
+  speak of the **status strip**, not a keys band.
 - **Slice E planned 2026-12-14: ship** — working paper `docs/plan-drafts/R6-E-SHIP.md` (what the A/B/C papers once called slice D — renumbered with these lines). MANUAL rewritten whole against `docs/UI.md`, not patched again; `site/landing.md` for the finished instrument; the ship table (sizes, CPU, audio) written once, from the unit; host→web→device builds → `SPINAL.fwsc`; the hardware pass by checklist — install only on the user's word for that specific write, publish likewise.
 - Patch store objects alongside OBJ_SETTINGS/OBJ_PANEL/OBJ_BLE in `APP_STORE_MAP` (check flash offsets 0xFC000/0xDC000/0xDE000 for room); CRC32 per patch; 64 factory patches compiled in as seed data ("The Setlist": Goes To 11, Big Bottom, Stonehenge 18", Sex Farm Funk, Lick My Love Pump, Exploding Drummer, Hello Cleveland!, None More Black, …).
 - USB / TRS / BLE MIDI CC maps (the base already has the transports; only the maps are new).

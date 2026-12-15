@@ -112,6 +112,15 @@ The discipline this writes down, for every slice after: **a screen judgement is 
 not on the shot.** `fm1_remote` reads what the *reader* says; nothing remote sees the canvas.
 Between host PNG and unit, slice A shipped a legibility bug no test could name.
 
+## D6 — The keys band retires (landed 2026-12-14, from play)
+
+Same session, one notch bigger: "the keyboard at the bottom of every screen isn't needed, it just
+takes space — remove it, that gives more room to riffs." Gone (no mirror at all — header names the
+held note, the reader speaks velocity; `key_cell` deleted), the six status texts fold to one adaptive
+**strip** at the foot, body band 152→212, and the lens spends the height on a 30-semitone window
+with bigger marks. Pool +28.8 KB for the canvas (still 83%), blits 162→112, suite 312 green. See
+PLAN.md's R6 bullet for the full numbers; the strip's wording lives in `docs/UI.md` §7.
+
 ## Verification (whole slice)
 
 Host suite green (count will read 273 + D1's ~6 + D2's ~12 + D4's nulls unchanged), screens green

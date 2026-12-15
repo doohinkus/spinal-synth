@@ -1651,11 +1651,11 @@ static int32_t past_frame(uint32_t t)
  * under the rolls) — over the kit and its tombstone (kit.h, the drums-tombstone reference cut
  * to its native pixel grid and drawn 1:1). The cursor is the beat: a stripe through the column
  * now sounding, and the bar's foot ticking under it; it moves with the clock, hand or no hand. */
-#define RIFF_ROWS 24                             /* the window: semitones the roll shows, two panel pixels each */
+#define RIFF_ROWS 30                             /* the window: semitones the roll shows, three panel pixels each */
 static void riff_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16_t hi)
 {
     char v[24];
-    int32_t i, b, top = 2, lane = 57;
+    int32_t i, b, top = 2, lane = 99;           /* the rows end at 92, the ratchet ticks under them, the kit below */
     uint16_t col;
     /* found on the unit 2026-12-14 (slice D5): the run-state ink at C_DIM — two gray pixels, one of
      * them tall — reads as nothing on the panel, though it photographs fine into a host PNG.
@@ -1688,56 +1688,47 @@ static void riff_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint1
             if (n < 0)
                 continue;
             x = 6 + i * 3 + i / 16;
-            y = top + 2 * (hi_n - n);
+            y = top + 3 * (hi_n - n);
             col = !seq_run ? fg : (uint32_t)i == cur ? hi : ink;   /* stopped: the bar is all ink; running: the beat's column is */
             if (s->art & R_TIE)
-                cv_rect(x + dx, y + 1 + dy, 3, 1, col);        /* a tie is a dash carried over, not a strike */
+                cv_rect(x + dx, y + 1 + dy, 3, 2, col);            /* a tie is a dash carried over, not a strike */
             else if (s->art & R_MUTE)
-                cv_rect(x + dx, y + dy, 2, 1, col);            /* the choke reads thin */
+                cv_rect(x + dx, y + dy, 2, 2, col);                /* the choke reads short */
             else if (s->art & R_ACC)
-                cv_rect(x + dx, y + dy, 3, 2, col);            /* the accent reaches into the gap */
+                cv_rect(x + dx, y + dy, 3, 3, col);                /* the accent reaches into the gap */
             else
-                cv_rect(x + dx, y + dy, 2, 2, col);
+                cv_rect(x + dx, y + dy, 2, 3, col);
             r = riff_ratchet(s);
             if (r > 1)
                 cv_rect(x + 1 + dx, lane - r + dy, 1, r, col); /* the cut hits, in a lane of their own */
         }
     }
-    for (i = 0; i < KIT_H; i++)                  /* the kit and its tombstone, 1:1 under the bar */
+    for (i = 0; i < KIT_H; i++)                  /* the kit and its tombstone, 1:1 under the taller bar */
         for (b = 0; b < KIT_W / 8; b++)
             if (KIT_BITS[i][b])
-                bits_row(4 + dx + 8 * b, 62 + dy + i, KIT_BITS[i][b], fg);
-    cv_text(138 + dx, 62 + dy, &FONT_XS, "KIT", dim);
-    cv_text(164 + dx, 62 + dy, &FONT_XS, KIT_NAME[seq_kit_sel < KIT_N ? seq_kit_sel : 0], fg);
-    cv_text(138 + dx, 76 + dy, &FONT_XS, "DRUMS", dim);
-    cv_text(174 + dx, 76 + dy, &FONT_XS, DRUMS_NAME[seq_pat < DRUMS_N ? seq_pat : 0], fg);
-    cv_text(138 + dx, 90 + dy, &FONT_XS, "TEMPO", dim);
+                bits_row(4 + dx + 8 * b, 104 + dy + i, KIT_BITS[i][b], fg);
+    cv_text(138 + dx, 104 + dy, &FONT_XS, "KIT", dim);
+    cv_text(164 + dx, 104 + dy, &FONT_XS, KIT_NAME[seq_kit_sel < KIT_N ? seq_kit_sel : 0], fg);
+    cv_text(138 + dx, 118 + dy, &FONT_XS, "DRUMS", dim);
+    cv_text(174 + dx, 118 + dy, &FONT_XS, DRUMS_NAME[seq_pat < DRUMS_N ? seq_pat : 0], fg);
+    cv_text(138 + dx, 132 + dy, &FONT_XS, "TEMPO", dim);
     int_text((int32_t)bpm, v);
-    cv_text(174 + dx, 90 + dy, &FONT_XS, v, fg);
+    cv_text(174 + dx, 132 + dy, &FONT_XS, v, fg);
     if (rec_run)
-        cv_text(138 + dx, 104 + dy, &FONT_XS, "REC IN", hi);
+        cv_text(138 + dx, 146 + dy, &FONT_XS, "REC IN", hi);
     else if (seq_run) {
         v[0] = 0;
         text_cat(v, "BAR ");
         int_text((int32_t)(cur / 16u) + 1, v + 4);
         text_cat(v, "/4");
-        cv_text(138 + dx, 104 + dy, &FONT_XS, v, dim);
+        cv_text(138 + dx, 146 + dy, &FONT_XS, v, dim);
     }
     for (i = 0; i < 16; i++)                     /* and the bar's foot, ticking as every page's does */
-        cv_rect(6 + i * 8, 145, 6, 5, seq_run && (cur & 15u) == (uint32_t)i ? hi : dim);
+        cv_rect(6 + i * 8, 187, 6, 5, seq_run && (cur & 15u) == (uint32_t)i ? hi : ink);
 }
 
-static void key_cell(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t k, uint16_t off, uint16_t hit, uint16_t prs_c){
-    int32_t v, p;
-    cv_rect(x, y, w, h, off);
-    if (!(ui.keys >> k & 1u))
-        return;
-    v = (ui.vel[k] * h + 126) / 127;
-    p = (ui.prs[k] * h + 126) / 127;
-    cv_rect(x, y + h - v, w, v, hit);
-    if (p)
-        cv_rect(x + 2, y + h - p, w - 4, p, prs_c);
-}
+/* the keys band retired with R6: no key_cell, no mirror of the keyboard — the header's note and the
+ * reader are the trace of what the hand holds. key_cell lives on nowhere; the cells lived nowhere else. */
 
 static void draw(void)
 {
@@ -1752,7 +1743,6 @@ static void draw(void)
     uint16_t red = RGB(210, 40, 40);                     /* ...and the one red belongs to eleven */
     float vol11 = (float)plat_master() * 11.0f / 4096.0f;
     int32_t dx = 0, dy = 0;                               /* the shake: a few pixels of admission */
-    static const uint8_t WK[16] = PLAT_WHITE_KEYS, BK[11] = PLAT_BLACK_KEYS;
     if (now < ui.shake_until) {
         uint32_t r = (now / 30u) % 3u;
         dx = r == 0u ? -2 : r == 1u ? 2 : 0;
@@ -1799,15 +1789,16 @@ static void draw(void)
     if (vol11 > 10.0f)
         cv_text(234 - text_w(&FONT_XS, "11") + dx, 4 + dy, &FONT_XS, "11", red);
     cv_blit(0, 0);
-    /* the body: four macros left, the candle right — or the stones coming down, which is all there is */
-    cv_begin(240, 152, bg);
+    /* the body: four macros left, the candle right — or the stones coming down, which is all there is.
+     * R6: the keys band retired — the hand has a real keyboard under the screen and the mirror only
+     * ate sixty rows — so this band is 212 tall, and a thin status strip lives along its own foot. */
+    cv_begin(240, 212, bg);
     if (ui.modal_until) {
-        past_stage((240 - PAST_W) / 2, 0, ui.modal_frame, fg);
+        past_stage((240 - PAST_W) / 2, 30, ui.modal_frame, fg);   /* the stones, centred in the taller band */
     } else if (set.page == NPAGE_SET) {
         char v[24];
-        for (i = 0; i < NSET; i++) {                   /* R6: the band's seven lines, one cursor — twenty
-                                                       * pixels apart now, so the foot keeps its own row */
-            int32_t y = 2 + (int32_t)i * 20 + dy, cur = (int32_t)i == (int32_t)ui.set_row;
+        for (i = 0; i < NSET; i++) {                   /* R6: the band's seven lines, one cursor, room to breathe */
+            int32_t y = 2 + (int32_t)i * 24 + dy, cur = (int32_t)i == (int32_t)ui.set_row;
             if (cur)
                 cv_rect(0, y + 1, 3, 10, hi);
             cv_text(8 + dx, y, &FONT_XS, SET_NAME[i], cur ? hi : dim);
@@ -1815,13 +1806,13 @@ static void draw(void)
         }
         if (seq_run) {                                 /* the bar still says it is rolling, under the list */
             for (i = 0; i < 16; i++)
-                cv_rect(6 + (int32_t)i * 8, 145, 6, 5, (seq_here() & 15u) == (uint32_t)i ? hi : dim);
+                cv_rect(6 + (int32_t)i * 8, 187, 6, 5, (seq_here() & 15u) == (uint32_t)i ? hi : C_GRAY);
         }
     } else if (ui.riff_view) {                         /* R5 the grid's own screen: the lens ALGO opens */
         riff_screen(dx, dy, fg, dim, hi);
     } else {
         for (i = 0; i < 4u; i++) {
-            int32_t y = 6 + (int32_t)i * 36 + dy, p = mp[set.page - 1][i];
+            int32_t y = 8 + (int32_t)i * 42 + dy, p = mp[set.page - 1][i];   /* forty-two apart now: the band grew */
             cv_text(6 + dx, y, &FONT_XS, MAC_NAME[set.page - 1][i], dim);
             cv_rect(6 + dx, y + 14, 120, 12, dim);
             if (p > 0)
@@ -1829,15 +1820,16 @@ static void draw(void)
             int_text(p, t);
             cv_text(130 - text_w(&FONT_XS, t) + dx, y + 2, &FONT_XS, t, p >= 11 ? red : fg);
         }
-        /* the candle: the house meter. Ten stones of wax with their scale, and the flame above the nine */
+        /* the candle: the house meter, stood on the band's new foot — ten stones of wax with their
+         * scale, and the flame above the nine */
         {
-            int32_t cx = 176 + dx, base = 146, seg = 11, c, y, b;
+            int32_t cx = 176 + dx, base = 146, seg = 11, c, y, b, cy = 46 + dy;
             c = (int32_t)(vol11 < 0.0f ? 0.0f : vol11 > 11.0f ? 11.0f : vol11);
             for (y = 0; y < CANDLE_H; y++) {                           /* one mask, a colour per row */
                 uint16_t col = (y < base - c * seg || (y >= base && !c)) ? dim : c > 10 ? red : hi;
                 for (b = 0; b < CANDLE_W / 8; b++)
                     if (WAX_BITS[y][b])
-                        bits_row(cx - 5 + 8 * b, y + dy, WAX_BITS[y][b], col);
+                        bits_row(cx - 5 + 8 * b, y + cy, WAX_BITS[y][b], col);
             }
             if (vol11 >= 9.0f) {                                       /* and the flame */
                 uint32_t fr = (now / 90u) % FLAME_FRAMES;
@@ -1845,59 +1837,76 @@ static void draw(void)
                 for (y = 0; y < FLAME_H; y++)
                     for (b = 0; b < CANDLE_W / 8; b++)
                         if (FLAME_BITS[fr][y][b])
-                            bits_row(cx - 5 + 8 * b, y + dy, FLAME_BITS[fr][y][b], fc);
+                            bits_row(cx - 5 + 8 * b, y + cy, FLAME_BITS[fr][y][b], fc);
             }
         }
         if (seq_run) {                                   /* the bar's cursor, along the band's foot */
             for (i = 0; i < 16; i++)
-                cv_rect(6 + (int32_t)i * 8, 145, 6, 5, (seq_here() & 15u) == (uint32_t)i ? hi : dim);
+                cv_rect(6 + (int32_t)i * 8, 187, 6, 5, (seq_here() & 15u) == (uint32_t)i ? hi : C_GRAY);
+        }
+    }
+    /* the status strip: one thin line along the band's foot — what the keys band knew, kept.
+     * OCT, the lock, the hand's switches, the last cable's bytes, the pot's number: measured widths,
+     * drawn left to right, VOL pinned right; the MIDI group keeps just its port when the line runs
+     * short (the reader still speaks the whole message). */
+    if (!ui.modal_until) {
+        static const char *const PORT[NPORTS] = {"USB", "BLE", "TRS"};
+        static const char HEX[] = "0123456789ABCDEF";
+        int32_t x = 4, sy = 198 + dy, vx, room;
+        char h[12];
+        octave_text(t);
+        cv_text(x + dx, sy, &FONT_XS, "OCT", dim);
+        x += text_w(&FONT_XS, "OCT") + 4;
+        cv_text(x + dx, sy, &FONT_XS, t, hi);
+        x += text_w(&FONT_XS, t) + 10;
+        if (set.locked && !set.wave) {
+            char kname[8];
+            note_name(60 + (int32_t)set.tonic, kname);
+            cv_text(x + dx, sy, &FONT_XS, kname, hi);
+            x += text_w(&FONT_XS, kname) + 4;
+            cv_text(x + dx, sy, &FONT_XS, MODE_NAME[set.mode], hi);
+            x += text_w(&FONT_XS, MODE_NAME[set.mode]) + 10;
+        } else {
+            cv_text(x + dx, sy, &FONT_XS, "FREE", dim);
+            x += text_w(&FONT_XS, "FREE") + 10;
+        }
+        if (set.mute) {
+            cv_text(x + dx, sy, &FONT_XS, "MUTE", hi);
+            x += text_w(&FONT_XS, "MUTE") + 8;
+        }
+        if (set.pinch) {
+            cv_text(x + dx, sy, &FONT_XS, "PINCH", hi);
+            x += text_w(&FONT_XS, "PINCH") + 8;
+        }
+        int_text((int32_t)pct, h);
+        text_cat(h, "%");
+        if (vol11 > 10.0f) {
+            h[0] = '1';
+            h[1] = '1';
+            h[2] = 0;
+            vx = 236 - text_w(&FONT_XS, h);
+            cv_text(vx + dx, sy, &FONT_XS, h, red);
+        } else {
+            vx = 236 - text_w(&FONT_XS, h);
+            cv_text(vx + dx, sy, &FONT_XS, h, hi);
+        }
+        room = vx - x - 8;
+        if (midi_count && room > 0) {          /* the last cable's word, as much of it as fits */
+            uint32_t m = midi_last, b;
+            const char *pp = midi_last_port < NPORTS ? PORT[midi_last_port] : "";
+            int32_t wp = text_w(&FONT_XS, pp);
+            for (b = 0; b < 3u; b++) {         /* the three bytes, tight: 903C64 */
+                uint32_t v = (m >> (8u + 8u * b)) & 0xFFu;
+                h[2 * b] = HEX[v >> 4];
+                h[2 * b + 1] = HEX[v & 15u];
+            }
+            h[6] = 0;
+            cv_text(x + dx, sy, &FONT_XS, pp, hi);
+            if (room >= wp + text_w(&FONT_XS, h) + 4)
+                cv_text(x + wp + 4 + dx, sy, &FONT_XS, h, dim);
         }
     }
     cv_blit(0, 28);
-    /* the keys, black above white: a held key fills to its velocity, its pressure over that */
-    cv_begin(240, 60, bg);
-    for (i = 0; i < 16u; i++)
-        key_cell(4 + dx + (int32_t)i * 14, 14 + dy, 13, 14, WK[i], dim, fg, C_GRAY);
-    for (i = 0; i < 11u; i++) {
-        static const uint8_t AT[11] = {0, 1, 2, 4, 5, 7, 8, 9, 11, 12, 14};   /* the white key each one follows */
-        key_cell(4 + dx + (int32_t)AT[i] * 14 + 8, dy, 11, 12, BK[i], set.glove ? C_GRAY : C_LINE, fg, C_GRAY);
-    }
-    octave_text(t);
-    cv_text(4 + dx, 36 + dy, &FONT_XS, "OCT", dim);
-    cv_text(30 + dx, 36 + dy, &FONT_XS, t, hi);
-    if (set.locked && !set.wave) {
-        char kname[8];
-        note_name(60 + (int32_t)set.tonic, kname);
-        cv_text(64 + dx, 36 + dy, &FONT_XS, kname, hi);
-        text_cat(kname, " ");
-        cv_text(64 + dx + (int32_t)text_w(&FONT_XS, kname), 36 + dy, &FONT_XS, MODE_NAME[set.mode], hi);
-    } else {
-        cv_text(64 + dx, 36 + dy, &FONT_XS, "FREE", dim);
-    }
-    if (set.mute)
-        cv_text(150 + dx, 36 + dy, &FONT_XS, "MUTE", hi);
-    if (set.pinch)
-        cv_text(186 + dx, 36 + dy, &FONT_XS, "PINCH", hi);
-    if (midi_count) {                        /* the last MIDI message in, and where from */
-        static const char *const PORT[NPORTS] = {"USB", "BLE", "TRS"};
-        static const char HEX[] = "0123456789ABCDEF";
-        uint32_t m = midi_last, b;
-        char h[12];
-        for (b = 0; b < 3u; b++) {
-            uint32_t v = (m >> (8u + 8u * b)) & 0xFFu;
-            h[3 * b] = HEX[v >> 4];
-            h[3 * b + 1] = HEX[v & 15u];
-            h[3 * b + 2] = b < 2u ? ' ' : 0;
-        }
-        cv_text(4 + dx, 48 + dy, &FONT_XS, "MIDI IN", dim);
-        cv_text(52 + dx, 48 + dy, &FONT_XS, midi_last_port < NPORTS ? PORT[midi_last_port] : "", hi);
-        cv_text(82 + dx, 48 + dy, &FONT_XS, h, fg);
-    }
-    cv_text(178 + dx, 48 + dy, &FONT_XS, "VOL", dim);
-    int_text((int32_t)pct, t);
-    text_cat(t, "%");
-    cv_text(204 + dx, 48 + dy, &FONT_XS, vol11 > 10.0f ? "11" : t, vol11 > 10.0f ? red : hi);
-    cv_blit(0, 180);
 }
 
 /* R4/R7 the splash: the Stonehenge scene (splash.h, from art/png2splash.py). White runs

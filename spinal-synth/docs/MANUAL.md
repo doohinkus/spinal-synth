@@ -5,7 +5,7 @@ is still growing: it covers the controls that ship — keys and voice, octave, w
 page and MIDI — while the riff grid, the sequencer and the kit are landing in pages of their own. As you use
 a control, its name shows on the screen.
 
-![Spinal Synth at rest: the AMP STACK page with its four macros, the candle at five, the keys, then OCT +0, E4 PENTA, VOL 50%](img/screen-ready.png "Spinal Synth at rest")
+![Spinal Synth at rest: the AMP STACK page with its four macros, the candle at five, then the strip: OCT +0, E4 PENTA, 50%](img/screen-ready.png "Spinal Synth at rest")
 
 ---
 
@@ -38,15 +38,14 @@ can recover an FM-1 that doesn't start, too. For details, see felucca-bsp's `too
 
 ## 2. The screen
 
-![Spinal Synth while a key is held with FX in: SHRED turned to 6, MUTE lit in the footer, a key filled](img/screen-playing.png "A key held, FX (palm mute) pressed, SHRED turned")
+![Spinal Synth while a key is held with FX in: SHRED turned to 6, MUTE lit in the strip, the held note named in the header](img/screen-playing.png "A key held, FX (palm mute) pressed, SHRED turned")
 
 | Part | What it shows |
 | --- | --- |
 | Header | The page you're on, and the wave (RIFF or BOTTOM) under it. BLE lights while a computer or tablet is connected over Bluetooth. While a key is held, the note shows on the right; a short message shows here for a moment after a change. Past ten on MASTER, the 11 comes up in red. |
 | The four bars | The page's four macros, left, each with its value 0–11. EDIT walks the five pages; K1–K4 turn them. ONE LOUDER past eleven, and the whole screen shakes. |
 | The candle | The house meter on the right: ten stones of wax, and a flame above the nine when the volume runs hot. |
-| Keys | The 27 keys, black above white. A held key fills up to its velocity, and white over that shows its pressure. |
-| Footer | The octave (OCT), the scale when it's locked (the tonic and the mode) or FREE, MUTE and PINCH when they're on, the last MIDI message in and from where, and the volume. |
+| The strip | One thin line along the foot: the octave (OCT), the scale when it's locked (the tonic and the mode) or FREE, MUTE and PINCH when they're on, the last cable's message (the port, and its bytes while there's room), and the volume as a number. The keys themselves aren't drawn: the panel has the real ones, and the header names the note you're holding. |
 
 ---
 
@@ -74,7 +73,7 @@ Press SAVE to keep what the band remembers: the riff grid, the scale lock with i
 the octave, the wave, the patch worn, the macro page, the drum kit and pattern, and whether Bluetooth
 is on. They come back the next time the FM-1 starts. SAVE stays lit while there are changes to save.
 
-![After OCT+ and turning PRESET: OCT +1 and WAVE BOTTOM, the footer showing FREE (lock off)](img/screen-settings.png "OCT+ and PRESET changed")
+![After OCT+ and turning PRESET: OCT +1 and WAVE BOTTOM, the strip showing FREE (lock off)](img/screen-settings.png "OCT+ and PRESET changed")
 
 ### The settings page
 
@@ -111,12 +110,14 @@ turning PATCH does both, and the KIT and DRUMS rows stay yours to override after
 
 ![The riff grid as ALGO opens it: the boot bar over the kit and its tombstone](img/screen-riff.png "THE RIFF")
 
-Turn ALGO and the bar comes up as its own picture: sixty-four columns, each note at its own height,
-the articulations as shapes — a tie is a carried dash, a mute reads thin, an accent reaches a pixel
-wider, and ratchets tick in a lane of their own under the rolls. The kit and its tombstone sit below,
-with the two names, the tempo and the bar count at their right. While the grid runs, the beat is the
-cursor: a stripe through the column now sounding, with the bar's foot ticking under it. K1–K4 still
-turn the macros of the page underneath. It is a lens, not a fifth page: EDIT, HOME and GLO close it,
+Turn ALGO and the bar comes up as its own picture: sixty-four columns, each note at its own height
+in a thirty-semitone window, the articulations as shapes — a tie is a carried dash, a mute reads
+short, an accent fills its cell and reaches a pixel wider, and ratchets tick in a lane of their own
+under the rolls. The kit and its tombstone sit below, with the two names, the tempo and the bar
+count at their right. While the grid runs, the beat is the cursor: a stripe through the column now
+sounding, the bar's columns standing in grey and the beat's in white, with the bar's foot ticking
+under it. K1–K4 still turn the macros of the page underneath. It is a lens, not a fifth page: EDIT,
+HOME and GLO close it,
 and so does turning ALGO again.
 
 Two of the grid's feels are still waiting for a panel control: **swing** — how far the late half of
