@@ -6,7 +6,8 @@ can be referenced and changed without guessing terminology.
 
 Verified against: `app.c` (UI section from `/* ----- UI ----- */`), `app.h`,
 `fm1-base/include/plat.h` (control enums), `docs/MANUAL.md`, `tests/screens.txt`, `fm1.toml`.
-Date: 2026-12-13; docs sync 2026-12-14 (host suite re-run green: 273 assertions, exit clean).
+Date: 2026-12-13; docs sync 2026-12-14 (host suite re-run green: 312 assertions, exit clean —
+slice A's Setlist, D5's lens ink, and the keys band's retirement all folded in below).
 
 > **Resolved 2026-12-14:** `PLAN.md`'s "Encoder map (5 pages)" table has been corrected to match
 > `MAC_NAME` in `app.c` (pages 4 and 5 were stale). `MAC_NAME` remains the source of truth; the two
@@ -290,5 +291,5 @@ When changing the UI, update this file at the named anchor:
 - Button behavior → `input()` button loop (`B_*`) · encoder behavior → `input()` encoder loop (`EN_*`)
 - Lens drawing/texts → `riff_screen` · modal → `app_frame` past-11 block, `past11.h`
 - Header/status-strip texts → `draw()`
-- Screenshots for the manual → `tests/screens.txt` (`screen-ready/playing/settings/rec/page6/riff/riff-run.png`)
+- Screenshots → `tests/screens.txt` emits 8: `screen-ready/playing/settings/rec/page6/patch/riff/riff-run.png`. The manual links 6 of them (all but `rec` and `riff-run`, kept as suite evidence); `docs/img/` holds the linked set plus `riff-run` from slice F. Re-shoot with `spinal-synth_host tests/screens.txt`, then copy the manual's set to `docs/img/`
 - Spoken forms → `words.tsv`; user-facing prose → `docs/MANUAL.md`

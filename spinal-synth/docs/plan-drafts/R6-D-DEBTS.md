@@ -7,9 +7,11 @@ the repo (2026-12-14); citations of R5's slice D now say "R5 slice D" to keep th
 
 ## What this slice is
 
-The four small, named debts R5 and the UI audit left, none of which belongs to patches (A), the
-bank (B) or MIDI (C): the Bluetooth scan's life, swing and gate's hands, the dead fallbacks, and
-the arena's idle traffic. All code, all testable on the host, one hardware readout at the end.
+The named debts R5 and the UI audit left — the Bluetooth scan's life, swing and gate's hands, the
+dead fallbacks, the arena's idle traffic — plus what the hand found on the panel the day slice A
+shipped: the rolling grid was invisible (D5, fixed), the keys band was dead weight (D6, removed),
+and the kit rows don't answer by ear (D7). All code; D5/D6 landed 2026-12-14, D1–D4 and D7 remain.
+One hardware readout closes the slice (D4's numbers, and D7's audition on real sticks).
 
 ## D1 — The Bluetooth scan ends when the screen does
 
@@ -121,9 +123,29 @@ held note, the reader speaks velocity; `key_cell` deleted), the six status texts
 with bigger marks. Pool +28.8 KB for the canvas (still 83%), blits 162→112, suite 312 green. See
 PLAN.md's R6 bullet for the full numbers; the strip's wording lives in `docs/UI.md` §7.
 
+## D7 — The kit rows should answer by ear (found from play, 2026-12-14)
+
+The question that found it: "DRUMS: NONE, KIT: turn it — should I hear a difference?" No — and the
+code says why: a kit is the numbers a strike wears, and with DRUMS NONE (and the clock off, and no
+ch10 on a cable) **nothing ever strikes**. The KIT row — and DRUMS, which can't be heard either while
+PLAY stays untucked — are settings with no audition: the panel moves the word, the reader speaks it,
+and the ear learns nothing. Under a GOES-TO-11 guitar wall the between-kit deltas are subtle enough
+that a player who never hears them alone will conclude the row is broken.
+
+**The fix (proposed for D's build):** turning the **KIT** row strikes a one-shot audition — kick,
+snare, hat, through the engine's existing slot path (the host's `drum NAME [vel]` mechanism, given a
+device-side trigger: the UI asks, the next render block fires, the render never waits). Turning
+**DRUMS** could strike its pattern's first bar the same way — decide at build; the kit strike is the
+one that answers the question as asked. One second of sticks, on any screen, grid dead or alive.
+
+**Tests:** host `expect` on the strike count after a KIT turn with the clock stopped (`seqbeats`
++3-ish, exact number decided with the one-shot's shape); the audition must NOT write a grid step or
+arm the recorder; glove, settings page, and the lens all survive it (it's a sound, not a paint).
+
 ## Verification (whole slice)
 
-Host suite green (count will read 273 + D1's ~6 + D2's ~12 + D4's nulls unchanged), screens green
+Host suite green (312 as of slice A's landing; D1 adds ~6, D2 ~12, D7 a few `seqbeats` counts; D4's
+nulls ride the existing assertions), screens green
 with the re-shoots, `riff_test` 60 untouched, engbench reports the cut; device build reports size
 and RAM; one hardware session (user's word for the install, as always): scan leak dead, rows
 walkable on the real knob, and the D4 numbers read off the header — those numbers are the point.

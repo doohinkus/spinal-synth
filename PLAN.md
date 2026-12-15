@@ -97,7 +97,10 @@ EDIT-held FX page is a placeholder for R4's RIFF & FX page; FX tap tempo at 140 
   photographed fine into every host PNG (the hand found it minutes after A's install: "just a
   vertical line scrolling"); the bar's columns now ride label-gray while the beat's keeps the
   extreme, symmetric through the glove, `screen-riff-run.png` re-shot. The lesson for every slice
-  after: a screen judgement is made on the panel, not on the shot.
+  after: a screen judgement is made on the panel, not on the shot. **Installed with the user's word
+  (build `96CC030C`):** the boot was clean and the hand's verdict on the rolling bar was "It is
+  better" — the only witness that counts, and the first fix this repo shipped that no test could
+  have caught.
 - **Keys band retired (2026-12-14, straight off play):** "The keyboard displays at the bottom of
   every screen. It's not needed. It just takes up space." Decided with the hand: **no on-screen key
   mirror at all** (the panel has the real 27, the header still names the held note, the reader still
@@ -111,7 +114,17 @@ EDIT-held FX page is a placeholder for R4's RIFF & FX page; FX tap tempo at 140 
   Suite unchanged at 312 green (the strip's adaptive width and the reader path both hold; no
   assertion saw pixels, which is exactly the D5 lesson again — so this went on the panel to judge).
   Device `B789F358`, wasm 108239 B. `docs/UI.md` §0/§2/§3/§4/§7 and the manual's screen table now
-  speak of the **status strip**, not a keys band.
+  speak of the **status strip**, not a keys band. **Installed with the user's word:** clean boot
+  (`no crash recorded`, `sound back: ready`), and the reader's own sentence — `SPINAL SYNTH. OCTAVE
+  +0. WAVE RIFF` — names the strip's OCT text, proof the folded line is where the reader expects
+  it. The pixels are the hand's verdict to make, per D5.
+- **D7 — kit audition (found by play 2026-12-14, open in the D paper):** turning the KIT row with
+  DRUMS: NONE and no clock is silent by construction — a kit is the numbers a *strike* wears, and
+  nothing strikes (the grid's pattern is NONE; keys are guitars; only a ch10 cable can hit the kit
+  with the grid asleep). The rows move words, not evidence. Proposed: a KIT turn strikes a one-shot
+  kick-snare-hat through the render's existing slot path (the host `drum NAME` mechanism, given a
+  device trigger), so the row answers by ear on any screen, grid dead or alive; whether a DRUMS turn
+  auditions its first bar is decided at D's build. See `docs/plan-drafts/R6-D-DEBTS.md` D7.
 - **Slice E planned 2026-12-14: ship** — working paper `docs/plan-drafts/R6-E-SHIP.md` (what the A/B/C papers once called slice D — renumbered with these lines). MANUAL rewritten whole against `docs/UI.md`, not patched again; `site/landing.md` for the finished instrument; the ship table (sizes, CPU, audio) written once, from the unit; host→web→device builds → `SPINAL.fwsc`; the hardware pass by checklist — install only on the user's word for that specific write, publish likewise.
 - Patch store objects alongside OBJ_SETTINGS/OBJ_PANEL/OBJ_BLE in `APP_STORE_MAP` (check flash offsets 0xFC000/0xDC000/0xDE000 for room); CRC32 per patch; 64 factory patches compiled in as seed data ("The Setlist": Goes To 11, Big Bottom, Stonehenge 18", Sex Farm Funk, Lick My Love Pump, Exploding Drummer, Hello Cleveland!, None More Black, …).
 - USB / TRS / BLE MIDI CC maps (the base already has the transports; only the maps are new).
