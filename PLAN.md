@@ -230,6 +230,18 @@ EDIT-held FX page is a placeholder for R4's RIFF & FX page; FX tap tempo at 140 
     the turn branches, the window's draw), .data+.bss **80916 unchanged** (the window is derived,
     no new state), pool 286680 unchanged, wasm 111199 B, words 23 (`MODE PHRYG DOM`). UI.md §0/§3/§8
     speak the window and both debts closed.
+  - **Slice C's hardware truth, from the unit itself (`1E8C0D83`, installed with the user's word):**
+    the boot was clean (`no crash recorded`, `sound back: ready`) — and it landed on a player's
+    unit, not a bench: the record wore **DREGS on PUNK at 140 bpm**, proof the 64-stop walk had
+    already got its own lap by hand. The panel read the whole slice: the twelve rows walked in
+    order past `WAVE RIFF`, `MODE PENTA`, `FILTER LADDER`, `SWING 0`, `GATE 6`, `CLEAR RIFF HOLD
+    REC`, wrapping mod 12 to the head; the new rows turned and restored (`WAVE BOTTOM → RIFF`,
+    `SWING 2 → 0`); and the D1 story told itself — `REC` on the BLUETOOTH row said `BLE SCANNING`,
+    walking off and back said **`BLUETOOTH ON`, not `SCANNING`**, and `HOME` + `ALGO` from there
+    said `PAGE OSCILLATORS`: a scan running, the dial unfettered for the first time. The one
+    verdict no remote can deliver is the tick column's legibility at arm's length — that stays the
+    hand's (a dimmer `dim` or a half-row peek is one line of `draw()` apart). TEMPO restored to
+    the record's 140, page 1, **nothing saved**: every turn of the pass was RAM's.
 - Patch store objects alongside OBJ_SETTINGS/OBJ_PANEL/OBJ_BLE in `APP_STORE_MAP` (check flash offsets 0xFC000/0xDC000/0xDE000 for room); CRC32 per patch; 64 factory patches compiled in as seed data ("The Setlist": Goes To 11, Big Bottom, Stonehenge 18", Sex Farm Funk, Lick My Love Pump, Exploding Drummer, Hello Cleveland!, None More Black, …).
 - USB / TRS / BLE MIDI CC maps (the base already has the transports; only the maps are new).
 - Rewrite `spinal-synth/docs/MANUAL.md`, `site/landing.md`, `words.tsv`; device build → `SPINAL.fwsc`, install, hardware pass on a real FM-1.

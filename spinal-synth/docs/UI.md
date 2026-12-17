@@ -171,6 +171,11 @@ OCT±`); REC keeps its own press-time bookkeeping.
 | `SEQ` | `SELECT` | filter mode ±1 mod 3, wrapping (`fmode` → `P_FMODE`; RAM's live override — the record keeps no filter) | `FILTER <name>` |
 | `FX` | `PRESET` | wave **by direction**: up → BOTTOM, down → RIFF — not a per-detent flip; `patch_face()` pushes the unison's face, the macros and the patch number stay the band's | `WAVE <name>` |
 
+Slice C gave the mode/filter/wave combos their **second home** on the SETTINGS page (`MODE`,
+`FILTER`, `WAVE` rows, §3) — the grammar's rule that every displaced switch gets a live combo and
+a row. `SEL` alone keeps one gesture (its dwell is the confirm); combustion has no row by design —
+a destructive act does not get a bare-turn shortcut.
+
 ---
 
 ## 3. SETTINGS — the band's page (page 6, opened by `GLO`)
