@@ -205,7 +205,7 @@ static const patch_t SETLIST[NPATCH] = {
     {"RUNAWAY",    {{10,4,9,10},{8,7,9,3},{10,4,7,10},{6,3,8,4},{11,4,5,5}}, 0, 0, KIT_BLAST, DRUMS_GALLOP},
     {"BLACKDOG",   {{8,2,2,8},{2,3,1,7},{8,2,5,8},{3,1,3,0},{3,4,5,6}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
     {"DAWN RAID",  {{9,3,7,9},{5,5,6,2},{9,3,5,9},{5,4,5,6},{10,5,5,4}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"THE GRAIL",  {{4,6,4,8},{3,2,2,6},{4,6,3,3},{3,7,1,7},{4,8,9,10}}, 0, 0, KIT_ANALOG, DRUMS_NONE},
+    {"THE GRAIL",  {{4,6,4,8},{3,2,2,6},{4,6,3,3},{3,7,1,7},{4,8,9,10}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
     {"CAMELOT",    {{7,4,3,9},{4,3,4,5},{7,4,4,7},{5,2,2,3},{6,5,4,5}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
     {"WELLINGTON", {{7,3,5,8},{5,4,4,4},{7,3,5,8},{9,3,6,1},{7,3,7,5}},  0, 0, KIT_DISCO, DRUMS_DBEAT},
     {"FLESH WOUND",{{9,1,4,9},{3,5,2,3},{9,1,7,9},{9,0,3,0},{8,1,1,2}},  0, 0, KIT_PUNK, DRUMS_PUNK},
@@ -213,53 +213,53 @@ static const patch_t SETLIST[NPATCH] = {
     {"GREEN PASTY",{{6,4,3,8},{3,3,2,4},{6,4,4,6},{3,3,2,3},{5,5,4,6}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
     {"VIKING",     {{7,5,5,9},{4,4,3,6},{7,5,4,7},{3,5,3,5},{5,9,7,8}},  0, 0, KIT_DISCO, DRUMS_GALLOP},
     /* ---- 18..33: leads — the ones that scream over the top ---- */
-    {"SHREDDER",   {{11,3,11,9},{9,9,11,5},{11,5,8,11},{4,6,10,7},{10,4,6,5}}, 0, 0, KIT_ANALOG, DRUMS_NONE},
-    {"SQUEALER",   {{10,4,11,8},{10,8,11,2},{10,4,9,10},{5,4,11,8},{9,3,5,4}}, 0, 1, KIT_ANALOG, DRUMS_NONE},
-    {"NI",         {{9,6,9,9},{8,6,10,3},{9,6,7,9},{2,8,8,9},{7,4,6,4}},  0, 1, KIT_ANALOG, DRUMS_NONE},
+    {"SHREDDER",   {{11,3,11,9},{9,9,11,5},{11,5,8,11},{4,6,10,7},{10,4,6,5}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"SQUEALER",   {{10,4,11,8},{10,8,11,2},{10,4,9,10},{5,4,11,8},{9,3,5,4}}, 0, 1, KIT_ANALOG, DRUMS_PUNK},
+    {"NI",         {{9,6,9,9},{8,6,10,3},{9,6,7,9},{2,8,8,9},{7,4,6,4}},  0, 1, KIT_ANALOG, DRUMS_PUNK},
     {"ARMS OFF",   {{9,5,10,9},{9,7,10,4},{9,5,6,10},{5,5,9,6},{8,4,5,5}}, 0, 0, KIT_PUNK, DRUMS_PUNK},
-    {"LIGHTNING",  {{11,3,11,10},{10,7,11,4},{11,4,9,11},{6,7,10,8},{11,5,7,5}}, 0, 0, KIT_BLAST, DRUMS_NONE},
-    {"WITCH LEAD", {{10,4,11,9},{10,6,11,3},{10,6,8,11},{5,6,10,9},{9,4,6,6}}, 0, 2, KIT_ANALOG, DRUMS_NONE},
-    {"SPAM LEAD",  {{9,5,10,8},{9,6,10,4},{9,5,7,9},{4,5,8,5},{7,4,5,5}}, 0, 1, KIT_DISCO, DRUMS_NONE},
-    {"FATTY",      {{8,6,9,8},{8,5,9,3},{8,6,6,8},{3,6,7,4},{6,5,5,6}},   0, 0, KIT_ANALOG, DRUMS_NONE},
+    {"LIGHTNING",  {{11,3,11,10},{10,7,11,4},{11,4,9,11},{6,7,10,8},{11,5,7,5}}, 0, 0, KIT_BLAST, DRUMS_DBEAT},
+    {"WITCH LEAD", {{10,4,11,9},{10,6,11,3},{10,6,8,11},{5,6,10,9},{9,4,6,6}}, 0, 2, KIT_ANALOG, DRUMS_PUNK},
+    {"SPAM LEAD",  {{9,5,10,8},{9,6,10,4},{9,5,7,9},{4,5,8,5},{7,4,5,5}}, 0, 1, KIT_DISCO, DRUMS_PUNK},
+    {"FATTY",      {{8,6,9,8},{8,5,9,3},{8,6,6,8},{3,6,7,4},{6,5,5,6}},   0, 0, KIT_ANALOG, DRUMS_GALLOP},
     {"LUMBER",     {{9,4,8,9},{6,5,7,4},{9,4,6,9},{4,9,5,6},{6,7,5,6}},   0, 0, KIT_DISCO, DRUMS_GALLOP},
-    {"COCONUT",    {{7,7,10,8},{9,4,10,2},{7,7,5,8},{3,8,9,7},{5,7,7,8}}, 0, 2, KIT_ANALOG, DRUMS_NONE},
-    {"SHRIMP",     {{8,6,9,8},{8,4,9,3},{8,6,6,9},{4,7,8,5},{6,6,6,7}},   0, 1, KIT_ANALOG, DRUMS_NONE},
-    {"MINSTREL",   {{9,4,9,9},{8,6,9,4},{9,4,7,9},{5,6,9,6},{8,4,6,5}},   0, 0, KIT_ANALOG, DRUMS_NONE},
+    {"COCONUT",    {{7,7,10,8},{9,4,10,2},{7,7,5,8},{3,8,9,7},{5,7,7,8}}, 0, 2, KIT_ANALOG, DRUMS_PUNK},
+    {"SHRIMP",     {{8,6,9,8},{8,4,9,3},{8,6,6,9},{4,7,8,5},{6,6,6,7}},   0, 1, KIT_ANALOG, DRUMS_GALLOP},
+    {"MINSTREL",   {{9,4,9,9},{8,6,9,4},{9,4,7,9},{5,6,9,6},{8,4,6,5}},   0, 0, KIT_ANALOG, DRUMS_GALLOP},
     {"GALAHAD",    {{10,3,10,9},{9,7,10,3},{10,3,8,10},{5,5,9,7},{9,5,6,5}}, 0, 0, KIT_BLAST, DRUMS_GALLOP},
-    {"ZOOT",       {{7,8,10,7},{10,3,10,2},{7,8,4,7},{2,9,10,8},{4,8,8,9}}, 0, 2, KIT_ANALOG, DRUMS_NONE},
-    {"SWALLOW",    {{9,5,11,9},{9,8,11,3},{9,5,7,10},{6,6,10,7},{8,5,6,6}}, 0, 1, KIT_ANALOG, DRUMS_NONE},
-    {"CUSTARD",    {{6,8,9,8},{9,4,9,2},{6,8,3,6},{2,9,8,8},{4,9,9,10}},  0, 2, KIT_DISCO, DRUMS_NONE},
+    {"ZOOT",       {{7,8,10,7},{10,3,10,2},{7,8,4,7},{2,9,10,8},{4,8,8,9}}, 0, 2, KIT_ANALOG, DRUMS_PUNK},
+    {"SWALLOW",    {{9,5,11,9},{9,8,11,3},{9,5,7,10},{6,6,10,7},{8,5,6,6}}, 0, 1, KIT_ANALOG, DRUMS_GALLOP},
+    {"CUSTARD",    {{6,8,9,8},{9,4,9,2},{6,8,3,6},{2,9,8,8},{4,9,9,10}},  0, 2, KIT_DISCO, DRUMS_DBEAT},
     /* ---- 34..45: basses — the low half of the arena ---- */
-    {"STADIUM",    {{4,2,1,8},{2,3,1,11},{3,2,4,5},{2,2,1,2},{5,3,4,7}},  0, 0, KIT_ANALOG, DRUMS_NONE},
+    {"STADIUM",    {{4,2,1,8},{2,3,1,11},{3,2,4,5},{2,2,1,2},{5,3,4,7}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
     {"DEREK",      {{3,1,1,8},{2,2,1,11},{3,1,3,4},{1,2,1,1},{5,4,5,8}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
     {"DOOMBOOM",   {{2,1,1,7},{1,2,1,11},{2,1,2,3},{1,1,2,0},{2,5,6,9}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"MOZZARELLA", {{5,3,2,8},{3,4,2,11},{5,3,4,6},{3,4,2,2},{6,4,4,6}},  0, 0, KIT_ANALOG, DRUMS_NONE},
+    {"MOZZARELLA", {{5,3,2,8},{3,4,2,11},{5,3,4,6},{3,4,2,2},{6,4,4,6}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
     {"SEX FARM",   {{6,4,4,9},{4,6,3,10},{6,4,5,7},{6,7,2,3},{6,5,4,5}},  0, 0, KIT_DISCO, DRUMS_GALLOP},
-    {"SLAP DANCE", {{7,3,5,9},{5,7,4,10},{7,3,6,8},{8,5,4,2},{7,4,4,5}},  0, 0, KIT_DISCO, DRUMS_NONE},
-    {"DREGS",      {{3,2,1,7},{2,3,1,11},{3,2,3,4},{2,3,2,1},{4,4,5,7}},  0, 0, KIT_PUNK, DRUMS_NONE},
+    {"SLAP DANCE", {{7,3,5,9},{5,7,4,10},{7,3,6,8},{8,5,4,2},{7,4,4,5}},  0, 0, KIT_DISCO, DRUMS_PUNK},
+    {"DREGS",      {{3,2,1,7},{2,3,1,11},{3,2,3,4},{2,3,2,1},{4,4,5,7}},  0, 0, KIT_PUNK, DRUMS_PUNK},
     {"ARENA",      {{5,3,2,9},{3,4,2,11},{5,3,4,6},{3,3,2,3},{6,5,6,8}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
     {"TARMAC",     {{4,1,2,8},{2,2,1,11},{4,1,4,7},{4,1,3,0},{6,2,3,4}},  0, 0, KIT_BLAST, DRUMS_DBEAT},
-    {"SLIME",      {{2,2,1,7},{1,3,2,11},{2,2,2,3},{1,4,2,1},{3,5,6,8}},  0, 1, KIT_ANALOG, DRUMS_NONE},
+    {"SLIME",      {{2,2,1,7},{1,3,2,11},{2,2,2,3},{1,4,2,1},{3,5,6,8}},  0, 1, KIT_ANALOG, DRUMS_PUNK},
     {"CRUST",      {{7,2,4,8},{4,5,3,9},{7,2,5,9},{6,1,5,1},{7,2,2,3}},   0, 0, KIT_PUNK, DRUMS_PUNK},
     {"GUTBUST",    {{8,1,3,8},{3,6,2,9},{8,1,6,9},{7,0,6,0},{8,2,3,3}},   0, 0, KIT_BLAST, DRUMS_DBEAT},
     /* ---- 46..63: the pads, the oddities, the signature gestures ---- */
-    {"SMELL GLOVE",{{1,9,2,6},{2,1,1,3},{1,9,1,1},{1,9,1,9},{2,10,9,11}}, 1, 0, KIT_ANALOG, DRUMS_NONE},
+    {"SMELL GLOVE",{{1,9,2,6},{2,1,1,3},{1,9,1,1},{1,9,1,9},{2,10,9,11}}, 1, 0, KIT_ANALOG, DRUMS_GALLOP},
     {"COMBUSTION", {{10,10,10,10},{10,10,10,10},{10,10,10,10},{10,10,10,10},{10,10,10,10}}, 0, 0, KIT_BLAST, DRUMS_DBEAT},
     {"EXPLODER",   {{8,7,6,9},{6,5,5,6},{8,7,9,8},{11,3,6,2},{7,4,6,6}},  0, 0, KIT_PUNK, DRUMS_PUNK},
-    {"CLEVELAND",  {{6,8,5,8},{4,3,3,7},{6,8,4,6},{3,8,2,6},{4,9,10,11}}, 1, 0, KIT_ANALOG, DRUMS_NONE},
+    {"CLEVELAND",  {{6,8,5,8},{4,3,3,7},{6,8,4,6},{3,8,2,6},{4,9,10,11}}, 1, 0, KIT_ANALOG, DRUMS_GALLOP},
     {"LOVE PUMP",  {{7,6,7,9},{6,6,5,8},{7,6,6,8},{7,6,5,4},{7,6,6,7}},   1, 0, KIT_DISCO, DRUMS_GALLOP},
-    {"MEGALITH",   {{2,3,1,7},{2,2,1,10},{2,3,2,2},{2,2,1,1},{3,5,6,9}},   1, 0, KIT_ANALOG, DRUMS_NONE},
+    {"MEGALITH",   {{2,3,1,7},{2,2,1,10},{2,3,2,2},{2,2,1,1},{3,5,6,9}},   1, 0, KIT_ANALOG, DRUMS_DBEAT},
     {"DUSTY",      {{5,4,3,8},{4,4,2,7},{5,4,5,6},{4,3,4,3},{5,5,5,6}},   0, 0, KIT_ANALOG, DRUMS_GALLOP},
     {"CARTWRIGHT", {{7,5,5,8},{5,5,4,6},{7,5,6,7},{5,5,5,5},{7,5,5,6}},   0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"SHRUBBERY",  {{1,8,2,6},{2,2,1,4},{1,8,1,1},{1,10,1,8},{2,11,10,11}}, 1, 1, KIT_ANALOG, DRUMS_NONE},
+    {"SHRUBBERY",  {{1,8,2,6},{2,2,1,4},{1,8,1,1},{1,10,1,8},{2,11,10,11}}, 1, 1, KIT_ANALOG, DRUMS_DBEAT},
     {"RABBIT",     {{11,5,11,9},{11,9,11,2},{11,5,11,11},{8,3,11,9},{11,3,4,4}}, 0, 2, KIT_BLAST, DRUMS_DBEAT},
-    {"BRIDGE",     {{1,7,1,5},{1,2,1,2},{1,7,1,1},{1,8,1,7},{1,9,10,11}}, 1, 1, KIT_ANALOG, DRUMS_NONE},
-    {"CASTRATO",   {{8,7,9,8},{9,5,9,3},{8,7,6,8},{3,9,7,11},{6,7,8,9}},  0, 1, KIT_ANALOG, DRUMS_NONE},
-    {"ENERVATION", {{2,6,2,6},{3,3,2,4},{2,6,2,2},{2,9,2,7},{2,10,9,11}}, 1, 2, KIT_ANALOG, DRUMS_NONE},
-    {"ALBATROSS",  {{4,6,3,7},{3,4,2,5},{4,6,3,4},{3,7,3,5},{4,8,8,9}},   1, 0, KIT_ANALOG, DRUMS_NONE},
+    {"BRIDGE",     {{1,7,1,5},{1,2,1,2},{1,7,1,1},{1,8,1,7},{1,9,10,11}}, 1, 1, KIT_ANALOG, DRUMS_DBEAT},
+    {"CASTRATO",   {{8,7,9,8},{9,5,9,3},{8,7,6,8},{3,9,7,11},{6,7,8,9}},  0, 1, KIT_ANALOG, DRUMS_PUNK},
+    {"ENERVATION", {{2,6,2,6},{3,3,2,4},{2,6,2,2},{2,9,2,7},{2,10,9,11}}, 1, 2, KIT_ANALOG, DRUMS_DBEAT},
+    {"ALBATROSS",  {{4,6,3,7},{3,4,2,5},{4,6,3,4},{3,7,3,5},{4,8,8,9}},   1, 0, KIT_ANALOG, DRUMS_DBEAT},
     {"FRUIT BOOST",{{6,5,4,8},{4,5,3,6},{6,5,5,6},{5,5,5,4},{6,5,5,6}},   0, 0, KIT_DISCO, DRUMS_GALLOP},
-    {"CUPID",      {{5,7,5,7},{5,4,4,5},{5,7,4,5},{4,8,5,8},{5,8,8,9}},   1, 1, KIT_ANALOG, DRUMS_NONE},
-    {"ANIMOTO",    {{3,9,6,6},{7,2,8,3},{3,9,2,3},{2,10,3,10},{2,11,11,11}}, 1, 2, KIT_ANALOG, DRUMS_NONE},
+    {"CUPID",      {{5,7,5,7},{5,4,4,5},{5,7,4,5},{4,8,5,8},{5,8,8,9}},   1, 1, KIT_ANALOG, DRUMS_PUNK},
+    {"ANIMOTO",    {{3,9,6,6},{7,2,8,3},{3,9,2,3},{2,10,3,10},{2,11,11,11}}, 1, 2, KIT_ANALOG, DRUMS_DBEAT},
     {"ENCORE",     {{8,6,7,10},{6,6,5,8},{8,6,7,9},{6,6,6,6},{8,8,9,10}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
 };
 static const char *const FMODE_NAME[3] = {"LADDER", "BAND", "HIGH"};   /* slice B: back on the panel,
@@ -267,7 +267,7 @@ static const char *const FMODE_NAME[3] = {"LADDER", "BAND", "HIGH"};   /* slice 
 static uint32_t mut_rng = 0x5EED11u;         /* SPONTANEOUS COMBUSTION's state */
 
 #ifdef PLAT_HOST
-static int patch_violations(void)            /* the table answers for itself: named, in range, unique */
+static int patch_violations(void)            /* the table answers for itself: named, in range, unique, never silent */
 {
     int i, j, bad = 0;
     for (i = 0; i < NPATCH; i++) {
@@ -283,6 +283,10 @@ static int patch_violations(void)            /* the table answers for itself: na
                     bad++;
         if (p->wave > 1u || p->fmode > 2u || p->kit >= KIT_N || p->pat >= DRUMS_N)
             bad++;
+        if (p->pat == DRUMS_NONE)
+            bad++;                           /* the Setlist always drums (the hand found the silent faces
+                                              * the day PRESET became the walk, 2026-12-16): NONE is the
+                                              * row's to give and the clock's to lose, never a patch's */
         for (j = 0; j < i; j++)
             if (!memcmp(p->name, SETLIST[j].name, sizeof p->name))
                 bad++;

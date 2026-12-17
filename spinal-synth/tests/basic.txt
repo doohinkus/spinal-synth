@@ -1171,7 +1171,15 @@ expect patch 0
 expect wave 0
 # patches 0/1 are still exactly the two faces the instrument came with — the agreement slice A
 # proved between the row and the knob now holds across the whole 64
-# the table answers for itself: named, in range, unique
+# the silent faces are gone: the leads, most pads and three basses used to load DRUMS_NONE and
+# drop the groove out under the PRESET walk (the hand's complaint, 2026-12-16) — spot-check two:
+patch 19
+wait 60
+expect seqpat 1                  # SQUEALER: was none, now wears the PUNK backbeat
+patch 46
+wait 60
+expect seqpat 2                  # SMELL GLOVE: even the invert pad keeps the gallop rolling
+# the table answers for itself: named, in range, unique, and never silent (NONE counts now)
 expect patchbad 0
 # the old record is refused: SPN3's 144 bytes fail the size gate, and the defaults come back whole
 patch 55

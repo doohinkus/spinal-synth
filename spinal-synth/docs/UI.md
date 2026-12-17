@@ -11,7 +11,9 @@ slice A's Setlist, D5's lens ink, and the keys band's retirement all folded in b
 Docs sync 2026-12-16 (**UI slice A: the control grammar pass begins** — the lens became page 7,
 ALGO became the screen dial, SEQ/ENV jump where their labels point; **slice B: the combo grammar**
 — held SEL fires combustion behind a `COMBUSTION?` ask, held HOME/SEQ turn SELECT for mode/filter,
-held FX turns PRESET for the wave, and PRESET itself walks the 64-patch Setlist; host 368 green).
+held FX turns PRESET for the wave, and PRESET itself walks the 64-patch Setlist; host 368 green.
+**Post-B, from the hand: the Setlist never drums** — 29 silent faces re-armed, `patchbad` counts
+`DRUMS_NONE` now; host 370 green).
 
 > **Resolved 2026-12-14:** `PLAN.md`'s "Encoder map (5 pages)" table has been corrected to match
 > `MAC_NAME` in `app.c` (pages 4 and 5 were stale). `MAC_NAME` remains the source of truth; the two
@@ -198,9 +200,13 @@ SETLIST[NPATCH]` table of 24-byte rows — name, twenty macros, wave, fmode, kit
 runs `patch_load(i)` — wraps 0..63, seeds every macro, wears the patch's kit and pattern, `set_dirty`
 (the number rides the SPN4 record, 148 bytes now) — and says `PATCH <name>`. Patches 0/1 are exactly
 the two faces the instrument came with, so slice B's PRESET walk passes through them in order,
-knob and row and record agreeing on the number. `oldrec` (host script) forges
-the old 144-byte SPN3 record so the size gate's refusal is tested, not asserted; `patchbad` counts
-the table's own violations (0 is the only pass).
+knob and row and record agreeing on the number. **No patch in the Setlist is silent**: 29 faces
+(the leads, most pads, three basses) came born `DRUMS_NONE` and dropped the groove out under the
+walk — the hand's complaint 2026-12-16 — so every row now wears PUNK/GALLOP/D-BEAT (sparse D-BEAT
+for the slow pads, driving for the riffs); `DRUMS_NONE` remains the DRUMS row's and the clock's to
+give, never a patch's. `patchbad` (`patch_violations`) counts that as a violation now, so the suite
+proves it. `oldrec` (host script) forges the old 144-byte SPN3 record so the size gate's refusal is
+tested, not asserted.
 
 Buttons: `GLO` closes the page. `REC` tap = device-list action **only on the `BLUETOOTH` row**,
 otherwise the normal recorder. `PLAY` = tap tempo **only on the `TEMPO` row**, otherwise the

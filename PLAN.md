@@ -191,6 +191,19 @@ EDIT-held FX page is a placeholder for R4's RIFF & FX page; FX tap tempo at 140 
     clean with the mode it guards. The unit is back on page 1 with **nothing saved** — every turn
     this pass was RAM's, power returns the record's truth. The 700 ms dwell and the release-action
     latency both read invisible at script pace; a player's own tempo is the last judge of the dwell.
+  - **Slice B, a beat later — the Setlist never drums (found by the hand, 2026-12-16).** The moment
+    PRESET became the 64-stop walk, its own faces went on trial by ear and 29 of them failed: the
+    leads, most pads and three basses were born `DRUMS_NONE`, so walking onto one dropped the groove
+    out mid-air and read as dead next to its neighbours — "some patches don't have drums, so they
+    are silent. Not good." The fix is in the table, not the grammar: **every patch now wears a
+    pattern** — sparse `D-BEAT` under the slow pads (`MEGALITH`, `BRIDGE`, `ALBATROSS`, …), driving
+    `GALLOP`/`PUNK` under the leads, a beat under every riff; `DRUMS_NONE` stays the **row's** to
+    give and the **clock's** to lose, never a patch's (D7's audition question is untouched). Host
+    **370 green** (was 368; the two new lines load a re-armed lead and pad and read the pattern back,
+    and `patchbad` — now counting `DRUMS_NONE` as a violation — proves all 64 at once, so the rule
+    holds for the user bank too). Device `5DFC3302`: image 277576 B — **byte-for-byte the size of
+    the previous build** (one enum name for another in a `const` row; the counter is host-only),
+    RAM 80916 and pool 286680 unchanged, wasm 109181 B.
 - Patch store objects alongside OBJ_SETTINGS/OBJ_PANEL/OBJ_BLE in `APP_STORE_MAP` (check flash offsets 0xFC000/0xDC000/0xDE000 for room); CRC32 per patch; 64 factory patches compiled in as seed data ("The Setlist": Goes To 11, Big Bottom, Stonehenge 18", Sex Farm Funk, Lick My Love Pump, Exploding Drummer, Hello Cleveland!, None More Black, …).
 - USB / TRS / BLE MIDI CC maps (the base already has the transports; only the maps are new).
 - Rewrite `spinal-synth/docs/MANUAL.md`, `site/landing.md`, `words.tsv`; device build → `SPINAL.fwsc`, install, hardware pass on a real FM-1.
