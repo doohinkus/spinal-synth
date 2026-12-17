@@ -1,12 +1,19 @@
 # Spinal Synth
 
-Spinal Synth is a metal riff machine for the M-VAVE FM-1: mono lead with one-finger power chords, palm-mute and
-pinch-harmonic toggles, gallop drums that follow you, and a key-and-mode lock so no note is wrong. The volume goes
-up to 11. Right now it is the fm1-base template renamed and building: every control shows its name on the screen,
-the keys play a simple voice with velocity and pressure, and MIDI goes in and out over USB, Bluetooth and TRS.
-The riff engine comes next.
+Spinal Synth is a metal riff machine for the M-VAVE FM-1: a big analog voice with two faces — the
+RIFF and the gliding BIG BOTTOM unison — under tube drive, a switchable filter that screams, and
+arena FX that put the band in a stadium. Sixty-four patches ship with it, each the whole face:
+twenty macros, the wave, the filter, the drum kit and the pattern. Sixty-four steps of grid
+sequencer with power chords, palm mute and pinch squeal in the hand, and a kit of eight synthesized
+drums with four faces and four patterns that follow the lock. A key-and-mode scale lock means no
+note is wrong. The screen is strict black-and-white pixel art — a candle for the meter, a tombstone
+for the buried riffs — and the volume goes to eleven, where the stones come down.
 
-![Spinal Synth while a key is held: C4 in the header with V 90 P 64, FX lit among the buttons, K3 at 3, the key filled](manual/img/screen-playing.png "Spinal Synth on the FM-1's screen")
+![Spinal Synth playing: the AMP STACK page, SHRED turned to 6, the palm mute on so the strip reads MUTE](manual/img/screen-playing.png "Spinal Synth on the FM-1's screen")
+
+Every control says its own name as you use it, and a screen reader can have the whole panel spoken.
+The grammar is honest: a tap jumps or toggles — nothing destructive rides a bare tap; a held button
+plus a turned knob is a live effect; the combusting is a dwell you can still let go of.
 
 This is version {{VERSION}}. You install it at your own risk, and the installer can put M-VAVE's own firmware back.
 

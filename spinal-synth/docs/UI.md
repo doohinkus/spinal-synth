@@ -17,7 +17,10 @@ held FX turns PRESET for the wave, and PRESET itself walks the 64-patch Setlist;
 window** (eight visible, cursor-centred, tick column for position) — WAVE/MODE/FILTER got their
 row-homes beside slice B's combos, SWING/GATE landed D2 (rows + the SPN4 wiring through `SAVE` and
 `reboot`), and D1 closed the Bluetooth leak: the scan dies with its row, the dial answers again;
-host 414 green).
+host 414 green. **Docs sweep after C: `docs/MANUAL.md` rewritten whole against this file** — the
+grammar's three rules up front, all seven screens, every combo, the twelve-row page, the never-silent
+setlist; the linked PNG set re-shot from `tests/screens.txt` into `docs/img/` (all captions checked
+against the pixels).
 
 > **Resolved 2026-12-14:** `PLAN.md`'s "Encoder map (5 pages)" table has been corrected to match
 > `MAC_NAME` in `app.c` (pages 4 and 5 were stale). `MAC_NAME` remains the source of truth; the two
@@ -339,7 +342,8 @@ right-pinned `<pct>%` (or red `11` past ten). The 27 keys are no longer mirrored
 When changing the UI, update this file at the named anchor:
 
 - Screen set / page names → `PAGE_NAME`, `NPAGES`, `NPAGE_SET`, `NPAGE_RIFF` (app.c)
-- Screen dial (ALGO) / row-turn / lens → the `input()` encoder loop (`EN_ALGO`, `EN_SELECT`, `EN_PRESET`)
+- User-facing prose → `docs/MANUAL.md` (rewritten whole against this file after UI slice C, 2026-12-16; keep the control tables here as the source it checks against)
+- Screen dial (ALGO) / row-turn / picker → the `input()` encoder loop (`EN_ALGO`, `EN_SELECT`, `EN_PRESET`)
 - THE RIFF page drawing → `riff_screen` (page 7, reached by `set.page == NPAGE_RIFF`)
 - Macro names and mappings → `MAC_NAME`, `apply_macro`
 - Setting rows → `SET_NAME`, `NSET`, `settings_value`, `settings_turn`
@@ -347,4 +351,4 @@ When changing the UI, update this file at the named anchor:
 - Modal → `app_frame` past-11 block, `past11.h`
 - Header/status-strip texts → `draw()`
 - Screenshots → `tests/screens.txt` emits 8: `screen-ready/playing/settings/rec/page6/patch/riff/riff-run.png`. The manual links 6 of them (all but `rec` and `riff-run`, kept as suite evidence); `docs/img/` holds the linked set plus `riff-run` from slice F. `screen-riff`/`screen-riff-run` are now page 7 (`SEQ`, not the retired ALGO lens). Re-shoot with `spinal-synth_host tests/screens.txt`, then copy the manual's set to `docs/img/`
-- Spoken forms → `words.tsv`; user-facing prose → `docs/MANUAL.md`
+- Spoken forms → `words.tsv` (the manual's rewrite touched no new strings)
