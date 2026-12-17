@@ -1,16 +1,17 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 Charles Vestal */
 /* Spinal Synth, R4: the engine plays the stack (dsp/engine.h); this is the hand and the screen —
- * the scale lock (SEL, ENV, SELECT: six modes, twelve keys, no wrong note), one-finger power
- * chords on the low keys, palm mute (FX) and pinch harmonic (ARP), five pages of macros on
- * K1..K4 (EDIT walks them, HOME returns), the band's page (GLO: colour, Bluetooth, tempo, the kit's
- * two names), SPONTANEOUS COMBUSTION (LFO),
- * the candle on the right going to eleven with the flame above the nine, and the filter mode on
- * SEQ. MIDI in plays it, every note out goes to USB and Bluetooth. REC punches the hand into the
- * grid, and held a second it clears the bar first; GLO opens the band's page — the colour, Bluetooth
- * with its device list, the tempo with a tap, the kit and the pattern (slice E). ALGO opens the
- * grid's own screen (slice F): the bar as sixty-four columns at their notes' heights, the kit and
- * its tombstone under it, the cursor the beat. SAVE keeps the
+ * the scale lock (SEL the key SELECT), one-finger power chords on the low keys, palm mute (FX)
+ * and pinch harmonic (ARP), five pages of macros on K1..K4 (EDIT walks them, HOME returns), the
+ * band's page (GLO: colour, Bluetooth, tempo, the kit's two names, the patch worn), SPONTANEOUS
+ * COMBUSTION (LFO until slice B moves it onto held SEL),
+ * the candle on the right going to eleven with the flame above the nine, and the filter mode
+ * patched in (slice B re-homes it on a combo). MIDI in plays it, every note out goes to USB and
+ * Bluetooth. REC punches the hand into the grid, and held a second it clears the bar first; GLO opens
+ * the band's page — the colour, Bluetooth with its device list, the tempo with a tap, the kit and
+ * the pattern (slice E). UI slice A: ALGO is the screen dial (seven stops, SETTINGS its exception),
+ * SEQ jumps to the grid's own screen — page 7, the lens grown up: the bar as sixty-four columns at
+ * their notes' heights, the kit and its tombstone under it, the cursor the beat. SAVE keeps the
  * settings, OCT-/OCT+ the octave, PRESET RIFF/BOTTOM. Turn the pot past ten and the
  * stones come down (past11.h). The keys are struck with velocity and pressure (lib/touch.h).
  * Hold EDIT and the header shows the render's own load: the CPU gate PLAN.md has owed since R1.
@@ -39,7 +40,9 @@ typedef struct {
     uint8_t mute;                        /* R4 the palm mute (FX) */
     uint8_t pinch;                       /* R4 the pinch harmonic (ARP) */
     uint8_t glove;                       /* R4 SMELL THE GLOVE: the inverted screen (a settings row since E) */
-    uint8_t page;                        /* R4 the visible macro page, 1 .. 5 */
+    uint8_t page;                        /* R4 the visible screen: 1 .. 5 macros, 6 the band's page, 7 THE RIFF
+                                          * (UI slice A: the lens became a page; the record's bound widened 6 to 7,
+                                          * SPN4 itself unchanged — an old unit resets once on such a record) */
     uint8_t kit;                         /* R5 slice D: the kit's face (KIT_*, dsp/engine.h) ... */
     uint8_t pat;                         /* R5 slice D: ... and the drum pattern's name (DRUMS_*) */
     uint8_t patch;                       /* R6 slice A: the patch worn, 0 .. NPATCH-1 (0 THE RIFF, 1 BIG BOTTOM) */
@@ -105,8 +108,11 @@ static int32_t map_note(uint32_t k)
 #define NPAGES 5
 #define NPAGE_SET (NPAGES + 1)              /* R5 slice E: the sixth screen, the band's own page. GLO opens
                                              * it; the EDIT walk stays inside the five macro pages */
-static const char *const PAGE_NAME[NPAGE_SET] = {"AMP STACK", "OSCILLATORS", "FILTER & DRIVE", "ENV & LFO",
-                                                 "RIFF & FX", "SETTINGS"};
+#define NPAGE_RIFF (NPAGE_SET + 1)          /* UI slice A: THE RIFF screen, the lens grown up — page 7.
+                                             * SEQ jumps here, ALGO dials to it, and the page rides the
+                                             * record like any other (SPN4 stands: only the gate widens) */
+static const char *const PAGE_NAME[NPAGE_RIFF] = {"AMP STACK", "OSCILLATORS", "FILTER & DRIVE", "ENV & LFO",
+                                                  "RIFF & FX", "SETTINGS", "THE RIFF"};
 static const char *const MAC_NAME[NPAGES][4] = {
     {"CRUNCH", "SUSTAIN", "SHRED", "VOLUME"},
     {"SHAPE", "DETUNE", "XMOD", "BIG BOTTOM"},
@@ -115,7 +121,8 @@ static const char *const MAC_NAME[NPAGES][4] = {
     {"TEMPO", "CHORUS", "DELAY", "REVERB"},
 };
 static int8_t mp[NPAGES][4] = { {9, 2, 3, 9}, {2, 4, 3, 3}, {9, 2, 4, 6}, {3, 0, 2, 0}, {5, 3, 2, 2} };
-static uint8_t fmode;                    /* 0 ladder, 1 band, 2 high: SEQ cycles it */
+static uint8_t fmode;                    /* 0 ladder, 1 band, 2 high: worn by patches; the panel home
+                                          * returns on slice B's held-SEQ combo (FMODE_NAME rides with it) */
 static uint32_t bpm = 155;               /* TEMPO's, until R5's sequencer shares it */
 
 /* the palm mute's duck: the cutoff comes down from whatever CRUNCH/CUTOFF asks */
@@ -255,7 +262,8 @@ static const patch_t SETLIST[NPATCH] = {
     {"ANIMOTO",    {{3,9,6,6},{7,2,8,3},{3,9,2,3},{2,10,3,10},{2,11,11,11}}, 1, 2, KIT_ANALOG, DRUMS_NONE},
     {"ENCORE",     {{8,6,7,10},{6,6,5,8},{8,6,7,9},{6,6,6,6},{8,8,9,10}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
 };
-static const char *const FMODE_NAME[3] = {"LADDER", "BAND", "HIGH"};
+/* FMODE_NAME went with slice A's SEQ tap: the filter's three names come back on slice B,
+ * riding the held-SEQ combo that re-homes fmode (and slice C's row). */
 static uint32_t mut_rng = 0x5EED11u;         /* SPONTANEOUS COMBUSTION's state */
 
 #ifdef PLAT_HOST
@@ -443,7 +451,7 @@ static void settings_load(void)          /* the saved settings, or the defaults 
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
         || set.octave < -2 || set.octave > 2 || set.wave > 1u || set.ble_off > 1u
         || set.mode >= NMODES || set.tonic >= 12u || set.locked > 1u || set.mute > 1u
-        || set.pinch > 1u || set.glove > 1u || set.page < 1u || set.page > NPAGE_SET
+        || set.pinch > 1u || set.glove > 1u || set.page < 1u || set.page > NPAGE_RIFF
         || set.kit >= KIT_N || set.pat >= DRUMS_N
         || set.patch >= NPATCH || set.swing > 11u || set.gate > 11u)   /* R6: SPN4's three new bytes */
         settings_defaults();
@@ -477,7 +485,6 @@ static struct {
     uint8_t looking;                     /* Bluetooth MIDI devices: REC pressed, the scan's list up (lib/btdev) */
     uint32_t rec_t;                      /* REC went down (0: not held, or its hold already acted) */
     uint8_t set_row;                     /* R5 slice E: the settings page's cursor, 0 .. NSET-1 */
-    uint8_t riff_view;                   /* R5 the grid's own screen: ALGO's lens, RAM's and the record's not */
     uint32_t tap_t;                      /* R5 slice E: when TEMPO was last tapped (0: no run going) */
     int32_t turns[NE];                   /* detents since boot, per encoder */
     uint32_t turned_at[NE];              /* when each was last turned: it shows lit for a moment */
@@ -1280,10 +1287,12 @@ static void input(void)
             set.locked ^= 1u;
             set_dirty = 1;
             app_say("SCALE", set.locked ? MODE_NAME[set.mode] : "OFF");
-        } else if (k == B_ENV) {
-            set.mode = (uint8_t)((set.mode + 1) % NMODES);
+        } else if (k == B_ENV) {                   /* UI slice A: ENV jumps to the envelope screen — the
+                                                   * tap says where the button is. The mode wheel it carried
+                                                   * comes back on slice B's held-HOME combo */
+            set.page = 4;
             set_dirty = 1;
-            app_say("MODE", MODE_NAME[set.mode]);
+            app_say("PAGE", PAGE_NAME[3]);
         } else if (k == B_FX) {
             set.mute ^= 1u;
             set_dirty = 1;
@@ -1297,25 +1306,25 @@ static void input(void)
                                                   * invert moved to the page's COLOUR row, and its light too */
             set.page = (uint8_t)(set.page == NPAGE_SET ? 1u : NPAGE_SET);
             ui.set_row = 0;
-            ui.riff_view = 0;                 /* the lens belongs to the macros; the band's page is its own screen */
             set_dirty = 1;
             ui.redraw = 1;
             app_say("PAGE", PAGE_NAME[set.page - 1]);
         } else if (k == B_EDIT) {
             set.page = (uint8_t)(set.page >= NPAGES ? 1 : set.page + 1);
-            ui.riff_view = 0;                 /* the walk moves the page under the lens: it closes rather than lie */
             set_dirty = 1;
             app_say("PAGE", PAGE_NAME[set.page - 1]);
         } else if (k == B_HOME) {
             set.page = 1;
-            ui.riff_view = 0;
             set_dirty = 1;
             app_say("PAGE", PAGE_NAME[0]);
-        } else if (k == B_SEQ) {
-            fmode = (uint8_t)((fmode + 1) % 3);
-            eng_param(P_FMODE, (float)fmode / 2.0f);
-            app_say("FILTER", FMODE_NAME[fmode]);
-        } else if (k == B_LFO) {
+        } else if (k == B_SEQ) {                  /* UI slice A: SEQ goes where its label points — the
+                                                  * sequencer's own screen, from any page; the filter mode
+                                                  * waits for its combo (slice B), rows follow (slice C) */
+            set.page = NPAGE_RIFF;
+            set_dirty = 1;
+            app_say("PAGE", PAGE_NAME[NPAGE_RIFF - 1]);
+        } else if (k == B_LFO) {                  /* slice B moves combustion onto held SEL; until then
+                                                  * this is still its hand, so no commit loses it */
             mutate();
         } else if (k == B_PLAY) {
             if (set.page == NPAGE_SET && ui.set_row == SET_TEMPO)
@@ -1368,23 +1377,39 @@ static void input(void)
             ui.redraw = 1;
         } else if (set.page == NPAGE_SET && (k == EN_ALGO || (k >= EN_K1 && k <= EN_K4))) {
             settings_turn(e);              /* slice E: any knob turns the row the cursor is on; PRESET stays the wave */
-        } else if (k == EN_ALGO) {         /* R5 the grid's own screen: the knob FM outlived, turned loose on the
-                                           * bar. ALGO opens the lens over any macro page; again closes it. */
-            ui.riff_view ^= 1u;
-            ui.redraw = 1;
-            app_say("RIFF", ui.riff_view ? "VIEW" : "BACK");
+        } else if (k == EN_ALGO) {         /* UI slice A: the screen dial — seven stops, the detent is the
+                                           * destination. SETTINGS is exempt: there (branch above) ALGO turns
+                                           * rows, so the page's own knobs never fall off it. */
+            int p = ((int)set.page - 1 + e) % NPAGE_RIFF;
+            if (p < 0)
+                p += NPAGE_RIFF;
+            set.page = (uint8_t)(p + 1);
+            set_dirty = 1;
+            app_say("PAGE", PAGE_NAME[set.page - 1]);
         } else if (k == EN_PRESET) {
             set.wave ^= 1u;
             set_dirty = 1;
             apply_preset();
             app_say("WAVE", WAVE_NAME[set.wave]);
+        } else if (set.page == NPAGE_RIFF && k == EN_SELECT) {   /* slice A: on the sequencer's own screen
+                                           * SELECT walks the pattern — the live name here (D7's lesson: the
+                                           * kit's face is silent without a pattern, so the groove keeps the
+                                           * knob and the face rides its row) */
+            int i = ((int)seq_pat + e) % DRUMS_N;
+            if (i < 0)
+                i += DRUMS_N;
+            seq_pat = (uint8_t)i;
+            set_dirty = 1;
+            app_say("DRUMS", DRUMS_NAME[i]);
         } else if (k == EN_SELECT) {
             set.tonic = (uint8_t)(((int32_t)set.tonic + e) % 12);
             set_dirty = 1;
             note_name(60 + (int32_t)set.tonic, t);
             app_say("KEY", t);
         } else if (k >= EN_K1 && k <= EN_K4) {
-            int32_t pg = (int32_t)set.page - 1, slot = (int32_t)k - EN_K1;
+            /* UI slice A: THE RIFF page wears page 5's four — TEMPO, CHORUS, DELAY, REVERB: the
+             * sequencer's own family, the same slots, so the two screens always agree */
+            int32_t pg = set.page == NPAGE_RIFF ? NPAGES - 1 : (int32_t)set.page - 1, slot = (int32_t)k - EN_K1;
             mp[pg][slot] = (int8_t)clamp(mp[pg][slot] + e, 0, 11);
             apply_macro(pg, slot);
             int_text(mp[pg][slot], t);
@@ -1525,6 +1550,15 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             eng_drum(hit, (uint32_t)v);
         return 1;
     }
+    if (!strcmp(cmd, "mode")) {                       /* the scale mode by number: the panel's wheel returns
+                                                       * on slice B's held-HOME combo (the rows follow in C) */
+        int m = atoi(host_arg());
+        if (m >= 0 && m < NMODES) {
+            set.mode = (uint8_t)m;
+            set_dirty = 1;
+        }
+        return 1;
+    }
     if (!strcmp(cmd, "patch")) {                     /* R6: a Setlist row, loaded whole (the row's own turn) */
         int n = atoi(host_arg());
         if (n >= 0 && n < NPATCH) {
@@ -1597,7 +1631,6 @@ void app_host_reboot(void)
     rec_last_e = 0;
     rec_instep = 0;
     ui.set_row = 0;                      /* slice E: the page's cursor, and a half-kept beat, are RAM's too */
-    ui.riff_view = 0;                    /* the lens is RAM's as well: power closes it */
     ui.tap_t = 0;
     ui.rec_t = 0;
     ui.looking = 0;
@@ -1645,12 +1678,13 @@ static int32_t past_frame(uint32_t t)
     return PAST_FRAMES - 1;
 }
 
-/* R5 the grid's own screen, opened by ALGO: the bar as the hand reads it — sixty-four columns
- * three pixels wide, a note at its own height in the bar's window, the grammar's four marks as
- * shapes (tie a dash, mute a choke, accent a reach into the gap, ratchet its own lane of ticks
- * under the rolls) — over the kit and its tombstone (kit.h, the drums-tombstone reference cut
- * to its native pixel grid and drawn 1:1). The cursor is the beat: a stripe through the column
- * now sounding, and the bar's foot ticking under it; it moves with the clock, hand or no hand. */
+/* UI slice A: THE RIFF, page 7 — what was the lens ALGO opens is the screen SEQ names. The bar as
+ * the hand reads it: sixty-four columns three pixels wide, a note at its own height in the bar's
+ * window, the grammar's four marks as shapes (tie a dash, mute a choke, accent a reach into the
+ * gap, ratchet its own lane of ticks under the rolls) — over the kit and its tombstone (kit.h, the
+ * drums-tombstone reference cut to its native pixel grid and drawn 1:1). The cursor is the beat: a
+ * stripe through the column now sounding, and the bar's foot ticking under it; it moves with the
+ * clock, hand or no hand. */
 #define RIFF_ROWS 30                             /* the window: semitones the roll shows, three panel pixels each */
 static void riff_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16_t hi)
 {
@@ -1772,12 +1806,12 @@ static void draw(void)
                 int_text((int32_t)(plat_cpu_khz() / 1000u), t);
                 text_cat(u, t);
             }
-            cv_text(6 + dx, 4 + dy, &FONT_XS, ui.riff_view ? "THE RIFF" : PAGE_NAME[set.page - 1], dim);
+            cv_text(6 + dx, 4 + dy, &FONT_XS, PAGE_NAME[set.page - 1], dim);
             cv_text(6 + dx, 13 + dy, &FONT_XS, u, hi);
         } else if (ui.modal_until) {
             cv_text(6 + dx, 4 + dy, &FONT_B, "ONE LOUDER", fg);      /* the caption; the meter keeps the red */
         } else {
-            cv_text(6 + dx, 4 + dy, &FONT_XS, ui.riff_view ? "THE RIFF" : PAGE_NAME[set.page - 1], dim);
+            cv_text(6 + dx, 4 + dy, &FONT_XS, PAGE_NAME[set.page - 1], dim);
             cv_text(6 + dx, 13 + dy, &FONT_XS, WAVE_NAME[set.wave], dim);
         }
         if (note >= 0) {
@@ -1808,7 +1842,7 @@ static void draw(void)
             for (i = 0; i < 16; i++)
                 cv_rect(6 + (int32_t)i * 8, 187, 6, 5, (seq_here() & 15u) == (uint32_t)i ? hi : C_GRAY);
         }
-    } else if (ui.riff_view) {                         /* R5 the grid's own screen: the lens ALGO opens */
+    } else if (set.page == NPAGE_RIFF) {                   /* UI slice A: the lens grown up — page 7 */
         riff_screen(dx, dy, fg, dim, hi);
     } else {
         for (i = 0; i < 4u; i++) {
@@ -1941,6 +1975,10 @@ void app_ui_init(void)
     splash_show();                           /* the stones: held until SPLASH_MS, the UI takes over after */
     ui.splash_until = plat_ms() + SPLASH_MS;
 }
+
+/* the mirror's call (app.h APP_REDRAW): rows were lost or asked for whole — the next app_frame paints
+ * the panel again, and the mirror captures the blits (device/mirror.c) */
+void app_redraw(void) { ui.redraw = 1; }
 
 void app_frame(void)
 {
@@ -2139,8 +2177,6 @@ int app_expect(const char *what, int *got)
         *got = patch_violations();
     else if (!strcmp(what, "row"))       /* R5 slice E: the settings page's cursor row */
         *got = (int)ui.set_row;
-    else if (!strcmp(what, "riffview"))  /* R5: ALGO's lens, the grid's own screen */
-        *got = (int)ui.riff_view;
     else if (!strcmp(what, "kit"))         /* R5 slice C: the face the kit wears */
         *got = eng_kit_now();
     else if (!strncmp(what, "gm", 2))      /* gmN: the GM map's answer, one up (-1 unmapped reads 0) */

@@ -32,13 +32,14 @@ wait 200
 shot screen-patch.png
 tap GLO
 wait 60
-# R5 the grid's own screen: ALGO opens the bar over the boot riff — the kit and its tombstone
-spin ALGO 1
+# R5 the grid's own screen, now page 7: SEQ jumps to it — the bar over the boot riff, kit and
+# tombstone under. The band's page keeps its ALGO (SETTINGS is the dial's one exception).
+tap SEQ
 wait 200
 shot screen-riff.png
 seq start
 wait 300
 shot screen-riff-run.png
 seq stop
-spin ALGO -1
+tap HOME
 wait 40

@@ -8,6 +8,8 @@ Verified against: `app.c` (UI section from `/* ----- UI ----- */`), `app.h`,
 `fm1-base/include/plat.h` (control enums), `docs/MANUAL.md`, `tests/screens.txt`, `fm1.toml`.
 Date: 2026-12-13; docs sync 2026-12-14 (host suite re-run green: 312 assertions, exit clean —
 slice A's Setlist, D5's lens ink, and the keys band's retirement all folded in below).
+Docs sync 2026-12-16 (**UI slice A: the control grammar pass begins** — the lens became page 7,
+ALGO became the screen dial, SEQ/ENV jump where their labels point; host suite green at 326).
 
 > **Resolved 2026-12-14:** `PLAN.md`'s "Encoder map (5 pages)" table has been corrected to match
 > `MAC_NAME` in `app.c` (pages 4 and 5 were stale). `MAC_NAME` remains the source of truth; the two
@@ -20,18 +22,19 @@ slice A's Setlist, D5's lens ink, and the keys band's retirement all folded in b
 | Term (use this) | Code identifier | Meaning |
 | --- | --- | --- |
 | **macro page** | `set.page` (1–5) | One of the five screens of four macro bars |
-| **the band's page** / **SETTINGS** | `set.page == NPAGE_SET` (6), `PAGE_NAME[5]` = `"SETTINGS"` | The sixth screen: seven setting rows at a 24 px pitch (PATCH arrived with R6 slice A; the band grew with the keys retirement) |
+| **the band's page** / **SETTINGS** | `set.page == NPAGE_SET` (6), `PAGE_NAME[5]` = `"SETTINGS"` | The sixth screen: seven setting rows at a 24 px pitch (PATCH arrived with R6 slice A; the band grew with the keys retirement). The screen dial's one exception: here ALGO turns rows |
 | **setting row** | `ui.set_row`, `SET_NAME[]` = `COLOUR, BLUETOOTH, TEMPO, KIT, DRUMS, PATCH, CLEAR RIFF` | A line on the band's page |
-| **THE RIFF lens** | `ui.riff_view` | The grid's own screen, opened by ALGO over any macro page; a lens, not a page (`set.page` never moves) |
+| **THE RIFF page** | `set.page == NPAGE_RIFF` (7), `PAGE_NAME[6]` = `"THE RIFF"` | The grid's own screen — the sequencer. UI slice A: what slice F shipped as ALGO's lens (`ui.riff_view`, since retired) is a page now; SEQ jumps here, the ALGO dial stops here, the record carries it |
+| **screen dial** | `EN_ALGO` in `input()` | The knob walks the seven screens, one detent a stop, wrapping; SETTINGS and the Bluetooth scan are its two exceptions |
 | **ONE LOUDER modal** | `ui.modal_until`, caption `"ONE LOUDER"`, art `past11.h` | The past-11 stone-collapse overlay |
 | **header** | `cv_begin(240, 28, …)` band, y 0–27 | Page name, wave, note, messages, CPU readout |
-| **body band** | `cv_begin(240, 212, …)` band, y 28–239 | Four macro bars + candle, or the settings list, or the lens, or the modal — plus the status strip along its foot (R6: the keys band retired, its 60 rows folded in here) |
+| **body band** | `cv_begin(240, 212, …)` band, y 28–239 | Four macro bars + candle, or the settings list, or the sequencer (`riff_screen` on page 7), or the modal — plus the status strip along its foot (R6: the keys band retired, its 60 rows folded in here) |
 | **status strip** | one `FONT_XS` row at body-band y 198 | `OCT ±n`, scale (`E4 PENTA`) or `FREE`, `MUTE`, `PINCH`, last MIDI in (`<port> <hex>` — bytes only while the line has room), the volume number (red `11` past ten) |
 | **wave** | `set.wave`, `WAVE_NAME[]` = `RIFF, BOTTOM` | The two engine presets PRESET switches between |
 | **candle** | `candle.h` (`WAX_BITS`, `FLAME_BITS`) | The house volume meter, right side of the body band |
 | **grid / bar** | `riff[RIFF_STEPS]` (64 steps) | The riff sequencer's 64-step pattern |
 | **punch in/out** | `rec_in()` / `rec_out()`, `rec_run` | REC arming/disarming the recorder over the rolling grid |
-| **scale lock** | `set.locked`, `set.mode`, `set.tonic` | The key/mode no-wrong-note system (SEL / ENV / SELECT) |
+| **scale lock** | `set.locked`, `set.mode`, `set.tonic` | The key/mode no-wrong-note system. SEL toggles the lock, SELECT turns the key; the six-mode wheel lost its ENV tap with slice A and returns on slice B's held-HOME combo (script word `mode N` in between) |
 | **SMELL THE GLOVE / invert** | `set.glove`, values `NONE MORE BLACK` / `NONE MORE BRIGHT` | The 1-bit screen inversion (a COLOUR row since slice E) |
 | **SPONTANEOUS COMBUSTION** | `mutate()`, message `"COMBUSTION"` | LFO button: randomize all 20 macros |
 
@@ -57,8 +60,8 @@ every `B_*` and `EN_*` index has an explicit branch. Flagged in §8.)
 | 4 | **FILTER & DRIVE** (page 3) | `set.page == 3` | `EDIT` ×2 from home | same walk |
 | 5 | **ENV & LFO** (page 4) | `set.page == 4` | `EDIT` ×3 from home | same walk |
 | 6 | **RIFF & FX** (page 5) | `set.page == 5` | `EDIT` ×4 from home | `EDIT` wraps to page 1 |
-| 7 | **SETTINGS** (the band's page, page 6) | `set.page == NPAGE_SET` | `GLO` (light shows it's open) | `GLO` again (returns to page 1) |
-| 8 | **THE RIFF lens** | `ui.riff_view` | turn `ALGO` on any macro page | turn `ALGO` again; or `EDIT` / `HOME` / `GLO` (they close it rather than lie about the page under) |
+| 7 | **SETTINGS** (the band's page, page 6) | `set.page == NPAGE_SET` | `GLO` (light shows it's open); ALGO dial from page 5 or 7 | `GLO` again (returns to page 1); `HOME`; `EDIT` (→ page 1) |
+| 8 | **THE RIFF** (the sequencer, page 7) | `set.page == NPAGE_RIFF` | `SEQ` from anywhere; ALGO dial's seventh stop | the dial; `EDIT`/`HOME`; `GLO` (→ SETTINGS) |
 | 9 | **ONE LOUDER modal** | `ui.modal_until` | automatic: `MASTER` crosses 10.0 (once; rearms below 9.5) | ~980 ms animation, then the page it covered returns |
 
 Overlay **states** of the header (not separate screens):
@@ -117,13 +120,13 @@ Sections/actions per macro (`apply_macro`, page-major slot index):
 | `DELAY` | `P_DEL` | |
 | `REVERB` | `P_REV` | |
 
-### Other encoders (global, same on all five pages)
+### Other encoders
 
 | Encoder | Action | Sections |
 | --- | --- | --- |
-| `SELECT` | turns `set.tonic` ±1 mod 12 — the scale's key; header says `KEY <C..B>` | chromatic circle, 12 stops |
-| `ALGO` | toggles **THE RIFF lens** (`ui.riff_view ^= 1`), says `RIFF VIEW` / `RIFF BACK` | two-state |
-| `PRESET` | toggles **wave**: `RIFF` ↔ `BOTTOM`; runs `apply_preset()` — reseeds all 20 macros from `MP_RIFF`/`MP_BOTTOM`, sets `P_UNI` (1 for BOTTOM) and `P_GLIDE` (0.6/0.3) | two-state |
+| `SELECT` | turns `set.tonic` ±1 mod 12 — the scale's key; header says `KEY <C..B>` | chromatic circle, 12 stops. On page 6 it walks rows; on page 7 it walks the pattern (§4) |
+| `ALGO` | **the screen dial** (UI slice A): one detent, one screen — `1 AMP STACK → 2 OSCILLATORS → 3 FILTER & DRIVE → 4 ENV & LFO → 5 RIFF & FX → 6 SETTINGS → 7 THE RIFF`, wrapping; says `PAGE <name>` | exceptions: on SETTINGS it stays the row-turner (§3), and while `ui.looking` it's the Bluetooth device picker (§3, note 4) |
+| `PRESET` | toggles **wave**: `RIFF` ↔ `BOTTOM`; runs `apply_preset()` — reseeds all 20 macros from `MP_RIFF`/`MP_BOTTOM`, sets `P_UNI` (1 for BOTTOM) and `P_GLIDE` (0.6/0.3) | two-state (slice B turns this knob into the 64-stop patch walk) |
 
 ### Buttons on macro pages
 
@@ -133,12 +136,12 @@ Sections/actions per macro (`apply_macro`, page-major slot index):
 | `FX` | toggle palm mute (`set.mute`), re-applies `eff_cut` | lit while on; strip shows `MUTE` |
 | `ARP` | toggle pinch harmonic (`set.pinch`) — arms the squeal for the next strike | lit while on; strip shows `PINCH` |
 | `SEL` | toggle scale lock (`set.locked`) | lit while locked |
-| `ENV` | cycle scale mode: `PENTA → NAT MINOR → PHRYG DOM → HARM MIN → DORIAN → BLUES` (`NMODES 6`) | |
-| `SEQ` | cycle filter mode `fmode`: `LADDER → BAND → HIGH` (`P_FMODE = fmode/2`) | |
-| `EDIT` | walk page `1→2→3→4→5→1` (never into SETTINGS); closes the lens; **while held**, the header's wave line is replaced by the CPU readout (`CPU <pct>`, `+X<n>` dropped blocks, `@<MHz>`), redrawn every 250 ms | |
-| `HOME` | jump to page 1, close the lens | |
-| `GLO` | open SETTINGS (page 6), reset `ui.set_row = 0`, close the lens | lit while the page is up |
-| `LFO` | **SPONTANEOUS COMBUSTION** (`mutate()`): all 20 macros to random 0–11, `VOLUME` floored at 7, apply every page, shake 250 ms, say `COMBUSTION` | |
+| `ENV` | **jump → page 4 (ENV & LFO)** — UI slice A: the tap moves where the label points. The six-mode wheel it carried (`NMODES 6`) waits for slice B's held-HOME combo | |
+| `SEQ` | **jump → page 7 (THE RIFF)** — UI slice A. The filter mode (`fmode`: `LADDER → BAND → HIGH`, `P_FMODE = fmode/2`) it used to cycle is patch-worn until slice B's held-SEQ combo brings it back | |
+| `EDIT` | walk page `1→2→3→4→5→1` (never into 6 or 7 — the dial and the buttons own those); **while held**, the header's wave line is replaced by the CPU readout (`CPU <pct>`, `+X<n>` dropped blocks, `@<MHz>`), redrawn every 250 ms | |
+| `HOME` | jump to page 1 | |
+| `GLO` | open SETTINGS (page 6), reset `ui.set_row = 0`; again (or `HOME`, or `EDIT`) leaves it | lit while the page is up |
+| `LFO` | **SPONTANEOUS COMBUSTION** (`mutate()`): all 20 macros to random 0–11, `VOLUME` floored at 7, apply every page, shake 250 ms, say `COMBUSTION` (slice B moves this onto held `SEL` and makes this tap a page-4 jump; until then combustion keeps its only hand, so no commit loses it) | |
 | `PLAY` | start/stop the grid (`seq_toggle`): `SEQ STOP` / `SEQ <pattern name>` | |
 | `REC` | tap (acts on release): punch in (`REC IN`, starts the clock if stopped) / punch out (`REC OUT`); hold ≥1000 ms: `rec_clear()` — `REC CLEARED` | lit while armed (`rec_run`); dirty bit set by recording |
 | `SAVE` | copy live `riff[]`/`seq_pat`/`seq_kit_sel` into `set`, write `OBJ_SETTINGS`; `SAVED` / `SAVE FAILED` | lit while `set_dirty` |
@@ -182,27 +185,31 @@ the table's own violations (0 is the only pass).
 
 Buttons: `GLO` closes the page. `REC` tap = device-list action **only on the `BLUETOOTH` row**,
 otherwise the normal recorder. `PLAY` = tap tempo **only on the `TEMPO` row**, otherwise the
-needle. All other buttons keep their global macro-page actions.
+needle. `SEQ` still jumps to the sequencer from here, and the dial never leaves by `ALGO` —
+that knob belongs to the rows while the page is up. All other buttons keep their global actions.
 
 Bluetooth device sub-mode (`ui.looking`, `FM1B_BLE_CENTRAL` in `fm1.toml` = true):
 
 1. `REC` tap on the row → `BLE SCANNING`, `ui.looking = 1`.
 2. `ALGO` → `btdev_choose(pick ± detent)` — walks the found-device names in the row's value field.
-   While `ui.looking` is set, ALGO is the device picker **on any screen** — it cannot open the lens.
+   While `ui.looking` is set, ALGO is the device picker **on any screen** — the dial cannot turn.
 3. `REC` again → connect (`DEV …` / `btdev_word`); `REC` once more → let it go.
 4. **Code fact (verified in `app.c`):** `ui.looking` is cleared *only* by that second `REC` press
    (and at `app_host_reboot`). Walking off the row (`SELECT`), closing the page (`GLO`), or going
    `HOME` does **not** stop the scan — despite PLAN.md's slice-E note claiming "leaving the BT row
    mid-scan stops the scan". PLAN corrected 2026-12-14; the leave-stops-scan behavior is an R6
-   to-do. Also: while looking, `ALGO` is hijacked into the device picker on **every** screen, so the
-   riff lens can't be opened until the scan ends.
+   to-do (slice C folds it in). Also: while looking, `ALGO` is hijacked into the device picker on
+   **every** screen, so the screen dial is dead until the scan ends.
 
 ---
 
-## 4. THE RIFF lens (grid's own screen, `ui.riff_view`, drawn by `riff_screen`)
+## 4. THE RIFF page (grid's own screen, page 7, drawn by `riff_screen`)
 
-Opened over any macro page 1–5 by turning `ALGO`; never shown over SETTINGS (`GLO` clears it).
-`set.page` does not move — the record never learns about it; it dies at power (`app_host_reboot`).
+The sequencer's picture as a real page now (UI slice A: what slice F shipped as ALGO's lens
+`ui.riff_view`, retired). `SEQ` jumps here from any screen; the ALGO dial's seventh stop lands
+here; `set.page == NPAGE_RIFF` is the truth, so the record carries it (SPN4, the page bound
+widened 6→7 — an old unit resets once on such a record, the same paid family) and it returns at
+power if it was saved. Leaving: the dial, `EDIT` (→ page 1), `HOME`, or `GLO` (→ SETTINGS).
 
 Layout (body band): 64 step-columns 3 px wide in a 30-semitone window at 3 px/row (grown from
 slice A's 24×2 when the keys band retired) fitted to the bar's reach · the kit tombstone art
@@ -219,18 +226,20 @@ ink at `fg`.
 Info column texts: `KIT <name>` · `DRUMS <name>` · `TEMPO <bpm>` · `REC IN` (when armed, hi color)
 or `BAR n/4` (when running).
 
-Controls while the lens is up:
+Controls on this page:
 
 | Control | Action |
 | --- | --- |
-| `ALGO` (turn) | closes the lens (`RIFF BACK`) |
-| `K1..K4` | still turn the macros of the page underneath (e.g. `CUTOFF` clamps 0–11 through the lens) |
-| `SELECT` / `PRESET` | unchanged (tonic / wave) |
-| `EDIT` / `HOME` / `GLO` | move the page and close the lens |
-| `PLAY`, `REC`, `SAVE`, `FX`, `ARP`, `SEL`, `ENV`, `SEQ`, `LFO`, `OCT±` | unchanged globals |
+| `ALGO` (turn) | the screen dial — leaves by one stop either way (`6 SETTINGS ← → 1 AMP STACK`, wrapping) |
+| `K1..K4` | wear **page 5's four** — `TEMPO, CHORUS, DELAY, REVERB`, the same `mp[4][0..3]` slots, so THE RIFF and RIFF & FX always agree (a detent here moves the clock under the grid) |
+| `SELECT` | walks the drum pattern ±1 mod `DRUMS_N` (`NONE / PUNK / GALLOP / D-BEAT`), says `DRUMS <name>` — the live name: it answers by ear whatever the kit face is (D7's silence). The kit stays on its SETTINGS row |
+| `PRESET` | unchanged global: still toggles the wave |
+| `EDIT` / `HOME` | to page 1 (`EDIT` never walks through 6/7 from the macro pages; from here it means home) |
+| `GLO` | to SETTINGS (page 6) |
+| `PLAY`, `REC`, `SAVE`, `FX`, `ARP`, `SEL`, `ENV`, `LFO`, `OCT±` | unchanged globals |
 
-Note: the lens is **read-only** — no knob edits grid steps here; writing the bar is the recorder's
-(`REC`) or the computer's (`riff` script word / settings file).
+Note: the screen is **read-only for the grid** — no knob edits steps here; writing the bar is the
+recorder's (`REC`) or the computer's (`riff` script word / settings file).
 
 ---
 
@@ -256,7 +265,7 @@ Note: the lens is **read-only** — no knob edits grid steps here; writing the b
 
 ## 7. Persistent zones (drawn under every body-band screen)
 
-**Header (y 0–27):** left = page name (`PAGE_NAME[set.page-1]`, or `THE RIFF` under the lens) with
+**Header (y 0–27):** left = page name (`PAGE_NAME[set.page-1]`; page 7's name is `THE RIFF`) with
 `WAVE_NAME` under it; right = held note (`note_name`); red `11` past ten; message overlay
 (`app_say`) replaces it for 1300 ms; `CPU …` replaces the wave line while `EDIT` is held.
 
@@ -277,7 +286,7 @@ right-pinned `<pct>%` (or red `11` past ten). The 27 keys are no longer mirrored
 | Non-functional macros under SETTINGS | K1–K4 lose their per-page macro identities there (they become row-turners) — listed, not omitted, because that mapping *is* their function on that screen. |
 | `CLEAR RIFF` row | intentional inert row ("turns nothing; it says HOLD REC") — kept in §3 with its flag. |
 | Swing / gate | `seq_swung` / `seq_gated` exist and are scripted (`swing N`, `gate N` host commands, verified in `app.c`) but have **no panel control yet** — planned UI, currently inaccessible from the hardware. Registered in PLAN.md ("Still in R5" and the R6 debts list): a knob or row in R6, or named computer-only in the manual. |
-| BT scan leak (§3 item 4) | Confirmed 2026-12-14: `ui.looking` survives leaving the BLUETOOTH row / closing GLO; only a second `REC` (or power-off) ends it. PLAN.md's slice-E note has been corrected; the fix (stop the scan on leave) is an R6 to-do. While looking, `ALGO` is the device picker on every screen, so the riff lens can't open until the scan ends — also R6's to weigh. |
+| BT scan leak (§3 item 4) | Confirmed 2026-12-14: `ui.looking` survives leaving the BLUETOOTH row / closing GLO; only a second `REC` (or power-off) ends it. PLAN.md's slice-E note has been corrected; the fix (stop the scan on leave, and confine the ALGO hijack to the BLUETOOTH row) is an R6 to-do (slice C). While looking, `ALGO` is the device picker on every screen, so the screen dial is dead until the scan ends. |
 | MIDI-learn, patch store ("The Setlist") | The **factory** half built with R6 slice A (2026-12-14): 64 `const` rows, the PATCH row, SPN4. The **user** bank (OBJ_PATCH, CRC32, SAVE TO) is still R6 slice B. MIDI learn stays **declined for R6** by `docs/plan-drafts/R6-C-MIDI.md` (fixed CC 20..39 map ships; learn is R7's to want). |
 | Web emulator page (R7) | hosts this same firmware UI; its chrome (font, red-glow frame, keyboard hints) is fork-local page styling, not a firmware screen. |
 
@@ -285,11 +294,13 @@ right-pinned `<pct>%` (or red `11` past ten). The 27 keys are no longer mirrored
 
 When changing the UI, update this file at the named anchor:
 
-- Screen set / page names → `PAGE_NAME`, `NPAGES`, `NPAGE_SET` (app.c)
+- Screen set / page names → `PAGE_NAME`, `NPAGES`, `NPAGE_SET`, `NPAGE_RIFF` (app.c)
+- Screen dial (ALGO) / row-turn / lens → the `input()` encoder loop (`EN_ALGO`, `EN_SELECT`, `EN_PRESET`)
+- THE RIFF page drawing → `riff_screen` (page 7, reached by `set.page == NPAGE_RIFF`)
 - Macro names and mappings → `MAC_NAME`, `apply_macro`
 - Setting rows → `SET_NAME`, `NSET`, `settings_value`, `settings_turn`
 - Button behavior → `input()` button loop (`B_*`) · encoder behavior → `input()` encoder loop (`EN_*`)
-- Lens drawing/texts → `riff_screen` · modal → `app_frame` past-11 block, `past11.h`
+- Modal → `app_frame` past-11 block, `past11.h`
 - Header/status-strip texts → `draw()`
-- Screenshots → `tests/screens.txt` emits 8: `screen-ready/playing/settings/rec/page6/patch/riff/riff-run.png`. The manual links 6 of them (all but `rec` and `riff-run`, kept as suite evidence); `docs/img/` holds the linked set plus `riff-run` from slice F. Re-shoot with `spinal-synth_host tests/screens.txt`, then copy the manual's set to `docs/img/`
+- Screenshots → `tests/screens.txt` emits 8: `screen-ready/playing/settings/rec/page6/patch/riff/riff-run.png`. The manual links 6 of them (all but `rec` and `riff-run`, kept as suite evidence); `docs/img/` holds the linked set plus `riff-run` from slice F. `screen-riff`/`screen-riff-run` are now page 7 (`SEQ`, not the retired ALGO lens). Re-shoot with `spinal-synth_host tests/screens.txt`, then copy the manual's set to `docs/img/`
 - Spoken forms → `words.tsv`; user-facing prose → `docs/MANUAL.md`

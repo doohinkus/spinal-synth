@@ -228,18 +228,38 @@ expect cut 3
 spin K4 5
 wait 60
 expect drv 11
-tap SEQ
-wait 40
-expect fmode 1
-tap SEQ
-wait 40
-expect fmode 2
-tap SEQ
-wait 40
-expect fmode 0
 spin K2 9
 wait 60
 expect reso 11
+# UI slice A: SEQ goes where its label points — the sequencer's screen, page 7 — and the knob
+# it left behind is the screen dial now: seven stops, wrapping, SETTINGS the one exception (there
+# ALGO turns rows and never the page). The filter mode waits for slice B's held-SEQ combo;
+# until then patches wear their own.
+tap SEQ
+wait 40
+expect page 7
+said PAGE THE RIFF
+spin ALGO 1
+wait 40
+expect page 1
+spin ALGO -1
+wait 40
+expect page 7
+spin ALGO -1
+wait 40
+expect page 6
+spin ALGO 1
+wait 40
+expect page 6
+spin ALGO -1
+wait 40
+expect page 6
+tap HOME
+wait 40
+expect page 1
+spin ALGO 2
+wait 40
+expect page 3
 peakreset
 wav stack.wav
 key 7 down 127
@@ -347,8 +367,14 @@ expect glove 0
 tap GLO
 wait 60
 expect page 1
-# the mode wheel and the key wheel
+# UI slice A: ENV jumps to the envelopes' screen. The mode wheel it carried returns on slice B's
+# held-HOME combo; until then the script word stands where the tap was (the recorder section
+# below keeps needing NAT MINOR, and SELECT still turns the key: tonic 4 → 7).
 tap ENV
+wait 40
+expect page 4
+said PAGE ENV & LFO
+mode 1
 wait 40
 expect mode 1
 spin SELECT 3
@@ -399,7 +425,8 @@ expect modal 0
 # docs/plan-drafts/R5-B-RECORDER.md: REC in, the grid rolls from the top, and every strike
 # replaces only the step it lands in. Tempo down to 80 first (page 5's TEMPO to 0): a sixteenth is
 # then 187.5 ms, so the ~90 ms pick gate and the step edges sit far enough apart that every wait
-# below is arithmetic. The lock is G natural minor, OCT +1 (set by the wheels above): the base
+# below is arithmetic. The lock is G natural minor, OCT +1 (the key by the wheel above, the mode by
+# the script word since slice A took ENV's tap): the base
 # degree is G5 (MIDI 79) = 1, and 87 = Bb5 = degree 6. The boot riff's bar gets punched over.
 tap HOME
 wait 40
@@ -867,75 +894,104 @@ wait 60
 shot page6.png
 tap GLO
 wait 40
-# ---------------------------------------------------------- R5: the grid's screen ---
-# ALGO opens the bar as its own screen: a lens over whatever macro page is up, not a page of
-# the record's. The knobs under it are still the page's; the band's page keeps its ALGO to
-# itself (slice E); the walk closes it rather than lie; and power forgets it, cursor and all.
+# --------------------------------------------- R6 UI slice A: THE RIFF, page 7 ---
+# the lens grew up: the grid's screen is a page now — SEQ jumps to it from anywhere, ALGO dials
+# to its detent, and the record learns the walk only through SAVE, like every other page. The
+# knobs here wear the sequencer's own family (page 5's four), SELECT walks the drum pattern, and
+# the band's page keeps its ALGO to itself the same way it always did.
 riff 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1m 1 1 2 2 3 3 4 4 1 1 2 2 3 3 4 4 5r2 5r2 5 5 4r2 4r2 4 4 3 3 2 2 1^ . . .
-spin ALGO 1
+tap SEQ
 wait 60
-expect riffview 1
-said RIFF VIEW
+expect page 7
+said PAGE THE RIFF
 shot riff.png
-# under the lens the knobs are the page's own: FILTER & DRIVE's cutoff turns through the screen
-tap EDIT
-wait 30
-tap EDIT
+# SELECT here walks the pattern — the live name, the one that answers by ear whatever the kit
+# face is (D7's silence): GALLOP → D-BEAT and back
+expect seqpat 2
+spin SELECT 1
 wait 60
-expect page 3
-expect riffview 0
-spin ALGO 1
+said DRUMS D-BEAT
+expect seqpat 3
+spin SELECT -1
 wait 60
-expect riffview 1
-spin K1 -20
+expect seqpat 2
+# K1..K4 wear page 5's four: the same slots, so THE RIFF and RIFF & FX always agree. TEMPO is
+# the macro at 5 (bpm 155 after the row's tap-tempo detour); a detent here moves the clock.
+spin K1 1
 wait 60
-expect cut 0
-said CUTOFF 0
-spin K1 3
+said TEMPO 6
+expect tempo 170
+spin K1 -1
 wait 60
-expect cut 3
-said CUTOFF 3
-expect riffview 1
-# GLO's page is its own screen: there ALGO turns rows, and opening the page closes the lens
+expect tempo 155
+# GLO's page is its own screen: there ALGO turns rows, never the page (the ±1 flips the colour
+# and flips it back); and SEQ reaches the sequencer from the band's page like anywhere
 tap GLO
 wait 60
 expect page 6
-expect riffview 0
 spin ALGO 1
+wait 40
+expect page 6
+spin ALGO -1
+wait 40
+expect page 6
+tap SEQ
 wait 60
-expect riffview 0
+expect page 7
+# the dial stops on SETTINGS on the way down (−1 from the sequencer lands there), and there the
+# knob belongs to the rows again — turned twice, colour net-unchanged, page unmoved; HOME gets out
+spin ALGO -1
+wait 40
+expect page 6
+spin ALGO 1
+wait 40
+expect page 6
+spin ALGO -1
+wait 40
+expect page 6
+tap HOME
+wait 40
+expect page 1
+# EDIT never walks into 6 or 7: from the sequencer it goes home
+tap SEQ
+wait 60
+expect page 7
+tap EDIT
+wait 60
+expect page 1
+# the page over a rolling clock: the cursor is the beat and the screen ticks with it (host time
+# proves the redraws land: no assertion can see a stripe, but the suite would say so if a
+# step-edge redraw starved anything)
+seq start
+wait 60
+tap SEQ
+wait 400
+expect seq 1
+expect page 7
+shot riff-run.png
+seq stop
+# the page rides the record like any other now: SAVE keeps it, power returns it — and an
+# unsaved walk is power's to forget. The last three lines hand the suite a clean page 1, saved.
+tap SAVE
+wait 60
+reboot
+wait 600
+expect page 7
+tap HOME
+wait 60
+expect page 1
+reboot
+wait 600
+expect page 7
+tap GLO
+wait 60
+expect page 6
 tap GLO
 wait 60
 expect page 1
-# the walk and HOME close the lens rather than lie about the page underneath
-spin ALGO 1
+tap SAVE
 wait 60
-tap EDIT
-wait 60
-expect riffview 0
-expect page 2
-# and again shuts it
-spin ALGO 1
-wait 60
-spin ALGO -1
-wait 60
-expect riffview 0
-said RIFF BACK
-# the lens over a rolling clock: the cursor is the beat and the screen ticks with it (host time
-# proves the redraws land: no assertion can see a stripe, but the suite would say so if a
-# step-edge redraw starved anything). The lens is RAM's: the reboot below forgets it.
-seq start
-spin ALGO 1
-wait 400
-expect seq 1
-expect riffview 1
-shot riff-run.png
-seq stop
-tap HOME
-wait 60
-reboot
-wait 400
-expect riffview 0
+expect dirty 0
 # ------------------------------------------------------ R6 slice A: the Setlist ---
 # 64 patches worn whole from the PATCH row: ±1 detents that wrap, the drum face coming with the
 # sound, the rows staying live overrides, the record keeping the number — and an old SPN3 record

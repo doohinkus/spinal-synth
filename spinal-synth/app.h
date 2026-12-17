@@ -14,6 +14,8 @@
 #define APP_TOUCH                        /* velocity and pressure from the keys (lib/touch.h) */
 #define APP_CPU_KHZ                      /* plat_cpu_khz(): the clock's own readback, for the gate's header line */
 #define APP_BTDEV                        /* Bluetooth MIDI devices (lib/btdev.h) */
+#define APP_REDRAW                       /* the mirror asks: paint the whole panel again (device/mirror.c, plat.h) */
+void app_redraw(void);
 #define APP_BLE_AT_BOOT (!template_ble_off())   /* Bluetooth at power-on: as the player left it (REC held) */
 int template_ble_off(void);
 

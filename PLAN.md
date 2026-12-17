@@ -40,7 +40,11 @@ Phase 0 is done (clean fm1-base fork, template renamed and building). Everything
 | 5. RIFF & FX | TEMPO (bpm, 80–245) | CHORUS | DELAY | REVERB |
 
 The table mirrors `MAC_NAME` in `app.c` — that is the source of truth; the full screen-by-screen audit,
-including what each turn does in the engine, lives in `spinal-synth/docs/UI.md` (synced 2026-12-14).
+including what each turn does in the engine, lives in `spinal-synth/docs/UI.md` (synced 2026-12-16).
+UI slice A (2026-12-16) grew the screens to seven around this table: **ALGO is the screen dial**
+(SETTINGS exempt — there it turns rows), **SEQ jumps to page 7 THE RIFF** (K1–K4 there wear page 5's
+four slots), **ENV jumps to page 4**; the held-button combos (SEL combustion, HOME mode, SEQ filter,
+FX wave) and the PRESET patch walk land with slice B — `docs/UI.md` §0–§4 is the transcript.
 
 ## Milestones
 
@@ -126,6 +130,37 @@ EDIT-held FX page is a placeholder for R4's RIFF & FX page; FX tap tempo at 140 
   device trigger), so the row answers by ear on any screen, grid dead or alive; whether a DRUMS turn
   auditions its first bar is decided at D's build. See `docs/plan-drafts/R6-D-DEBTS.md` D7.
 - **Slice E planned 2026-12-14: ship** — working paper `docs/plan-drafts/R6-E-SHIP.md` (what the A/B/C papers once called slice D — renumbered with these lines). MANUAL rewritten whole against `docs/UI.md`, not patched again; `site/landing.md` for the finished instrument; the ship table (sizes, CPU, audio) written once, from the unit; host→web→device builds → `SPINAL.fwsc`; the hardware pass by checklist — install only on the user's word for that specific write, publish likewise.
+- **Slice F — UI flow pass (control grammar), planned 2026-12-16 against the hardware screenshot
+  tour (`screenshots/`, 23 real-panel PNGs).** The complaints, from the panel up: buttons kept their
+  template-era FM labels but did unrelated things (ENV cycled the scale mode, SEQ cycled the filter,
+  LFO fired COMBUSTION on a bare thumb-hit, PRESET toggled a two-state wave, ALGO opened an overlay),
+  and paging was walk-only. The grammar now: **a tap jumps or toggles — nothing destructive rides a
+  bare tap; a held button + turned knob is a live effect; every displaced switch gets two homes (one
+  combo, one SETTINGS row)**. Decided: ALGO becomes the seven-stop screen dial (SETTINGS exempt —
+  there it turns rows); **THE RIFF stops being ALGO's lens and becomes page 7** (`NPAGE_RIFF`, record
+  stays SPN4, the page bound widens 6→7 — an old unit resets once on such a record, same paid
+  family); SEQ jumps to it, ENV jumps to page 4; combustion moves to **held SEL** (~700 ms dwell,
+  `COMBUSTION?` prompt, off LFO); the mode wheel to **held HOME + SELECT**, the filter mode to
+  **held SEQ + SELECT**, the wave to **held FX + PRESET** (by direction); **PRESET itself becomes the
+  64-stop patch walk** (shares `set.patch` with the row); ARP stays pinch — the arpeggiator is
+  deferred, its own design pass, so the label's promise is kept on paper until it ships.
+  - **Slice A landed 2026-12-16 (host, panel pending): the page model and the dial.** `NPAGE_RIFF`,
+    `PAGE_NAME[6] = "THE RIFF"`, `ui.riff_view` deleted (struct, reboot, host var, header branch) —
+    `riff_screen` is a body-band page now; ALGO dials 1–7 wrapping (the SETTINGS row-turn and the
+    `ui.looking` picker keep their priority); SEQ jumps to 7, ENV jumps to 4; on page 7 K1–K4 wear
+    page 5's four slots (TEMPO/CHORUS/DELAY/REVERB — the two screens always agree) and SELECT walks
+    the **pattern**, not the kit: D7's silence decided it — with DRUMS: NONE a kit turn answers
+    nothing, the groove is the knob that always speaks (open item closed by ear-reasoning, to be
+    confirmed on the panel per D5). ENV's mode tap is bridged by the `mode N` script word until B
+    lands the combo (same bridge `swing`/`gate` use); `FMODE_NAME` went with SEQ's old cycle and
+    returns with the combo. LFO keeps combustion this commit so no commit loses it — B moves it to
+    held SEL and makes LFO a page-4 jump. Host: 326 assertions green (was 312; dial wrap, SETTINGS
+    exception, page-7 knobs, the record carrying page 7 through SAVE+reboot and forgetting an
+    unsaved walk), screens green (riff shots re-cut as page 7), `riff_test` 60 untouched. Device
+    `AF9B6272`: image 277176 B, .data+.bss 80852 of 98304, pool 286680 of 344064, fwsc 616816 B,
+    wasm 108200 B — RAM and pool unchanged (the lens flag left, the dial took its bytes), and the
+    APP_REDRAW mirror hook rode in with this slice. Docs synced in the same commit:
+    `docs/UI.md` §0–§4/§7–§9, `words.tsv` (RIFF VIEW/BACK out, PAGE THE RIFF in).
 - Patch store objects alongside OBJ_SETTINGS/OBJ_PANEL/OBJ_BLE in `APP_STORE_MAP` (check flash offsets 0xFC000/0xDC000/0xDE000 for room); CRC32 per patch; 64 factory patches compiled in as seed data ("The Setlist": Goes To 11, Big Bottom, Stonehenge 18", Sex Farm Funk, Lick My Love Pump, Exploding Drummer, Hello Cleveland!, None More Black, …).
 - USB / TRS / BLE MIDI CC maps (the base already has the transports; only the maps are new).
 - Rewrite `spinal-synth/docs/MANUAL.md`, `site/landing.md`, `words.tsv`; device build → `SPINAL.fwsc`, install, hardware pass on a real FM-1.
