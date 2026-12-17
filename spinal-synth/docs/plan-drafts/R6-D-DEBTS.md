@@ -13,7 +13,23 @@ shipped: the rolling grid was invisible (D5, fixed), the keys band was dead weig
 and the kit rows don't answer by ear (D7). All code; D5/D6 landed 2026-12-14, D1–D4 and D7 remain.
 One hardware readout closes the slice (D4's numbers, and D7's audition on real sticks).
 
+> **Update 2026-12-16:** **D1 and D2 landed with UI slice C** (commits `c7bb0d5`/`338e02e`, panel-
+> verified on `1E8C0D83`) — the sections below keep their 2026-12-14 findings as written, each with
+> its landing note. Remaining in this paper: **D3** (dead fallbacks), **D4** (CPU cut 3), **D7**
+> (kit audition — partly answered by the Setlist re-arm and the pattern-on-SELECT call; the KIT-row
+> one-shot is still unbuilt). The scan-fact paragraphs also speak of "THE RIFF lens", retired the
+> same day by slice A of the same grammar pass.)
+
 ## D1 — The Bluetooth scan ends when the screen does
+
+**LANDED 2026-12-16 (UI slice C).** The fix took the invariant shape rather than the per-exit
+shape: `input()` ends `ui.looking` every frame it finds the cursor off the BLUETOOTH row or the
+page off SETTINGS (one condition, every exit covered — SELECT, GLO, HOME, EDIT, the dial, SEQ),
+the ALGO picker branch is separately scoped to the row as belt to the braces, and a connect in
+flight rides on — `btdev_page(0)` stops the looking only, the link is the platform's. Tested by a
+new `look` host expect (look, leave, gone; return, clean) and on the unit: `HOME` + `ALGO` with a
+scan just abandoned said `PAGE OSCILLATORS` — the dial, unfettered for the first time. The
+finding below stays as written on 2026-12-14; it describes the code that shipped until then.
 
 **The fact (verified in `app.c` 2026-12-14, and corrected in PLAN's slice E bullet):**
 `ui.looking` clears *only* on the second REC press (`ble_device_button`) or at
@@ -38,6 +54,14 @@ connecting + walking stays connecting (said `DEV`), and the second REC still let
 page-6 shots untouched (the row's value field returns to ON/OFF as it already was).
 
 ## D2 — Swing and gate get their rows
+
+**LANDED 2026-12-16 (UI slice C).** The rows joined as `SWING` (0–11) and `GATE` (1–11, the
+clock's floor) between FILTER and CLEAR RIFF — the page went twelve deep, which is what forced
+the window (eight visible, cursor-centred, tick column for position; ink for the panel to judge).
+The record wiring went in as decided below: `settings_apply` loads the two SPN4 bytes, `SAVE`
+copies them back, the `swing`/`gate` script words now dirty the record like `kit`/`drums` do, and
+a set→save→reboot→read round-trip proves it (plus the defaults boot `0/6` through the paid reset).
+Host 370→414 with these lines. What remains of this paper: D3, D4, D7.
 
 PLAN's "Still in R5" line: both live in the clock (`seq_swung`, `seq_gated`), both are script
 words, neither has a hand. The manual currently tells the truth ("test rig only") — D makes it
@@ -144,11 +168,15 @@ arm the recorder; glove, settings page, and the lens all survive it (it's a soun
 
 ## Verification (whole slice)
 
-Host suite green (312 as of slice A's landing; D1 adds ~6, D2 ~12, D7 a few `seqbeats` counts; D4's
-nulls ride the existing assertions), screens green
+Host suite green (312 as of slice A's landing; D1 was budgeted ~6, D2 ~12 — the pair landed
+inside UI slice C and took the suite to 414, spending the rest on the window's rows and proofs;
+D7's few `seqbeats` counts and D4's nulls still ride ahead), screens green
 with the re-shoots, `riff_test` 60 untouched, engbench reports the cut; device build reports size
-and RAM; one hardware session (user's word for the install, as always): scan leak dead, rows
-walkable on the real knob, and the D4 numbers read off the header — those numbers are the point.
+and RAM; one hardware session (user's word for the install, as always): scan leak dead — answered
+2026-12-16 on the unit (row value `BLUETOOTH ON` after leaving a live scan; `PAGE OSCILLATORS`
+under ALGO with the scan abandoned), rows
+walkable on the real knob — same session, and the D4 numbers read off the header — those numbers
+are what still closes this paper.
 
 ## Non-goals
 

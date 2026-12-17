@@ -14,8 +14,17 @@ Decisions graduate into `PLAN.md` (repo root) — this folder is working paper: 
 - `R6-C-MIDI.md` — CC in 20..39, paced CC out, the kit's ch10 out; program change/clock/learn
   declined with reasons.
 - `R6-D-DEBTS.md` — scan life, swing/gate rows, dead fallbacks, CPU cut 3, and what the hand found
-  on the panel: D5 (lens ink) and D6 (keys band retired) landed the same day, D7 (kit audition) added.
+  on the panel: D5 (lens ink) and D6 (keys band retired) landed 2026-12-14, D7 (kit audition)
+  added. **D1 and D2 landed 2026-12-16 with the UI flow pass's slice C**; D3, D4 and D7 remain.
 - `R6-E-SHIP.md` — ship: manual whole-rewrite, site, frozen numbers, hardware checklist.
+  **E1 (the manual) and most of E2 (site copy, hub description) landed 2026-12-16**, early and
+  against the paper's old shape; the ship table, release build, hardware pass and publish remain.
+- The UI flow pass (control grammar) had no paper of its own — it ran from the machine-wide plan
+  (`~/.opencode/plan/spinal-ui-flow.md`, retired once folded): slices A (page model, the screen
+  dial, THE RIFF page seven), B (the held-button combos, PRESET's Setlist walk) and C (the
+  windowed twelve-row SETTINGS, D1, D2) all **landed and panel-verified 2026-12-16**, with the
+  Setlist's never-drums re-arm between B and C. Decisions, the deferred arpeggiator, and the
+  hardware truths live in PLAN.md (R6, slice F) and `docs/UI.md`.
 
 Numbering: ship is **slice E**. Papers written before 2026-12-14's fold may call it "slice D" in
 old sentences; "R5 slice D" always means the sequencer's record slice, never this milestone's.

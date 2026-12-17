@@ -14,7 +14,25 @@ thing in every document, freezes the numbers, builds the release, and passes har
 standing hard rule in front: **no flash without the user's word for that specific install, in
 that turn.**
 
+> **Update 2026-12-16 — E1 has come due early, and E's premise moved.** The words landed ahead of
+> the schedule below: the UI flow pass (PLAN's R6 slice F) changed the control grammar to its
+> settled shape, so `docs/MANUAL.md` was **rewritten whole** against `docs/UI.md` (commit
+> `bf78ed4`) and the six linked shots re-shot into `docs/img/`; `site/landing.md` and fm1.toml's
+> hub description were trued in the same sweep. E1's section list below is now history — where it
+> differs from the shipped manual, the manual wins (the page came twelve rows in an eight-row
+> window, not "nine rows"; PATCH is 64 stops until R6 slice B's bank lands, so the manual says
+> sixty-four, not 72). **What E still owes is everything downstream of words:** the ship table
+> (sizes/CPU/audio written once, from the unit — D4's numbers belong in it), the release build
+> (`--release X.Y` → versioned identity; note fm1.toml's description edit already re-ids a plain
+> build), the hardware pass by checklist, and publish — the last an externally-visible action on
+> the user's explicit word. The premise "the instrument is finished by slice D" also moved: D3
+> (dead fallbacks), D4 (CPU cut 3) and D7 (kit audition) are open debts, and the arpeggiator
+> stays deferred by decision — E ships what exists, or waits for the debts, at the user's call.
+
 ## E1 — `docs/MANUAL.md`, rewritten whole (not patched)
+
+**Landed 2026-12-16** (`bf78ed4`) — the text below describes the pre-rewrite manual; the file
+today is the rewrite it predicted.
 
 Today's manual (171 lines) grew by accretion through R4/R5: every slice stapled its section on,
 and its own intro admits "this manual is still growing." Ship rewrites it start to finish against
@@ -61,6 +79,9 @@ plus `screen-page6` re-taken with nine rows). The manual links its images from `
 does today; old R4-era shots get replaced, not kept as history — git keeps history.
 
 ## E2 — The site (`site/landing.md` → make_site → publish)
+
+**Partly landed 2026-12-16:** the landing copy and fm1.toml's description were rewritten for the
+finished instrument (`bf78ed4`); `make_site`, the eyeball-server, and publish have not run.
 
 `tools/make_site.py` reads `site/landing.md` and fm1.toml's site fields (`tagline`, `install`,
 `site`, `screenshot = docs/img/screen-playing.png`). E2 rewrites the landing copy for the finished
