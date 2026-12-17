@@ -180,6 +180,17 @@ EDIT-held FX page is a placeholder for R4's RIFF & FX page; FX tap tempo at 140 
     .data+.bss **80916** (+64 — the hold bookkeeping, as designed), pool 286680 unchanged, wasm
     109181 B. UI.md's glossary, §2 (button rows + the combo table), §3/§4's PRESET lines;
     words.tsv the two new sayings.
+  - **Slice B's hardware truth, from the unit itself (`E321F3F5`, installed with the user's word):**
+    the boot was clean (`no crash recorded`, `sound back: ready`) and the reader said `OCTAVE +0.
+    WAVE RIFF`. Held SEL dwelled the whole story in order — `COMBUSTION?`, then `COMBUSTION`, and
+    the release said no `SCALE`: the lock stayed put under the fire. The three knob-combos spoke
+    from the panel (`FILTER BAND → LADDER`, `MODE PHRYG DOM`, `WAVE BOTTOM → RIFF` by direction),
+    and not one release leaked its swallowed tap — no stray `PAGE THE RIFF`, no `MUTE ON`, no jump
+    under held HOME. Quick taps kept their meaning: `PRESET 1/−1` said `BIG BOTTOM`/`THE RIFF` (the
+    wave following the patch), `LFO` jumped to `ENV & LFO` with no combustion at all, `SEL` toggled
+    clean with the mode it guards. The unit is back on page 1 with **nothing saved** — every turn
+    this pass was RAM's, power returns the record's truth. The 700 ms dwell and the release-action
+    latency both read invisible at script pace; a player's own tempo is the last judge of the dwell.
 - Patch store objects alongside OBJ_SETTINGS/OBJ_PANEL/OBJ_BLE in `APP_STORE_MAP` (check flash offsets 0xFC000/0xDC000/0xDE000 for room); CRC32 per patch; 64 factory patches compiled in as seed data ("The Setlist": Goes To 11, Big Bottom, Stonehenge 18", Sex Farm Funk, Lick My Love Pump, Exploding Drummer, Hello Cleveland!, None More Black, …).
 - USB / TRS / BLE MIDI CC maps (the base already has the transports; only the maps are new).
 - Rewrite `spinal-synth/docs/MANUAL.md`, `site/landing.md`, `words.tsv`; device build → `SPINAL.fwsc`, install, hardware pass on a real FM-1.
