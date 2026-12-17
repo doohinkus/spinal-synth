@@ -22,6 +22,7 @@ expect dirty 1
 turn PRESET 1
 wait 30
 expect wave 1
+expect patch 1
 turn K3 3
 wait 300
 expect turns5 3
@@ -61,9 +62,10 @@ key 9 up
 key 7 up
 wait 500
 expect live 0
-turn PRESET 1
+turn PRESET -1
 wait 60
 expect uni 0
+expect patch 0
 # RIFF: six poly voices at once (chord keys share tones through the lock, the pool holds at six)
 key 0 down
 key 2 down
@@ -367,24 +369,52 @@ expect glove 0
 tap GLO
 wait 60
 expect page 1
-# UI slice A: ENV jumps to the envelopes' screen. The mode wheel it carried returns on slice B's
-# held-HOME combo; until then the script word stands where the tap was (the recorder section
-# below keeps needing NAT MINOR, and SELECT still turns the key: tonic 4 → 7).
+# UI slice A/B: ENV jumps to the envelopes' screen. The mode wheel it carried rides held HOME —
+# six stops, and the swallowed release says proof: the HOME under the combo does not also jump
+# (the recorder section below keeps needing NAT MINOR). SELECT still turns the key plain: 4 → 7.
 tap ENV
 wait 40
 expect page 4
 said PAGE ENV & LFO
-mode 1
-wait 40
+press HOME
+turn SELECT 1
+wait 60
 expect mode 1
+said MODE NAT MINOR
+release HOME
+wait 60
+expect page 4
+unsaid PAGE AMP STACK
 spin SELECT 3
 wait 40
 expect tonic 7
-# SPONTANEOUS COMBUSTION: every dial somewhere metal, the screen admits it
+# SPONTANEOUS COMBUSTION, off the thumb-hit and onto the dwell: held SEL asks first (the header
+# says the word, not the do), fires at seven-tenths with the shake, and lets go WITHOUT also
+# flipping the lock its hold displaced. LFO, emptied of the deed, jumps like its label promises.
+# The quick taps after are the lock's own: down, up — the button still speaks when nothing dwells.
 tap LFO
-wait 80
+wait 60
+expect page 4
+said PAGE ENV & LFO
+press SEL
+wait 350
+said COMBUSTION?
+expect lock 1
+wait 450
 said COMBUSTION
 shot combust.png
+release SEL
+wait 60
+expect lock 1
+unsaid SCALE
+tap SEL
+wait 60
+expect lock 0
+said SCALE OFF
+tap SEL
+wait 60
+expect lock 1
+said SCALE NAT MINOR
 tap HOME
 wait 40
 expect page 1
@@ -421,12 +451,65 @@ expect modal 1
 master 2000
 wait 1100
 expect modal 0
+# ---------------------------------------------------- R6 UI slice B: the combos ---
+# a held button turns one knob into a live effect, and the hold swallows its own tap. Held SEQ
+# + SELECT walks the filter (three stops, wrapping) without jumping to the sequencer on release;
+# held FX + PRESET sets the wave BY DIRECTION (up BOTTOM, down RIFF, not a per-detent flip)
+# without also ducking on release, macros and patch left alone.
+press SEQ
+turn SELECT 1
+wait 60
+expect fmode 1
+said FILTER BAND
+turn SELECT 1
+wait 60
+expect fmode 2
+said FILTER HIGH
+turn SELECT 1
+wait 60
+expect fmode 0
+said FILTER LADDER
+release SEQ
+wait 60
+expect page 1
+unsaid PAGE THE RIFF
+# and one detent the other way from ladder wraps to high (three stops, both directions)
+press SEQ
+turn SELECT -1
+wait 60
+expect fmode 2
+said FILTER HIGH
+turn SELECT 1
+wait 60
+expect fmode 0
+said FILTER LADDER
+# back to the ladder the later level tests measure through
+release SEQ
+wait 60
+press FX
+expect mute 0                    # nothing happens on the press; FX waits for the release
+turn PRESET 2
+wait 60
+expect wave 1
+said WAVE BOTTOM
+expect patch 0                   # the combo sets the wave; it does NOT reload the patch
+turn PRESET -3
+wait 60
+expect wave 0
+said WAVE RIFF
+release FX
+wait 60
+expect mute 0
+unsaid MUTE ON
+# the two modifier wheels agree with the buttons under them: a plain HOME + SELECT is still the
+# key, a plain PRESET is still the Setlist walk (verified in the R6 section) — and held HOME +
+# SELECT is the mode, tested up in the wheels section.
 # ------------------------------------------------------------- R5 the recorder (slice B)
 # docs/plan-drafts/R5-B-RECORDER.md: REC in, the grid rolls from the top, and every strike
 # replaces only the step it lands in. Tempo down to 80 first (page 5's TEMPO to 0): a sixteenth is
 # then 187.5 ms, so the ~90 ms pick gate and the step edges sit far enough apart that every wait
-# below is arithmetic. The lock is G natural minor, OCT +1 (the key by the wheel above, the mode by
-# the script word since slice A took ENV's tap): the base
+# below is arithmetic. The lock is G natural minor, OCT +1 (the key by the wheel above, the mode
+# by the held-HOME combo since slice B): the base
 # degree is G5 (MIDI 79) = 1, and 87 = Bb5 = degree 6. The boot riff's bar gets punched over.
 tap HOME
 wait 40
@@ -1061,15 +1144,33 @@ expect patch 55
 expect mac0 11
 expect mac8 11
 expect mac16 11
-# PRESET still walks the two home faces from any patch, and the number agrees with it
+# UI slice B: PRESET is the Setlist walk itself — every face in table order, the number agreeing
+# with the row throughout, and wrapping at both ends (72 stops when the user bank lands).
+patch 63
+wait 60
 turn PRESET 1
 wait 60
-expect wave 1
-expect patch 1
-turn PRESET 1
-wait 60
-expect wave 0
 expect patch 0
+expect wave 0
+said PATCH THE RIFF
+turn PRESET -1
+wait 60
+expect patch 63
+said PATCH ENCORE
+patch 0
+wait 60
+turn PRESET 1
+wait 60
+expect patch 1
+expect wave 1
+expect uni 1
+said PATCH BIG BOTTOM
+turn PRESET -1
+wait 60
+expect patch 0
+expect wave 0
+# patches 0/1 are still exactly the two faces the instrument came with — the agreement slice A
+# proved between the row and the knob now holds across the whole 64
 # the table answers for itself: named, in range, unique
 expect patchbad 0
 # the old record is refused: SPN3's 144 bytes fail the size gate, and the defaults come back whole

@@ -9,7 +9,9 @@ Verified against: `app.c` (UI section from `/* ----- UI ----- */`), `app.h`,
 Date: 2026-12-13; docs sync 2026-12-14 (host suite re-run green: 312 assertions, exit clean —
 slice A's Setlist, D5's lens ink, and the keys band's retirement all folded in below).
 Docs sync 2026-12-16 (**UI slice A: the control grammar pass begins** — the lens became page 7,
-ALGO became the screen dial, SEQ/ENV jump where their labels point; host suite green at 326).
+ALGO became the screen dial, SEQ/ENV jump where their labels point; **slice B: the combo grammar**
+— held SEL fires combustion behind a `COMBUSTION?` ask, held HOME/SEQ turn SELECT for mode/filter,
+held FX turns PRESET for the wave, and PRESET itself walks the 64-patch Setlist; host 368 green).
 
 > **Resolved 2026-12-14:** `PLAN.md`'s "Encoder map (5 pages)" table has been corrected to match
 > `MAC_NAME` in `app.c` (pages 4 and 5 were stale). `MAC_NAME` remains the source of truth; the two
@@ -26,17 +28,18 @@ ALGO became the screen dial, SEQ/ENV jump where their labels point; host suite g
 | **setting row** | `ui.set_row`, `SET_NAME[]` = `COLOUR, BLUETOOTH, TEMPO, KIT, DRUMS, PATCH, CLEAR RIFF` | A line on the band's page |
 | **THE RIFF page** | `set.page == NPAGE_RIFF` (7), `PAGE_NAME[6]` = `"THE RIFF"` | The grid's own screen — the sequencer. UI slice A: what slice F shipped as ALGO's lens (`ui.riff_view`, since retired) is a page now; SEQ jumps here, the ALGO dial stops here, the record carries it |
 | **screen dial** | `EN_ALGO` in `input()` | The knob walks the seven screens, one detent a stop, wrapping; SETTINGS and the Bluetooth scan are its two exceptions |
+| **combo (held button + knob)** | `ui.hold_t[]`, `ui.hold_acted` in `input()` | UI slice B: SEL / HOME / FX / SEQ act on **release** (REC's rule generalized); held, HOME + SELECT walks the mode, SEQ + SELECT the filter, FX + PRESET the wave by direction; a hold that did something **swallows its tap** |
 | **ONE LOUDER modal** | `ui.modal_until`, caption `"ONE LOUDER"`, art `past11.h` | The past-11 stone-collapse overlay |
 | **header** | `cv_begin(240, 28, …)` band, y 0–27 | Page name, wave, note, messages, CPU readout |
 | **body band** | `cv_begin(240, 212, …)` band, y 28–239 | Four macro bars + candle, or the settings list, or the sequencer (`riff_screen` on page 7), or the modal — plus the status strip along its foot (R6: the keys band retired, its 60 rows folded in here) |
 | **status strip** | one `FONT_XS` row at body-band y 198 | `OCT ±n`, scale (`E4 PENTA`) or `FREE`, `MUTE`, `PINCH`, last MIDI in (`<port> <hex>` — bytes only while the line has room), the volume number (red `11` past ten) |
-| **wave** | `set.wave`, `WAVE_NAME[]` = `RIFF, BOTTOM` | The two engine presets PRESET switches between |
+| **wave** | `set.wave`, `WAVE_NAME[]` = `RIFF, BOTTOM` | The two engine faces — worn by patches (0/1 are the seeds), switched live by held `FX` + `PRESET` |
 | **candle** | `candle.h` (`WAX_BITS`, `FLAME_BITS`) | The house volume meter, right side of the body band |
 | **grid / bar** | `riff[RIFF_STEPS]` (64 steps) | The riff sequencer's 64-step pattern |
 | **punch in/out** | `rec_in()` / `rec_out()`, `rec_run` | REC arming/disarming the recorder over the rolling grid |
-| **scale lock** | `set.locked`, `set.mode`, `set.tonic` | The key/mode no-wrong-note system. SEL toggles the lock, SELECT turns the key; the six-mode wheel lost its ENV tap with slice A and returns on slice B's held-HOME combo (script word `mode N` in between) |
+| **scale lock** | `set.locked`, `set.mode`, `set.tonic` | The key/mode no-wrong-note system. SEL toggles the lock (tap, on release), SELECT turns the key, held HOME + SELECT walks the six modes |
 | **SMELL THE GLOVE / invert** | `set.glove`, values `NONE MORE BLACK` / `NONE MORE BRIGHT` | The 1-bit screen inversion (a COLOUR row since slice E) |
-| **SPONTANEOUS COMBUSTION** | `mutate()`, message `"COMBUSTION"` | LFO button: randomize all 20 macros |
+| **SPONTANEOUS COMBUSTION** | `mutate()`, messages `"COMBUSTION?"` / `"COMBUSTION"` | Held `SEL`: the header asks ~300 ms in, the deed fires ~700 ms in (shake, VOLUME floor 7); the release does not also toggle the lock |
 
 Controls, named as `BTN_NAME` / `ENC_NAME` in `app.c` (order = `plat.h` enums `B_*`, `EN_*`):
 
@@ -126,26 +129,41 @@ Sections/actions per macro (`apply_macro`, page-major slot index):
 | --- | --- | --- |
 | `SELECT` | turns `set.tonic` ±1 mod 12 — the scale's key; header says `KEY <C..B>` | chromatic circle, 12 stops. On page 6 it walks rows; on page 7 it walks the pattern (§4) |
 | `ALGO` | **the screen dial** (UI slice A): one detent, one screen — `1 AMP STACK → 2 OSCILLATORS → 3 FILTER & DRIVE → 4 ENV & LFO → 5 RIFF & FX → 6 SETTINGS → 7 THE RIFF`, wrapping; says `PAGE <name>` | exceptions: on SETTINGS it stays the row-turner (§3), and while `ui.looking` it's the Bluetooth device picker (§3, note 4) |
-| `PRESET` | toggles **wave**: `RIFF` ↔ `BOTTOM`; runs `apply_preset()` — reseeds all 20 macros from `MP_RIFF`/`MP_BOTTOM`, sets `P_UNI` (1 for BOTTOM) and `P_GLIDE` (0.6/0.3) | two-state (slice B turns this knob into the 64-stop patch walk) |
+| `PRESET` | **the Setlist walk** (UI slice B): `set.patch` ±1 mod 64, wrapping, each stop a full `patch_load` — says `PATCH <name>`; the same number the PATCH row wears | 64 stops (72 when the user bank lands); the wave toggle this knob held since the template rides held `FX` + this knob now |
 
 ### Buttons on macro pages
 
 | Button | Action | Notes / LED |
 | --- | --- | --- |
 | `OCT-` / `OCT+` | `octave_step(±1)`, clamped **−2 … +2**; kills held notes first; header/strip show `OCT ±n` | |
-| `FX` | toggle palm mute (`set.mute`), re-applies `eff_cut` | lit while on; strip shows `MUTE` |
+| `FX` | **tap (on release):** toggle palm mute (`set.mute`), re-applies `eff_cut`; **held + PRESET:** the wave by direction | lit while on; strip shows `MUTE` |
 | `ARP` | toggle pinch harmonic (`set.pinch`) — arms the squeal for the next strike | lit while on; strip shows `PINCH` |
-| `SEL` | toggle scale lock (`set.locked`) | lit while locked |
-| `ENV` | **jump → page 4 (ENV & LFO)** — UI slice A: the tap moves where the label points. The six-mode wheel it carried (`NMODES 6`) waits for slice B's held-HOME combo | |
-| `SEQ` | **jump → page 7 (THE RIFF)** — UI slice A. The filter mode (`fmode`: `LADDER → BAND → HIGH`, `P_FMODE = fmode/2`) it used to cycle is patch-worn until slice B's held-SEQ combo brings it back | |
+| `SEL` | **tap (on release):** toggle scale lock (`set.locked`); **held:** SPONTANEOUS COMBUSTION (see the combo table) | lit while locked |
+| `ENV` | **jump → page 4 (ENV & LFO)** (UI slice A) — acts on press, like `GLO`/`EDIT` | |
+| `SEQ` | **tap (on release): jump → page 7 (THE RIFF)**; **held + SELECT:** walk the filter `LADDER → BAND → HIGH` (`P_FMODE = fmode/2`, wrapping), says `FILTER <name>` — the live override of what patches wear | UI slice B |
 | `EDIT` | walk page `1→2→3→4→5→1` (never into 6 or 7 — the dial and the buttons own those); **while held**, the header's wave line is replaced by the CPU readout (`CPU <pct>`, `+X<n>` dropped blocks, `@<MHz>`), redrawn every 250 ms | |
-| `HOME` | jump to page 1 | |
+| `HOME` | **tap (on release): jump → page 1**; **held + SELECT:** walk the scale mode, six stops wrapping, says `MODE <name>` | UI slice B |
 | `GLO` | open SETTINGS (page 6), reset `ui.set_row = 0`; again (or `HOME`, or `EDIT`) leaves it | lit while the page is up |
-| `LFO` | **SPONTANEOUS COMBUSTION** (`mutate()`): all 20 macros to random 0–11, `VOLUME` floored at 7, apply every page, shake 250 ms, say `COMBUSTION` (slice B moves this onto held `SEL` and makes this tap a page-4 jump; until then combustion keeps its only hand, so no commit loses it) | |
+| `LFO` | **jump → page 4** (UI slice B): the tap joins ENV's on the envelope screen. Its old job, **SPONTANEOUS COMBUSTION** (`mutate()`: all 20 macros to random 0–11, `VOLUME` floored at 7, apply every page, shake 250 ms, say `COMBUSTION`), now waits in held `SEL` — off a bare thumb-hit | |
 | `PLAY` | start/stop the grid (`seq_toggle`): `SEQ STOP` / `SEQ <pattern name>` | |
 | `REC` | tap (acts on release): punch in (`REC IN`, starts the clock if stopped) / punch out (`REC OUT`); hold ≥1000 ms: `rec_clear()` — `REC CLEARED` | lit while armed (`rec_run`); dirty bit set by recording |
 | `SAVE` | copy live `riff[]`/`seq_pat`/`seq_kit_sel` into `set`, write `OBJ_SETTINGS`; `SAVED` / `SAVE FAILED` | lit while `set_dirty` |
 | `MASTER` (pot) | volume; drives the candle and `VOL` (`plat_master·100/4096`, or `11` in red past ten); crossing 3724/4096 (10.0) fires the ONE LOUDER modal once | rearm below 3538 (9.5) |
+
+### Held-button combos (UI slice B) — the grammar: a held button + turned knob is a live effect
+
+The four buttons with a hold job (`SEL, HOME, FX, SEQ`) act on **release**, REC's rule generalized:
+a hold that did something (combustion fired, a combo turned a knob — `ui.hold_acted`) **swallows the
+tap** it displaced. One modifier at a time: while two are held, the encoder branches answer in the
+order HOME, SEQ, FX. The other buttons still act on press (`ENV, LFO, GLO, EDIT, SAVE, PLAY, ARP,
+OCT±`); REC keeps its own press-time bookkeeping.
+
+| Hold | Knob | Effect | Says |
+| --- | --- | --- | --- |
+| `SEL` (dwell, no knob) | — | at `COMBUST_ASK_MS 300` the header asks; at `COMBUST_MS 700` `mutate()` fires mid-hold (the dwell length is the plan's open taste-call, for the hand) | `COMBUSTION?` → `COMBUSTION` |
+| `HOME` | `SELECT` | scale mode ±1 mod 6, wrapping (`set.mode`) | `MODE <name>` |
+| `SEQ` | `SELECT` | filter mode ±1 mod 3, wrapping (`fmode` → `P_FMODE`; RAM's live override — the record keeps no filter) | `FILTER <name>` |
+| `FX` | `PRESET` | wave **by direction**: up → BOTTOM, down → RIFF — not a per-detent flip; `patch_face()` pushes the unison's face, the macros and the patch number stay the band's | `WAVE <name>` |
 
 ---
 
@@ -173,13 +191,14 @@ Encoders on this page (priority order in `input()`):
 | --- | --- |
 | `SELECT` | walks the cursor `ui.set_row` ±1 mod `NSET` (7); says `ROW VALUE` |
 | `ALGO`, `K1..K4` | all four are equivalent: `settings_turn(detent)` — turns the row under the cursor. The per-page macro identities of K1–K4 are **inactive** on this screen |
-| `PRESET` | unchanged global: still toggles the wave |
+| `PRESET` | the Setlist walk here too (slice B): every detent loads the next patch — the same state the PATCH row reads and writes |
 
 PATCH (row 5) is R6 slice A's: `settings_value` answers `SETLIST[set.patch].name` (a `const patch_t
 SETLIST[NPATCH]` table of 24-byte rows — name, twenty macros, wave, fmode, kit, pattern); a turn
 runs `patch_load(i)` — wraps 0..63, seeds every macro, wears the patch's kit and pattern, `set_dirty`
 (the number rides the SPN4 record, 148 bytes now) — and says `PATCH <name>`. Patches 0/1 are exactly
-the two faces PRESET walks, so the knob and the row agree about home. `oldrec` (host script) forges
+the two faces the instrument came with, so slice B's PRESET walk passes through them in order,
+knob and row and record agreeing on the number. `oldrec` (host script) forges
 the old 144-byte SPN3 record so the size gate's refusal is tested, not asserted; `patchbad` counts
 the table's own violations (0 is the only pass).
 
@@ -233,7 +252,7 @@ Controls on this page:
 | `ALGO` (turn) | the screen dial — leaves by one stop either way (`6 SETTINGS ← → 1 AMP STACK`, wrapping) |
 | `K1..K4` | wear **page 5's four** — `TEMPO, CHORUS, DELAY, REVERB`, the same `mp[4][0..3]` slots, so THE RIFF and RIFF & FX always agree (a detent here moves the clock under the grid) |
 | `SELECT` | walks the drum pattern ±1 mod `DRUMS_N` (`NONE / PUNK / GALLOP / D-BEAT`), says `DRUMS <name>` — the live name: it answers by ear whatever the kit face is (D7's silence). The kit stays on its SETTINGS row |
-| `PRESET` | unchanged global: still toggles the wave |
+| `PRESET` | the Setlist walk (slice B) — as everywhere; held-`FX` still borrows it for the wave |
 | `EDIT` / `HOME` | to page 1 (`EDIT` never walks through 6/7 from the macro pages; from here it means home) |
 | `GLO` | to SETTINGS (page 6) |
 | `PLAY`, `REC`, `SAVE`, `FX`, `ARP`, `SEL`, `ENV`, `LFO`, `OCT±` | unchanged globals |

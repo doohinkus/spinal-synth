@@ -161,6 +161,25 @@ EDIT-held FX page is a placeholder for R4's RIFF & FX page; FX tap tempo at 140 
     wasm 108200 B — RAM and pool unchanged (the lens flag left, the dial took its bytes), and the
     APP_REDRAW mirror hook rode in with this slice. Docs synced in the same commit:
     `docs/UI.md` §0–§4/§7–§9, `words.tsv` (RIFF VIEW/BACK out, PAGE THE RIFF in).
+  - **Slice B landed 2026-12-16 (host; panel pending): the combo grammar.** The plan's rule —
+    *nothing destructive rides a bare tap* — now holds: **SEL/HOME/FX/SEQ act on release** (REC's
+    rule generalized: `ui.hold_t[]`, `ui.hold_acted`, one modifier at a time in the order HOME,
+    SEQ, FX), and a hold that did something swallows its tap. **Combustion lives in held SEL**:
+    the header asks `COMBUSTION?` at 300 ms, `mutate()` fires at 700 ms mid-hold (the dwell joins
+    the plan's on-hand taste list against REC's second), and the release does not also flip the
+    lock. Combos: **held HOME + SELECT** = the six modes; **held SEQ + SELECT** = the filter
+    (`FMODE_NAME` back, three stops wrapping, RAM's live override — `fmode` rides no record);
+    **held FX + PRESET** = the wave **by direction** (up BOTTOM, down RIFF, not a per-detent
+    flip; `patch_face()` for the unison's face, macros and patch number untouched — which retires
+    `apply_preset()`). **PRESET itself became the 64-stop Setlist walk** (every detent
+    `patch_load`, says the name, the PATCH row's own number; 72 when R6-B's user bank lands), and
+    **LFO emptied of combustion jumps to page 4** like its label. Host **368 green** (was 326;
+    +swallow proofs by `unsaid`, the dwell timeline, direction-not-flip, walk wraps, fmode back
+    to ladder before the level tests), screens green (playing shot now ducks with a tap, which is
+    when the mute lands), `riff_test` 60 untouched. Device `E321F3F5`: image 277576 B (+400),
+    .data+.bss **80916** (+64 — the hold bookkeeping, as designed), pool 286680 unchanged, wasm
+    109181 B. UI.md's glossary, §2 (button rows + the combo table), §3/§4's PRESET lines;
+    words.tsv the two new sayings.
 - Patch store objects alongside OBJ_SETTINGS/OBJ_PANEL/OBJ_BLE in `APP_STORE_MAP` (check flash offsets 0xFC000/0xDC000/0xDE000 for room); CRC32 per patch; 64 factory patches compiled in as seed data ("The Setlist": Goes To 11, Big Bottom, Stonehenge 18", Sex Farm Funk, Lick My Love Pump, Exploding Drummer, Hello Cleveland!, None More Black, …).
 - USB / TRS / BLE MIDI CC maps (the base already has the transports; only the maps are new).
 - Rewrite `spinal-synth/docs/MANUAL.md`, `site/landing.md`, `words.tsv`; device build → `SPINAL.fwsc`, install, hardware pass on a real FM-1.

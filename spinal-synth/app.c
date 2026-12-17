@@ -1,18 +1,18 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 Charles Vestal */
 /* Spinal Synth, R4: the engine plays the stack (dsp/engine.h); this is the hand and the screen —
- * the scale lock (SEL the key SELECT), one-finger power chords on the low keys, palm mute (FX)
- * and pinch harmonic (ARP), five pages of macros on K1..K4 (EDIT walks them, HOME returns), the
- * band's page (GLO: colour, Bluetooth, tempo, the kit's two names, the patch worn), SPONTANEOUS
- * COMBUSTION (LFO until slice B moves it onto held SEL),
+ * the scale lock (SEL the key SELECT, the modes under held HOME), one-finger power chords on the
+ * low keys, palm mute (FX, the wave under held FX + PRESET) and pinch harmonic (ARP), five pages
+ * of macros on K1..K4 (EDIT walks them, HOME returns), the band's page (GLO: colour, Bluetooth,
+ * tempo, the kit's two names, the patch worn), SPONTANEOUS COMBUSTION on held SEL —
  * the candle on the right going to eleven with the flame above the nine, and the filter mode
- * patched in (slice B re-homes it on a combo). MIDI in plays it, every note out goes to USB and
+ * under held SEQ. MIDI in plays it, every note out goes to USB and
  * Bluetooth. REC punches the hand into the grid, and held a second it clears the bar first; GLO opens
  * the band's page — the colour, Bluetooth with its device list, the tempo with a tap, the kit and
  * the pattern (slice E). UI slice A: ALGO is the screen dial (seven stops, SETTINGS its exception),
  * SEQ jumps to the grid's own screen — page 7, the lens grown up: the bar as sixty-four columns at
  * their notes' heights, the kit and its tombstone under it, the cursor the beat. SAVE keeps the
- * settings, OCT-/OCT+ the octave, PRESET RIFF/BOTTOM. Turn the pot past ten and the
+ * settings, OCT-/OCT+ the octave, PRESET walks the sixty-four. Turn the pot past ten and the
  * stones come down (past11.h). The keys are struck with velocity and pressure (lib/touch.h).
  * Hold EDIT and the header shows the render's own load: the CPU gate PLAN.md has owed since R1.
  * Part of the unity build (device/unity.c,
@@ -104,7 +104,7 @@ static int32_t map_note(uint32_t k)
 }
 
 /* R4 the macros: five pages of four, every one in steps of eleven. mp[page-1][slot]; apply_macro
- * pushes one onto the engine; apply_page pushes a page's four; apply_preset seeds all twenty. */
+ * pushes one onto the engine; apply_page pushes a page's four; patch_load seeds all twenty. */
 #define NPAGES 5
 #define NPAGE_SET (NPAGES + 1)              /* R5 slice E: the sixth screen, the band's own page. GLO opens
                                              * it; the EDIT walk stays inside the five macro pages */
@@ -262,8 +262,8 @@ static const patch_t SETLIST[NPATCH] = {
     {"ANIMOTO",    {{3,9,6,6},{7,2,8,3},{3,9,2,3},{2,10,3,10},{2,11,11,11}}, 1, 2, KIT_ANALOG, DRUMS_NONE},
     {"ENCORE",     {{8,6,7,10},{6,6,5,8},{8,6,7,9},{6,6,6,6},{8,8,9,10}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
 };
-/* FMODE_NAME went with slice A's SEQ tap: the filter's three names come back on slice B,
- * riding the held-SEQ combo that re-homes fmode (and slice C's row). */
+static const char *const FMODE_NAME[3] = {"LADDER", "BAND", "HIGH"};   /* slice B: back on the panel,
+                                                                        * on held SEQ + SELECT */
 static uint32_t mut_rng = 0x5EED11u;         /* SPONTANEOUS COMBUSTION's state */
 
 #ifdef PLAT_HOST
@@ -292,7 +292,7 @@ static int patch_violations(void)            /* the table answers for itself: na
 #endif
 
 /* the engine's face after a seed: the unison's own, every page pushed, the filter's mode worn.
- * shared by PRESET's two home faces and by patch_load; the fmode it pushes is the caller's. */
+ * every patch_load ends here; the held-FX wave combo comes here too, its macros left alone. */
 static void patch_face(void)
 {
     int32_t pg;
@@ -305,20 +305,6 @@ static void patch_face(void)
     for (pg = 0; pg < NPAGES; pg++)
         apply_page(pg);
     eng_param(P_FMODE, (float)fmode / 2.0f);
-}
-
-/* the two home faces the PRESET knob picks: the riff, and the Big Bottom unison. The band's own
- * choices (kit, pattern, filter) ride through untouched — PRESET is the walk between slots 0/1,
- * the number the record keeps agrees with it, and nothing else about the band moves. */
-static void apply_preset(void)
-{
-    int32_t pg, slot;
-    const patch_t *p = &SETLIST[set.wave ? 1 : 0];
-    set.patch = (uint8_t)(set.wave ? 1u : 0u);
-    for (pg = 0; pg < NPAGES; pg++)
-        for (slot = 0; slot < 4; slot++)
-            mp[pg][slot] = (int8_t)p->mp[pg][slot];
-    patch_face();
 }
 
 static void note_on(int32_t note, uint32_t vel)
@@ -485,6 +471,11 @@ static struct {
     uint8_t looking;                     /* Bluetooth MIDI devices: REC pressed, the scan's list up (lib/btdev) */
     uint32_t rec_t;                      /* REC went down (0: not held, or its hold already acted) */
     uint8_t set_row;                     /* R5 slice E: the settings page's cursor, 0 .. NSET-1 */
+    uint32_t hold_t[NB];                 /* UI slice B: the held-job buttons (SEL HOME FX SEQ) act on
+                                          * release — this is the press's ms (0: not held) */
+    uint32_t hold_acted;                 /* bit per button: the hold did something (combustion fired,
+                                          * a combo turned a knob) — its release swallows the tap */
+    uint32_t hold_asked;                 /* bit per button: the hold's prompt went up (COMBUSTION?) */
     uint32_t tap_t;                      /* R5 slice E: when TEMPO was last tapped (0: no run going) */
     int32_t turns[NE];                   /* detents since boot, per encoder */
     uint32_t turned_at[NE];              /* when each was last turned: it shows lit for a moment */
@@ -1211,7 +1202,11 @@ static void rec_out(void)                         /* and out: it plays on, and t
 
 
 /* R4 SPONTANEOUS COMBUSTION: every dial to a random step of eleven, the volume never below 7
- * (this is Spinal Tap), and the pages push what they say. */
+ * (this is Spinal Tap), and the pages push what they say. UI slice B fires it from held SEL:
+ * the header asks a third of a second in, the deed at seven-tenths — a flinch, not an undo
+ * (REC keeps its second). The dwell length is the hand's to keep, on the panel. */
+#define COMBUST_ASK_MS 300u
+#define COMBUST_MS 700u
 static void mutate(void)
 {
     int32_t pg, slot;
@@ -1283,21 +1278,16 @@ static void input(void)
             } else {
                 app_say("SAVE", "FAILED");
             }
-        } else if (k == B_SEL) {
-            set.locked ^= 1u;
-            set_dirty = 1;
-            app_say("SCALE", set.locked ? MODE_NAME[set.mode] : "OFF");
+        } else if (k == B_SEL || k == B_HOME || k == B_FX || k == B_SEQ) {
+            ui.hold_t[k] = plat_ms();            /* UI slice B: these four act on release (below) —
+                                                  * held, each does one more thing; a hold that acted
+                                                  * swallows its tap. REC's rule, generalized */
         } else if (k == B_ENV) {                   /* UI slice A: ENV jumps to the envelope screen — the
-                                                   * tap says where the button is. The mode wheel it carried
-                                                   * comes back on slice B's held-HOME combo */
+                                                    * tap says where the button is; slice B gave LFO the
+                                                    * same jump, combustion found a better home */
             set.page = 4;
             set_dirty = 1;
             app_say("PAGE", PAGE_NAME[3]);
-        } else if (k == B_FX) {
-            set.mute ^= 1u;
-            set_dirty = 1;
-            eng_param(P_CUT, eff_cut(mp[2][0]));   /* the duck on, or off */
-            app_say("MUTE", set.mute ? "ON" : "OFF");
         } else if (k == B_ARP) {
             set.pinch ^= 1u;
             set_dirty = 1;
@@ -1313,19 +1303,11 @@ static void input(void)
             set.page = (uint8_t)(set.page >= NPAGES ? 1 : set.page + 1);
             set_dirty = 1;
             app_say("PAGE", PAGE_NAME[set.page - 1]);
-        } else if (k == B_HOME) {
-            set.page = 1;
+        } else if (k == B_LFO) {                  /* UI slice B: off this thumb entirely — combustion
+                                                  * waits in held SEL now. The tap joins ENV's jump */
+            set.page = 4;
             set_dirty = 1;
-            app_say("PAGE", PAGE_NAME[0]);
-        } else if (k == B_SEQ) {                  /* UI slice A: SEQ goes where its label points — the
-                                                  * sequencer's own screen, from any page; the filter mode
-                                                  * waits for its combo (slice B), rows follow (slice C) */
-            set.page = NPAGE_RIFF;
-            set_dirty = 1;
-            app_say("PAGE", PAGE_NAME[NPAGE_RIFF - 1]);
-        } else if (k == B_LFO) {                  /* slice B moves combustion onto held SEL; until then
-                                                  * this is still its hand, so no commit loses it */
-            mutate();
+            app_say("PAGE", PAGE_NAME[3]);
         } else if (k == B_PLAY) {
             if (set.page == NPAGE_SET && ui.set_row == SET_TEMPO)
                 tempo_tap();                 /* slice E: on that row, PLAY keeps time; elsewhere it's the needle */
@@ -1358,6 +1340,54 @@ static void input(void)
                 rec_in();
         }
     }
+    /* UI slice B: the four held buttons' release. A plain hold releases as its tap; a hold that
+     * did something — combustion fired, a combo turned a knob (marked in the encoder loop, below)
+     * — swallows the tap it displaced. SEL is the destructive one and the only one that acts
+     * mid-hold: the header asks at COMBUST_ASK_MS, the deed at COMBUST_MS, the thumb still down.
+     * (The dwell is REC's story told again: a second is the house's undo, this is a flinch.) */
+    for (k = 0; k < NB; k++) {
+        uint32_t bit = 1u << k;
+        if (!ui.hold_t[k])
+            continue;
+        if (btn & bit) {
+            if (k == B_SEL && !(ui.hold_acted & bit)) {
+                if (plat_ms() - ui.hold_t[k] >= COMBUST_MS) {
+                    ui.hold_acted |= bit;
+                    mutate();                          /* the shake and the words are the fire's own */
+                } else if (!(ui.hold_asked & bit) && plat_ms() - ui.hold_t[k] >= COMBUST_ASK_MS) {
+                    ui.hold_asked |= bit;
+                    app_say("COMBUSTION?", "");        /* the header asks while the thumb keeps sitting */
+                }
+            }
+            continue;
+        }
+        ui.hold_t[k] = 0;
+        {
+            uint32_t acted = ui.hold_acted & bit;
+            ui.hold_acted &= ~bit;
+            ui.hold_asked &= ~bit;
+            if (acted)
+                continue;                              /* the hold already spoke for itself */
+        }
+        if (k == B_SEL) {
+            set.locked ^= 1u;
+            set_dirty = 1;
+            app_say("SCALE", set.locked ? MODE_NAME[set.mode] : "OFF");
+        } else if (k == B_HOME) {
+            set.page = 1;
+            set_dirty = 1;
+            app_say("PAGE", PAGE_NAME[0]);
+        } else if (k == B_FX) {
+            set.mute ^= 1u;
+            set_dirty = 1;
+            eng_param(P_CUT, eff_cut(mp[2][0]));       /* the duck on, or off */
+            app_say("MUTE", set.mute ? "ON" : "OFF");
+        } else if (k == B_SEQ) {                       /* the sequencer's screen, from any page */
+            set.page = NPAGE_RIFF;
+            set_dirty = 1;
+            app_say("PAGE", PAGE_NAME[NPAGE_RIFF - 1]);
+        }
+    }
     for (k = 0; k < NE; k++) {               /* an encoder turned: its count; PRESET the patch, SELECT the key */
         char t[12];
         if ((e = plat_enc((int)k)) == 0)
@@ -1368,6 +1398,37 @@ static void input(void)
         if (k == EN_ALGO && FM1B_BLE_CENTRAL && ui.looking) {
             btdev_choose(btdev_pick() + e);
             ble_device_say();
+        } else if (k == EN_SELECT && (btn >> B_HOME & 1u) && ui.hold_t[B_HOME]) {   /* UI slice B: the mode
+                                           * wheel back on the panel, under held HOME: six stops, wrapping.
+                                           * One modifier at a time — HOME outranks SEQ by this order */
+            int m = ((int)set.mode + e) % NMODES;
+            if (m < 0)
+                m += NMODES;
+            set.mode = (uint8_t)m;
+            set_dirty = 1;
+            ui.hold_acted |= 1u << B_HOME;             /* and the release will not also jump */
+            app_say("MODE", MODE_NAME[set.mode]);
+        } else if (k == EN_SELECT && (btn >> B_SEQ & 1u) && ui.hold_t[B_SEQ]) {     /* the filter, same way:
+                                           * three stops under held SEQ (fmode rides no record — patches
+                                           * wear their own, and this is the live override of them) */
+            int f = ((int)fmode + e) % 3;
+            if (f < 0)
+                f += 3;
+            fmode = (uint8_t)f;
+            eng_param(P_FMODE, (float)fmode / 2.0f);
+            ui.hold_acted |= 1u << B_SEQ;
+            app_say("FILTER", FMODE_NAME[fmode]);
+        } else if (k == EN_PRESET && (btn >> B_FX & 1u) && ui.hold_t[B_FX]) {       /* the wave, by direction:
+                                           * up wears BOTTOM, down RIFF — not a per-detent flip. patch_face
+                                           * pushes the unison's own face; the macros stay the band's */
+            uint8_t want = (uint8_t)(e > 0);
+            ui.hold_acted |= 1u << B_FX;
+            if (want != set.wave) {
+                set.wave = want;
+                set_dirty = 1;
+                patch_face();
+            }
+            app_say("WAVE", WAVE_NAME[set.wave]);
         } else if (set.page == NPAGE_SET && k == EN_SELECT) {   /* slice E: on the band's page, SELECT walks the rows */
             int r = ((int)ui.set_row + e) % NSET;
             if (r < 0)
@@ -1386,11 +1447,16 @@ static void input(void)
             set.page = (uint8_t)(p + 1);
             set_dirty = 1;
             app_say("PAGE", PAGE_NAME[set.page - 1]);
-        } else if (k == EN_PRESET) {
-            set.wave ^= 1u;
+        } else if (k == EN_PRESET) {         /* UI slice B: the Setlist under the thumb — sixty-four stops,
+                                           * wrapping, each one the whole face (macros, wave, filter, the
+                                           * drum pair). The same number the PATCH row wears and the record
+                                           * keeps; the wave toggle this knob used to do rides held FX now */
+            int i = ((int)set.patch + e) % NPATCH;
+            if (i < 0)
+                i += NPATCH;
+            patch_load(i);
             set_dirty = 1;
-            apply_preset();
-            app_say("WAVE", WAVE_NAME[set.wave]);
+            app_say("PATCH", SETLIST[i].name);
         } else if (set.page == NPAGE_RIFF && k == EN_SELECT) {   /* slice A: on the sequencer's own screen
                                            * SELECT walks the pattern — the live name here (D7's lesson: the
                                            * kit's face is silent without a pattern, so the groove keeps the
@@ -1633,6 +1699,10 @@ void app_host_reboot(void)
     ui.set_row = 0;                      /* slice E: the page's cursor, and a half-kept beat, are RAM's too */
     ui.tap_t = 0;
     ui.rec_t = 0;
+    for (i = 0; i < NB; i++)             /* slice B: a thumb that died with the power owes no release */
+        ui.hold_t[i] = 0;
+    ui.hold_acted = 0;
+    ui.hold_asked = 0;
     ui.looking = 0;
     seq_pat = DRUMS_NONE;                  /* zeroed RAM: no pattern, the ANALOG face */
     eng_kit(KIT_ANALOG);
