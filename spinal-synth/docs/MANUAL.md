@@ -66,7 +66,7 @@ all you did was the tap.**
 
 | Control | What it does |
 | --- | --- |
-| Keys | Play the voice, louder the harder they land. Each key also sends its note with its velocity over USB and Bluetooth, on channel 1. Press a held key harder to send aftertouch. The last key you pressed is the one that sounds. |
+| Keys | Play the voice at one level, however hard they land. Each key also sends its note over USB and Bluetooth, on channel 1: the twenty lowest with the velocity they landed at, the top seven at one velocity. Press a held key harder to send aftertouch. The last key you pressed is the one that sounds. |
 | OCT− · OCT+ | Set the octave, from −2 to +2. |
 | PRESET | Walks the setlist: sixty-four patches, one a detent, wrapping, each loaded whole — the macros, the wave, the filter, the kit and the pattern it was written with. The row PATCH on the settings page is the same number. |
 | MASTER | Sets the volume. Past ten the stones come down — the ONE LOUDER collapse plays once over the screen, and the one red the instrument keeps rides the meter. |
@@ -157,7 +157,7 @@ MIDI comes in over USB, Bluetooth and the TRS jack. A note on any channel plays 
 note off releases it — except channel 10, which is percussion: its notes strike the drum kit on
 the General MIDI map (kick 36, snare 38, clap 39, tom 45, closed hat 42, open hat 46, ride 51,
 crash 49) and never play a keyboard note.
-The keys send notes with their velocity, and poly aftertouch, out over USB and Bluetooth.
+The keys send notes, and poly aftertouch, out over USB and Bluetooth. The twenty lowest send the velocity they landed at; the top seven send one velocity. Neither changes how loud the voice is.
 
 Over Bluetooth, Spinal Synth shows up as "FM-1". On a Mac, open Audio MIDI Setup, choose Window >
 Show MIDI Studio, click the Bluetooth button, then click Connect next to FM-1. On an iPad or
@@ -176,7 +176,9 @@ The scan is the row's own: walk the cursor away, or leave the page, and it ends 
 connecting rides on, and ALGO goes back to being the screen dial.
 
 The keys sense how hard you play them, with no change to the FM-1. The 20 lowest keys
-(F3 to C5) give velocity and pressure. The top seven give velocity only.
+(F3 to C5) give velocity and pressure — that velocity goes out over MIDI and marks a hard
+strike in a recording; it does not change how loud the voice is. The top seven play, and
+send, one velocity.
 
 Over the USB cable, the FM-1 is also a sound card. Your computer can record what it plays from an
 input named "Spinal Synth FM-1". It can also play through the FM-1: choose "Spinal Synth FM-1" as

@@ -47,7 +47,7 @@ void eng_init(void);
 void eng_param(uint8_t id, float v);
 float eng_get(uint8_t id);
 void eng_tempo(float bpm);                   /* LFO 1 rides this: a quarter's eighth in Hz */
-void eng_note_on(int32_t note, uint32_t vel);   /* MIDI note, velocity 0..127 */
+void eng_note_on(int32_t note, uint32_t vel);   /* MIDI note, velocity 0..127: shapes the burst, not the level */
 void eng_note_off(int32_t note);
 void eng_arm_pinch(void);                        /* R4: the next fresh strike gets the pinch harmonic squeal */
 void eng_all_off(void);                          /* panic: every envelope to release, now */

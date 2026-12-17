@@ -1303,3 +1303,56 @@ wait 600
 expect swing 4                   # the record's feels, loaded whole at the boot
 expect gate 9
 expect dirty 0
+# a tap plays at one level however it lands. The burst and the arena are shut, and MASTER
+# is named, so the peak is the voice's own: 40, 80 and 127 must land in one window
+# (measured -21.0 .. -20.8). The top row sends one velocity — its probe is still rising
+# when the press is first seen.
+panic
+wait 200
+master 2048
+tap LFO
+wait 40
+expect page 4
+spin K1 -11
+wait 40
+expect mac12 0
+tap EDIT
+wait 40
+expect page 5
+spin K2 -11
+spin K3 -11
+spin K4 -11
+wait 40
+expect chor 0
+expect del 0
+expect rev 0
+peakreset
+key 12 down 40
+wait 120
+key 12 up
+wait 500
+expect peak_db_min -21.6
+expect peak_db_max -20.0
+peakreset
+key 12 down 80
+wait 120
+key 12 up
+wait 500
+expect peak_db_min -21.6
+expect peak_db_max -20.0
+peakreset
+key 12 down 127
+wait 120
+key 12 up
+wait 500
+expect peak_db_min -21.6
+expect peak_db_max -20.0
+key 22 down 30
+wait 40
+expect vel 100
+key 22 up
+wait 40
+key 12 down 40
+wait 40
+expect vel 40
+key 12 up

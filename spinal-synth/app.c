@@ -1304,7 +1304,10 @@ static void input(void)
         uint32_t bit = 1u << k, v;
         int32_t note = map_note(k);
         if ((keys & bit) && !(ui.keys & bit)) {
-            v = touch_vel(k);
+            /* the analog rows land a real velocity. The top row's probe is still rising when the
+             * press is first seen — a one-shot read there is a lottery between taps — so those
+             * seven play and send one velocity. The voice's level does not follow either way. */
+            v = touch_sensed(k) ? touch_vel(k) : 100u;
             ui.vel[k] = (uint8_t)v;
             ui.prs[k] = 0;
             ui.last_key = (int32_t)k;

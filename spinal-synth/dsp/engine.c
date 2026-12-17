@@ -35,13 +35,18 @@
 
 #define SR 44100.0f                     /* nominal; the physical 44,117.6 is the platform's problem */
 #define NK (ENG_POLY + ENG_UNI)
+/* a tap plays at one level however it lands. Velocity still shapes the strike — the Exploding
+ * Drummer's burst and the pinch — it does not scale the note. 0.85 is a firm tap's old level
+ * (about 108 of 127), under a full-velocity chord so the wall keeps the headroom it was tuned for. */
+#define STRIKE_LVL 0.85f
+#define STRIKE_SUS 0.9f                 /* and one hold: the body does not thin with a lighter landing */
 
 /* one voice: its note, its three oscillator phases, its envelope */
 typedef struct {
     int32_t note;                       /* MIDI, -1 = free */
     uint32_t age;                       /* struck order, for stealing */
     uint8_t held;                       /* its key is down */
-    float vel;                          /* the strike's velocity, 0..1: the envelope's ceiling */
+    float vel;                          /* the strike's velocity, 0..1: the burst and the pinch, not the level */
     float f1, f2, fs;                   /* osc 1 / osc 2 / sub frequency, Hz */
     float ft;                           /* osc 1's target: the glide rides f1 to it, f2 and fs follow */
     float p1, p2, ps;                   /* phases, 0..1 turns */
@@ -66,6 +71,7 @@ static voice_t vs[NK];
 static uint32_t age_cnt;
 static float par[NP];                   /* the parameters, 0..1 */
 static int32_t held[NK];                /* the struck notes, in order: the top one last */
+static uint8_t held_vel[NK];            /* and the velocity each was struck at: the unison falls back to it */
 static int nheld;
 static uint8_t uni_on;                  /* Big Bottom as the render last saw it */
 static float gain_now;                  /* MASTER, glided: no step at a block's edge */
@@ -420,7 +426,7 @@ static void voice_strike(voice_t *v, int32_t note, uint32_t vel, int glide)
     v->age = ++age_cnt;
     v->held = 1;
     v->vel = (float)vel / 127.0f;
-    v->sus = 0.6f + 0.35f * v->vel;
+    v->sus = STRIKE_SUS;                /* one hold, however the tap landed */
     v->ft = f;
     voice_freqs(v, glide && v->f1 > 0.0f ? v->f1 : f);   /* a legato strike keeps the pitch and rides to f */
     v->st = 0;
@@ -442,16 +448,24 @@ void eng_arm_pinch(void) { arm_pinch = 1; }
 /* the struck note that rules the unison: the top of the held list */
 static int32_t top_note(void) { return nheld ? held[nheld - 1] : -1; }
 
-static void hold_push(int32_t note)
+static void hold_push(int32_t note, uint32_t vel)
 {
     int32_t i;
+    if (vel > 127u)
+        vel = 127u;
     for (i = 0; i < nheld; i++)
-        if (held[i] == note)
-            return;                     /* it is already on the list */
-    if (nheld < NK)
-        held[nheld++] = note;
-    else
+        if (held[i] == note) {
+            held_vel[i] = (uint8_t)vel; /* already held: the latest landing is the one it keeps */
+            return;
+        }
+    if (nheld < NK) {
+        held[nheld] = note;
+        held_vel[nheld] = (uint8_t)vel;
+        nheld++;
+    } else {
         held[NK - 1] = note;            /* more notes than slots: the top is what matters */
+        held_vel[NK - 1] = (uint8_t)vel;
+    }
 }
 
 void eng_note_on(int32_t note, uint32_t vel)
@@ -460,7 +474,7 @@ void eng_note_on(int32_t note, uint32_t vel)
     int32_t i;
     if (note < 0 || note > 127)
         return;
-    hold_push(note);
+    hold_push(note, vel);
     if (par[P_UNI] >= 0.5f) {
         if (!uni_on) {                  /* the mode switched under playing notes: let go of the poly */
             for (i = 0; i < ENG_POLY; i++)
@@ -511,17 +525,21 @@ void eng_note_off(int32_t note)
     int32_t i, j;
     for (i = 0; i < nheld; i++)
         if (held[i] == note) {
-            for (j = i; j + 1 < nheld; j++)
+            for (j = i; j + 1 < nheld; j++) {
                 held[j] = held[j + 1];  /* the list closes up: the note above becomes the top */
+                held_vel[j] = held_vel[j + 1];
+            }
             nheld--;
             break;
         }
     for (i = 0; i < NK; i++)
         if (vs[i].note == note)
             vs[i].held = 0, vs[i].st = 3;
-    if (nheld && par[P_UNI] >= 0.5f && vs[ENG_POLY].note != top_note())
-        for (i = 0; i < ENG_UNI; i++)   /* the unison follows the note that remains on top */
-            voice_strike(&vs[ENG_POLY + i], top_note(), 100u, (uint8_t)(vs[ENG_POLY + i].note >= 0));
+    if (nheld && par[P_UNI] >= 0.5f && vs[ENG_POLY].note != top_note()) {
+        uint32_t tv = held_vel[nheld - 1];   /* the note that remains, at the velocity it was struck */
+        for (i = 0; i < ENG_UNI; i++)
+            voice_strike(&vs[ENG_POLY + i], top_note(), tv, (uint8_t)(vs[ENG_POLY + i].note >= 0));
+    }
 }
 
 void eng_all_off(void)
@@ -716,7 +734,7 @@ PLAT_RAM_CODE void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             if (v->ps >= 1.0f)
                 v->ps -= 1.0f;
             x = voice_stack(v, voice_sample(v, pp), pp, wah);
-            mix += x * v->env * v->vel;
+            mix += x * v->env * STRIKE_LVL;   /* one level a tap: velocity bit the burst, not the note */
             if (v->pinch) {                /* R4 the pinch: the third partial, its own quick life, over the stack */
                 v->penv -= v->penv * 5.0e-4f + 3.0e-6f;
                 if (v->penv < 1.0f / 4096.0f)

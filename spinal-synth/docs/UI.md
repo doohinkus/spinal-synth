@@ -321,6 +321,9 @@ recorder's (`REC`) or the computer's (`riff` script word / settings file).
 `PINCH` (when on) · last MIDI in: `<port>` + `<hex6>` when the line has room (`903C64`) ·
 right-pinned `<pct>%` (or red `11` past ten). The 27 keys are no longer mirrored: `key_cell` and the
 `PLAT_WHITE_KEYS`/`PLAT_BLACK_KEYS` drawing retired; the held note still names itself in the header.
+A strike plays at one level (`STRIKE_LVL` in `dsp/engine.c`), however hard it landed. Velocity still
+rides MIDI out, the grid's `>` accent, the noise burst and the pinch — not the note. The top seven
+send velocity 100; their probe is still rising when the press is first seen.
 
 ---
 
