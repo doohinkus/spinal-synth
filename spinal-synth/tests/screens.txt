@@ -22,11 +22,11 @@ wait 400
 shot screen-rec.png
 rec off
 seq stop
-# R5 slice E: the band's page, as GLO opens it — R6's seven rows, the cursor on the colour
+# R5 slice E: the band's page, as GLO opens it — slice C's twelve-line window, cursor on the head
 tap GLO
 wait 400
 shot screen-page6.png
-# R6 slice A: SELECT walks to the PATCH row — the Setlist's name in the value column
+# R6 slice A: SELECT walks to the PATCH row — the Setlist's name in the value column, window scrolled
 spin SELECT 5
 wait 200
 shot screen-patch.png

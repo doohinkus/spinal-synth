@@ -121,8 +121,8 @@ static const char *const MAC_NAME[NPAGES][4] = {
     {"TEMPO", "CHORUS", "DELAY", "REVERB"},
 };
 static int8_t mp[NPAGES][4] = { {9, 2, 3, 9}, {2, 4, 3, 3}, {9, 2, 4, 6}, {3, 0, 2, 0}, {5, 3, 2, 2} };
-static uint8_t fmode;                    /* 0 ladder, 1 band, 2 high: worn by patches; the panel home
-                                          * returns on slice B's held-SEQ combo (FMODE_NAME rides with it) */
+static uint8_t fmode;                    /* 0 ladder, 1 band, 2 high: worn by patches; the panel
+                                          * speaks it on held SEQ + SELECT and the FILTER row */
 static uint32_t bpm = 155;               /* TEMPO's, until R5's sequencer shares it */
 
 /* the palm mute's duck: the cutoff comes down from whatever CRUNCH/CUTOFF asks */
@@ -743,6 +743,9 @@ static void settings_apply(void)
     seq_pat = set.pat;
     seq_kit_sel = set.kit;
     eng_kit(set.kit);
+    seq_swung = set.swing;                 /* D2 (slice C): the feels ride the record too — the SPN4
+                                            * bytes the patch grew have waited for this wiring */
+    seq_gated = set.gate ? set.gate : 1u;  /* the clock's own floor: a closed gate chokes every step */
 }
 
 /* R6: the full load — twenty macros, the wave, the filter mode, the kit and its pattern. The PATCH
@@ -771,13 +774,17 @@ static void patch_load(int n)
     patch_face();
 }
 
-/* R5 slice E: the band's page. The rows are the band's own switches — the screen's colour, Bluetooth,
- * the clock, the two names the kit goes by, and (R6) the patch worn — and the last row is the
- * recorder's undo, whose trigger is a held REC, so nothing new had to be bought for it. SELECT walks
- * the rows; any of ALGO and K1..K4 turns the row the cursor is on; PRESET stays the wave, and on
- * TEMPO, PLAY keeps time. */
-enum { SET_COLOUR, SET_BT, SET_TEMPO, SET_KIT, SET_DRUMS, SET_PATCH, SET_CLEAR, NSET };
-static const char *const SET_NAME[NSET] = {"COLOUR", "BLUETOOTH", "TEMPO", "KIT", "DRUMS", "PATCH", "CLEAR RIFF"};
+/* R5 slice E: the band's page — the band's own switches, now twelve deep (slice C): the screen's
+ * colour, Bluetooth, the clock, the kit's two names, the patch worn, the three faces the grammar
+ * displaced (wave, scale mode, filter — each the row-half of a combo's two homes), the two feels
+ * (swing, gate, D2 landed with them), and the recorder's undo last (its trigger is a held REC, so
+ * it costs no new control). SELECT walks the rows, ALGO and K1..K4 turn the one under the cursor,
+ * PRESET walks the patches, and on TEMPO, PLAY keeps time. Twelve lines, eight to a screen: the
+ * list windows under its cursor. */
+enum { SET_COLOUR, SET_BT, SET_TEMPO, SET_KIT, SET_DRUMS, SET_PATCH, SET_WAVE, SET_MODE,
+       SET_FILTER, SET_SWING, SET_GATE, SET_CLEAR, NSET };
+static const char *const SET_NAME[NSET] = {"COLOUR", "BLUETOOTH", "TEMPO", "KIT", "DRUMS", "PATCH",
+                                           "WAVE", "MODE", "FILTER", "SWING", "GATE", "CLEAR RIFF"};
 
 static const char *settings_value(char *t, int row)   /* what the row shows, on the screen and in the voice */
 {
@@ -797,6 +804,18 @@ static const char *settings_value(char *t, int row)   /* what the row shows, on 
         return DRUMS_NAME[seq_pat < DRUMS_N ? seq_pat : 0];
     case SET_PATCH:
         return SETLIST[set.patch < NPATCH ? set.patch : 0].name;
+    case SET_WAVE:
+        return WAVE_NAME[set.wave > 1u ? 0u : set.wave];
+    case SET_MODE:
+        return MODE_NAME[set.mode < NMODES ? set.mode : 0];
+    case SET_FILTER:
+        return FMODE_NAME[fmode < 3u ? fmode : 0];
+    case SET_SWING:
+        int_text((int32_t)seq_swung, t);
+        return t;
+    case SET_GATE:
+        int_text((int32_t)seq_gated, t);
+        return t;
     default:
         return "HOLD REC";
     }
@@ -856,6 +875,52 @@ static void settings_turn(int e)
         patch_load(i);
         set_dirty = 1;
         app_say("PATCH", SETLIST[i].name);
+        break; }
+    case SET_WAVE: {                        /* slice C: the row's half of the wave's two homes —
+                                              * by direction, as held FX + PRESET does it */
+        uint8_t want = (uint8_t)(e > 0);
+        if (want != set.wave) {
+            set.wave = want;
+            set_dirty = 1;
+            patch_face();
+        }
+        app_say("WAVE", WAVE_NAME[set.wave]);
+        break; }
+    case SET_MODE: {                        /* the six scales, wrapping — the row under held HOME */
+        int m = ((int)set.mode + e) % NMODES;
+        if (m < 0)
+            m += NMODES;
+        set.mode = (uint8_t)m;
+        set_dirty = 1;
+        app_say("MODE", MODE_NAME[set.mode]);
+        break; }
+    case SET_FILTER: {                      /* the three filter faces — the row under held SEQ;
+                                              * fmode rides no record, so this turn marks no dirty */
+        int f = ((int)fmode + e) % 3;
+        if (f < 0)
+            f += 3;
+        fmode = (uint8_t)f;
+        eng_param(P_FMODE, (float)fmode / 2.0f);
+        app_say("FILTER", FMODE_NAME[fmode]);
+        break; }
+    case SET_SWING: {                       /* D2 at last: the feels get rows, and the SPN4 bytes */
+        int32_t s = clamp((int32_t)seq_swung + e, 0, 11);
+        if (s != (int32_t)seq_swung) {
+            seq_swung = (uint32_t)s;
+            set_dirty = 1;
+        }
+        int_text(s, t);
+        app_say("SWING", t);
+        break; }
+    case SET_GATE: {                        /* one short of the pair: the gate keeps its min (the
+                                              * clock reads 1..11; 0 would choke every step) */
+        int32_t g = clamp((int32_t)seq_gated + e, 1, 11);
+        if (g != (int32_t)seq_gated) {
+            seq_gated = (uint32_t)g;
+            set_dirty = 1;
+        }
+        int_text(g, t);
+        app_say("GATE", t);
         break; }
     default:
         app_say("CLEAR RIFF", "HOLD REC");   /* the row explains its own undo; held REC does the deed */
@@ -1276,6 +1341,8 @@ static void input(void)
                                                       * the grid moves here, not with every strike */
             set.pat = seq_pat;
             set.kit = seq_kit_sel;
+            set.swing = (uint8_t)seq_swung;          /* D2 (slice C): and the feels come too */
+            set.gate = (uint8_t)seq_gated;
             if (plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0) {
                 set_dirty = 0;
                 app_say("SAVED", "");
@@ -1399,7 +1466,10 @@ static void input(void)
         ui.turns[k] += e;
         ui.turned_at[k] = plat_ms();
         ui.redraw = 1;
-        if (k == EN_ALGO && FM1B_BLE_CENTRAL && ui.looking) {
+        if (k == EN_ALGO && FM1B_BLE_CENTRAL && ui.looking &&
+            set.page == NPAGE_SET && ui.set_row == SET_BT) {   /* D1 (slice C): the picker lives on the
+                                            * BLUETOOTH row and nowhere else — the invariant below ends
+                                            * the scan when the hand leaves, so the dial answers again */
             btdev_choose(btdev_pick() + e);
             ble_device_say();
         } else if (k == EN_SELECT && (btn >> B_HOME & 1u) && ui.hold_t[B_HOME]) {   /* UI slice B: the mode
@@ -1441,7 +1511,7 @@ static void input(void)
             settings_say();
             ui.redraw = 1;
         } else if (set.page == NPAGE_SET && (k == EN_ALGO || (k >= EN_K1 && k <= EN_K4))) {
-            settings_turn(e);              /* slice E: any knob turns the row the cursor is on; PRESET stays the wave */
+            settings_turn(e);              /* slice E: any knob turns the row the cursor is on */
         } else if (k == EN_ALGO) {         /* UI slice A: the screen dial — seven stops, the detent is the
                                            * destination. SETTINGS is exempt: there (branch above) ALGO turns
                                            * rows, so the page's own knobs never fall off it. */
@@ -1491,6 +1561,11 @@ static void input(void)
             app_say(ENC_NAME[k], t);
         }
     }
+    /* D1 (slice C): the scan is the BLUETOOTH row's own. Leave the row, leave the page — the frame
+     * ends the look; the dial comes back, and a device already connecting or connected rides on
+     * (btdev keeps its own link; only the scanning is the row's). */
+    if (ui.looking && (set.page != NPAGE_SET || ui.set_row != SET_BT))
+        ui.looking = 0;
     if (keys != ui.keys || btn != ui.btn)
         ui.redraw = 1;
     if (btn >> B_EDIT & 1u) {                /* EDIT held: the load meter ticks over (the gate PLAN.md owes) */
@@ -1620,8 +1695,8 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             eng_drum(hit, (uint32_t)v);
         return 1;
     }
-    if (!strcmp(cmd, "mode")) {                       /* the scale mode by number: the panel's wheel returns
-                                                       * on slice B's held-HOME combo (the rows follow in C) */
+    if (!strcmp(cmd, "mode")) {                       /* the scale mode by number (the panel walks it
+                                                       * on held HOME + SELECT, and the MODE row) */
         int m = atoi(host_arg());
         if (m >= 0 && m < NMODES) {
             set.mode = (uint8_t)m;
@@ -1660,14 +1735,17 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             }
         return 1;
     }
-    if (!strcmp(cmd, "swing")) {                     /* and the two feels, in steps of eleven */
+    if (!strcmp(cmd, "swing")) {                     /* and the two feels, in steps of eleven — slice C
+                                                      * wired them to the record, so the word dirties */
         seq_swung = (uint32_t)atoi(host_arg()) % 12u;
+        set_dirty = 1;
         return 1;
     }
     if (!strcmp(cmd, "gate")) {
         seq_gated = (uint32_t)atoi(host_arg()) % 12u;
         if (!seq_gated)
             seq_gated = 1;
+        set_dirty = 1;
         return 1;
     }
     return 0;
@@ -1905,13 +1983,26 @@ static void draw(void)
         past_stage((240 - PAST_W) / 2, 30, ui.modal_frame, fg);   /* the stones, centred in the taller band */
     } else if (set.page == NPAGE_SET) {
         char v[24];
-        for (i = 0; i < NSET; i++) {                   /* R6: the band's seven lines, one cursor, room to breathe */
-            int32_t y = 2 + (int32_t)i * 24 + dy, cur = (int32_t)i == (int32_t)ui.set_row;
+        int32_t top = (int32_t)ui.set_row - 3;    /* UI slice C: twelve lines, eight fit under the
+                                                   * band — the window centres on the cursor and
+                                                   * clamps at both ends, so the head and the foot
+                                                   * of the list always sit true */
+        if (top < 0)
+            top = 0;
+        if (top > NSET - 8)
+            top = NSET - 8;
+        for (i = 0; i < 8; i++) {                 /* one cursor, room to breathe, scrolled */
+            int32_t r = top + i, y = 2 + i * 24 + dy, cur = r == (int32_t)ui.set_row;
             if (cur)
                 cv_rect(0, y + 1, 3, 10, hi);
-            cv_text(8 + dx, y, &FONT_XS, SET_NAME[i], cur ? hi : dim);
-            cv_text(126 + dx, y, &FONT_XS, settings_value(v, (int)i), cur ? hi : fg);
+            cv_text(8 + dx, y, &FONT_XS, SET_NAME[r], cur ? hi : dim);
+            cv_text(126 + dx, y, &FONT_XS, settings_value(v, (int)r), cur ? hi : fg);
         }
+        /* the position ink: a tick down the right edge per line, the window's span lit — twelve
+         * rows told without a number stealing a cell (D5: this ink is for the panel to judge) */
+        for (i = 0; i < NSET; i++)
+            cv_rect(236, 2 + (int32_t)i * 15, 2, 10,
+                    (int32_t)i >= top && (int32_t)i < top + 8 ? hi : dim);
         if (seq_run) {                                 /* the bar still says it is rolling, under the list */
             for (i = 0; i < 16; i++)
                 cv_rect(6 + (int32_t)i * 8, 187, 6, 5, (seq_here() & 15u) == (uint32_t)i ? hi : C_GRAY);
@@ -2251,6 +2342,12 @@ int app_expect(const char *what, int *got)
         *got = patch_violations();
     else if (!strcmp(what, "row"))       /* R5 slice E: the settings page's cursor row */
         *got = (int)ui.set_row;
+    else if (!strcmp(what, "look"))      /* slice C (D1): the Bluetooth scan lives on its row and nowhere else */
+        *got = (int)ui.looking;
+    else if (!strcmp(what, "swing"))     /* D2: the feels, live — and through the record at that */
+        *got = (int)seq_swung;
+    else if (!strcmp(what, "gate"))
+        *got = (int)seq_gated;
     else if (!strcmp(what, "kit"))         /* R5 slice C: the face the kit wears */
         *got = eng_kit_now();
     else if (!strncmp(what, "gm", 2))      /* gmN: the GM map's answer, one up (-1 unmapped reads 0) */

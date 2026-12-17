@@ -13,7 +13,11 @@ ALGO became the screen dial, SEQ/ENV jump where their labels point; **slice B: t
 — held SEL fires combustion behind a `COMBUSTION?` ask, held HOME/SEQ turn SELECT for mode/filter,
 held FX turns PRESET for the wave, and PRESET itself walks the 64-patch Setlist; host 368 green.
 **Post-B, from the hand: the Setlist never drums** — 29 silent faces re-armed, `patchbad` counts
-`DRUMS_NONE` now; host 370 green).
+`DRUMS_NONE` now; host 370 green. **Slice C: the band's page grew to twelve rows and learned to
+window** (eight visible, cursor-centred, tick column for position) — WAVE/MODE/FILTER got their
+row-homes beside slice B's combos, SWING/GATE landed D2 (rows + the SPN4 wiring through `SAVE` and
+`reboot`), and D1 closed the Bluetooth leak: the scan dies with its row, the dial answers again;
+host 414 green).
 
 > **Resolved 2026-12-14:** `PLAN.md`'s "Encoder map (5 pages)" table has been corrected to match
 > `MAC_NAME` in `app.c` (pages 4 and 5 were stale). `MAC_NAME` remains the source of truth; the two
@@ -26,20 +30,20 @@ held FX turns PRESET for the wave, and PRESET itself walks the 64-patch Setlist;
 | Term (use this) | Code identifier | Meaning |
 | --- | --- | --- |
 | **macro page** | `set.page` (1–5) | One of the five screens of four macro bars |
-| **the band's page** / **SETTINGS** | `set.page == NPAGE_SET` (6), `PAGE_NAME[5]` = `"SETTINGS"` | The sixth screen: seven setting rows at a 24 px pitch (PATCH arrived with R6 slice A; the band grew with the keys retirement). The screen dial's one exception: here ALGO turns rows |
-| **setting row** | `ui.set_row`, `SET_NAME[]` = `COLOUR, BLUETOOTH, TEMPO, KIT, DRUMS, PATCH, CLEAR RIFF` | A line on the band's page |
+| **the band's page** / **SETTINGS** | `set.page == NPAGE_SET` (6), `PAGE_NAME[5]` = `"SETTINGS"` | The sixth screen: **twelve setting rows** at a 24 px pitch in an **eight-row window** — slice C scrolled the list under its cursor and lit a tick column for position. GLO opens it; the screen dial's one exception (here ALGO turns rows) |
+| **setting row** | `ui.set_row`, `SET_NAME[]` = `COLOUR, BLUETOOTH, TEMPO, KIT, DRUMS, PATCH, WAVE, MODE, FILTER, SWING, GATE, CLEAR RIFF` | A line on the band's page; WAVE/MODE/FILTER are the row-homes of slice B's combos (the grammar's two-homes rule), SWING/GATE landed D2 |
 | **THE RIFF page** | `set.page == NPAGE_RIFF` (7), `PAGE_NAME[6]` = `"THE RIFF"` | The grid's own screen — the sequencer. UI slice A: what slice F shipped as ALGO's lens (`ui.riff_view`, since retired) is a page now; SEQ jumps here, the ALGO dial stops here, the record carries it |
-| **screen dial** | `EN_ALGO` in `input()` | The knob walks the seven screens, one detent a stop, wrapping; SETTINGS and the Bluetooth scan are its two exceptions |
+| **screen dial** | `EN_ALGO` in `input()` | The knob walks the seven screens, one detent a stop, wrapping. Exceptions: on SETTINGS it turns rows; on SETTINGS's BLUETOOTH row while scanning it picks devices (D1, slice C: the scan lives only there — leaving the row or page ends it and the dial answers again) |
 | **combo (held button + knob)** | `ui.hold_t[]`, `ui.hold_acted` in `input()` | UI slice B: SEL / HOME / FX / SEQ act on **release** (REC's rule generalized); held, HOME + SELECT walks the mode, SEQ + SELECT the filter, FX + PRESET the wave by direction; a hold that did something **swallows its tap** |
 | **ONE LOUDER modal** | `ui.modal_until`, caption `"ONE LOUDER"`, art `past11.h` | The past-11 stone-collapse overlay |
 | **header** | `cv_begin(240, 28, …)` band, y 0–27 | Page name, wave, note, messages, CPU readout |
 | **body band** | `cv_begin(240, 212, …)` band, y 28–239 | Four macro bars + candle, or the settings list, or the sequencer (`riff_screen` on page 7), or the modal — plus the status strip along its foot (R6: the keys band retired, its 60 rows folded in here) |
 | **status strip** | one `FONT_XS` row at body-band y 198 | `OCT ±n`, scale (`E4 PENTA`) or `FREE`, `MUTE`, `PINCH`, last MIDI in (`<port> <hex>` — bytes only while the line has room), the volume number (red `11` past ten) |
-| **wave** | `set.wave`, `WAVE_NAME[]` = `RIFF, BOTTOM` | The two engine faces — worn by patches (0/1 are the seeds), switched live by held `FX` + `PRESET` |
+| **wave** | `set.wave`, `WAVE_NAME[]` = `RIFF, BOTTOM` | The two engine faces — worn by patches (0/1 are the seeds), switched live by held `FX` + `PRESET` or the WAVE row |
 | **candle** | `candle.h` (`WAX_BITS`, `FLAME_BITS`) | The house volume meter, right side of the body band |
 | **grid / bar** | `riff[RIFF_STEPS]` (64 steps) | The riff sequencer's 64-step pattern |
 | **punch in/out** | `rec_in()` / `rec_out()`, `rec_run` | REC arming/disarming the recorder over the rolling grid |
-| **scale lock** | `set.locked`, `set.mode`, `set.tonic` | The key/mode no-wrong-note system. SEL toggles the lock (tap, on release), SELECT turns the key, held HOME + SELECT walks the six modes |
+| **scale lock** | `set.locked`, `set.mode`, `set.tonic` | The key/mode no-wrong-note system. SEL toggles the lock (tap, on release), SELECT turns the key, held HOME + SELECT walks the six modes, and the MODE row is the same wheel from the band's page |
 | **SMELL THE GLOVE / invert** | `set.glove`, values `NONE MORE BLACK` / `NONE MORE BRIGHT` | The 1-bit screen inversion (a COLOUR row since slice E) |
 | **SPONTANEOUS COMBUSTION** | `mutate()`, messages `"COMBUSTION?"` / `"COMBUSTION"` | Held `SEL`: the header asks ~300 ms in, the deed fires ~700 ms in (shake, VOLUME floor 7); the release does not also toggle the lock |
 
@@ -171,9 +175,11 @@ OCT±`); REC keeps its own press-time bookkeeping.
 
 ## 3. SETTINGS — the band's page (page 6, opened by `GLO`)
 
-Layout: header as usual · body band = **seven rows** (`SET_NAME`, 24 px pitch since the keys retired),
-one cursor tick (`ui.set_row`), value column right · the 16-tick bar foot at the bottom while the
-sequencer runs · status strip along the foot.
+Layout: header as usual · body band = **twelve rows** (`SET_NAME`, 24 px pitch) in an
+**eight-row window**: `top = clamp(row-3, 0, NSET-8)` centres the cursor and clamps at both ends,
+and a tick column down x 236 (one per row, the visible span lit in `hi`) says where the window
+sits · one cursor tick (`ui.set_row`), value column right · the 16-tick bar foot at the bottom
+while the sequencer runs · status strip along the foot.
 
 Row list with exact value strings (`settings_value`):
 
@@ -185,13 +191,18 @@ Row list with exact value strings (`settings_value`):
 | `KIT` | `ANALOG / PUNK / BLAST / DISCO` (`KIT_NAME`) | ±1 detent | cycles `seq_kit_sel`, `eng_kit(i)`, marks dirty |
 | `DRUMS` | `NONE / PUNK / GALLOP / D-BEAT` (`DRUMS_NAME`) | ±1 detent | cycles `seq_pat`, marks dirty |
 | `PATCH` | `SETLIST[set.patch].name` — one of 64 (`THE RIFF`, `BIG BOTTOM`, …, `ENCORE`) | ±1 detent, wraps | `patch_load(i)`: seeds all twenty macros, wears the patch's `wave`, `fmode`, `kit`, `pat`; marks dirty. Rows stay live overrides (see slice A below) |
+| `WAVE` | `RIFF` / `BOTTOM` (`WAVE_NAME`) | by direction | slice C: the row-home of the held-`FX`+`PRESET` combo. Up → `BOTTOM`, down → `RIFF`; on change `patch_face()` (unison's face, macros untouched), marks dirty |
+| `MODE` | one of six (`MODE_NAME`) | ±1 detent, wraps | slice C: the row-home of held-`HOME`+`SELECT`. Walks `set.mode`, marks dirty |
+| `FILTER` | `LADDER / BAND / HIGH` (`FMODE_NAME`) | ±1 detent, wraps | slice C: the row-home of held-`SEQ`+`SELECT`. `eng_param(P_FMODE)`. `fmode` rides no record → **no dirty** |
+| `SWING` | 0 … 11 (`seq_swung`) | ±1 detent, clamps | slice C (D2 landed): walks the live `seq_swung`, marks dirty — the SPN4 `set.swing` byte, carried by `SAVE`/`settings_apply` |
+| `GATE` | 1 … 11 (`seq_gated`) | ±1 detent, clamps | slice C (D2 landed): the live `seq_gated`, floor of 1, marks dirty — the `set.gate` byte |
 | `CLEAR RIFF` | `HOLD REC` (constant) | — | **row turns nothing** by design; a turn just re-says `CLEAR RIFF / HOLD REC`. The deed is the held `REC` (`rec_clear()`) |
 
 Encoders on this page (priority order in `input()`):
 
 | Encoder | Action here |
 | --- | --- |
-| `SELECT` | walks the cursor `ui.set_row` ±1 mod `NSET` (7); says `ROW VALUE` |
+| `SELECT` | walks the cursor `ui.set_row` ±1 mod `NSET` (12), the window following; says `ROW VALUE` |
 | `ALGO`, `K1..K4` | all four are equivalent: `settings_turn(detent)` — turns the row under the cursor. The per-page macro identities of K1–K4 are **inactive** on this screen |
 | `PRESET` | the Setlist walk here too (slice B): every detent loads the next patch — the same state the PATCH row reads and writes |
 
@@ -217,14 +228,17 @@ Bluetooth device sub-mode (`ui.looking`, `FM1B_BLE_CENTRAL` in `fm1.toml` = true
 
 1. `REC` tap on the row → `BLE SCANNING`, `ui.looking = 1`.
 2. `ALGO` → `btdev_choose(pick ± detent)` — walks the found-device names in the row's value field.
-   While `ui.looking` is set, ALGO is the device picker **on any screen** — the dial cannot turn.
+   The picker lives **on this row only** (slice C): `ui.looking` cannot survive leaving the row or
+   the page, so the screen dial is never held hostage by a scan any more.
 3. `REC` again → connect (`DEV …` / `btdev_word`); `REC` once more → let it go.
-4. **Code fact (verified in `app.c`):** `ui.looking` is cleared *only* by that second `REC` press
-   (and at `app_host_reboot`). Walking off the row (`SELECT`), closing the page (`GLO`), or going
-   `HOME` does **not** stop the scan — despite PLAN.md's slice-E note claiming "leaving the BT row
-   mid-scan stops the scan". PLAN corrected 2026-12-14; the leave-stops-scan behavior is an R6
-   to-do (slice C folds it in). Also: while looking, `ALGO` is hijacked into the device picker on
-   **every** screen, so the screen dial is dead until the scan ends.
+4. **Code fact (D1 fixed, slice C, 2026-12-16):** `input()` ends the look every frame it finds the
+   cursor off the BLUETOOTH row or the page off SETTINGS — walking away (`SELECT`), closing the
+   page (`GLO`/`HOME`/`EDIT`), or jumping to the sequencer (`SEQ`) all stop the scan; returning to
+   the row starts clean (no zombie list). A device already connecting or connected rides on: the
+   link is `btdev`'s own, and `btdev_page(0)` only stops the scanning. `app_host_reboot` still
+   forgets `ui.looking` with the rest of RAM. (Until this slice the leak — looking surviving every
+   exit and hijacking ALGO on every screen — was the audit's §8 finding; PLAN.md's slice-E note
+   had claimed otherwise and was corrected 2026-12-14. Both debts are closed now.)
 
 ---
 
@@ -310,8 +324,8 @@ right-pinned `<pct>%` (or red `11` past ten). The 27 keys are no longer mirrored
 | Encoders with no action | **none** — all 7 `EN_*` handled in every screen state. The encoder fallback (`app_say(ENC_NAME, turns)`) is likewise unreachable. |
 | Non-functional macros under SETTINGS | K1–K4 lose their per-page macro identities there (they become row-turners) — listed, not omitted, because that mapping *is* their function on that screen. |
 | `CLEAR RIFF` row | intentional inert row ("turns nothing; it says HOLD REC") — kept in §3 with its flag. |
-| Swing / gate | `seq_swung` / `seq_gated` exist and are scripted (`swing N`, `gate N` host commands, verified in `app.c`) but have **no panel control yet** — planned UI, currently inaccessible from the hardware. Registered in PLAN.md ("Still in R5" and the R6 debts list): a knob or row in R6, or named computer-only in the manual. |
-| BT scan leak (§3 item 4) | Confirmed 2026-12-14: `ui.looking` survives leaving the BLUETOOTH row / closing GLO; only a second `REC` (or power-off) ends it. PLAN.md's slice-E note has been corrected; the fix (stop the scan on leave, and confine the ALGO hijack to the BLUETOOTH row) is an R6 to-do (slice C). While looking, `ALGO` is the device picker on every screen, so the screen dial is dead until the scan ends. |
+| Swing / gate | **D2 landed with UI slice C (2026-12-16)**: `SWING` / `GATE` rows (§3) drive the live `seq_swung` / `seq_gated`, `SAVE` copies them into the SPN4 bytes they've always had, `settings_apply` loads them back — proven through a `reboot` in `basic.txt` (and the host `swing N` / `gate N` words now dirty the record like `kit`/`drums` do). |
+| BT scan leak (§3 item 4) | **D1 landed with UI slice C**: `input()` ends `ui.looking` the frame the cursor leaves the BLUETOOTH row or the page leaves SETTINGS; the ALGO picker branch is scoped to that row too. A connect in flight rides on (`btdev` owns the link); the dial is never hijacked off the row. Tested by `expect look` in the band-page section. |
 | MIDI-learn, patch store ("The Setlist") | The **factory** half built with R6 slice A (2026-12-14): 64 `const` rows, the PATCH row, SPN4. The **user** bank (OBJ_PATCH, CRC32, SAVE TO) is still R6 slice B. MIDI learn stays **declined for R6** by `docs/plan-drafts/R6-C-MIDI.md` (fixed CC 20..39 map ships; learn is R7's to want). |
 | Web emulator page (R7) | hosts this same firmware UI; its chrome (font, red-glow frame, keyboard hints) is fork-local page styling, not a firmware screen. |
 
