@@ -36,7 +36,7 @@ enum {
     P_SNH,                             /* R2: LFO 1 holds a random step (0.5 up) instead of sweeping */
     P_VIB,                             /* R2: LFO 2's depth on pitch in cents: vibrato low, growl high */
     P_GRATE,                           /* R2: LFO 2's rate: 0 ~ 2 Hz .. 1 ~ 400 Hz */
-    P_NOISE,                           /* R2: the Exploding Drummer: a velocity-scaled burst at the attack */
+    P_DUCK,                            /* a one-shot wah: the quack, a resonant fall on each strike */
     P_CHOR,                            /* R3: STEREO CHORUS, the 80s ensemble: its level in the mix */
     P_DEL,                             /* R3: ARENA DELAY: ping-pong, tempo's eighths, its level */
     P_REV,                             /* R3: STONEHENGE: the stone-slab hall, its level */

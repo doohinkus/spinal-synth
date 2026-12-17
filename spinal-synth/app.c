@@ -117,7 +117,7 @@ static const char *const MAC_NAME[NPAGES][4] = {
     {"CRUNCH", "SUSTAIN", "SHRED", "VOLUME"},
     {"SHAPE", "DETUNE", "XMOD", "BIG BOTTOM"},
     {"CUTOFF", "RESONANCE", "ENV 2", "DRIVE"},
-    {"DRUM", "WAH", "GROWL", "VIBRATO"},
+    {"DUCK", "WAH", "GROWL", "VIBRATO"},
     {"TEMPO", "CHORUS", "DELAY", "REVERB"},
 };
 static int8_t mp[NPAGES][4] = { {9, 2, 3, 9}, {2, 4, 3, 3}, {9, 2, 4, 6}, {3, 0, 2, 0}, {5, 3, 2, 2} };
@@ -151,7 +151,7 @@ static void apply_macro(int32_t pg, int32_t slot)
     case 9:  mp[0][1] = (int8_t)p; eng_param(P_RES, 0.95f * v); break;
     case 10: eng_param(P_E2, v); break;
     case 11: mp[0][0] = (int8_t)p; eng_param(P_DRIVE, 0.9f * v); break;
-    case 12: eng_param(P_NOISE, v); break;
+    case 12: eng_param(P_DUCK, v); break;
     case 13: eng_param(P_WAH, v); break;
     case 14: eng_param(P_GRATE, v); break;
     case 15: eng_param(P_VIB, v); break;
@@ -184,7 +184,7 @@ static volatile uint32_t voice_vel = 127;    /* its velocity: shown on the key *
 typedef struct {
     char name[12];
     uint8_t mp[NPAGES][4];               /* {CRUNCH SUSTAIN SHRED VOLUME, SHAPE DETUNE XMOD BOTTOM,
-                                          * CUTOFF RESO ENV2 DRIVE, DRUM WAH GROWL VIBRATO,
+                                          * CUTOFF RESO ENV2 DRIVE, DUCK WAH GROWL VIBRATO,
                                           * TEMPO CHORUS DELAY REVERB} — every one 0..11 */
     uint8_t wave;                        /* which face the engine wears: 0 RIFF, 1 BIG BOTTOM */
     uint8_t fmode;                       /* 0 ladder, 1 band, 2 high (SEQ's, worn from here) */

@@ -35,8 +35,8 @@
 
 #define SR 44100.0f                     /* nominal; the physical 44,117.6 is the platform's problem */
 #define NK (ENG_POLY + ENG_UNI)
-/* a tap plays at one level however it lands. Velocity still shapes the strike — the Exploding
- * Drummer's burst and the pinch — it does not scale the note. 0.85 is a firm tap's old level
+/* a tap plays at one level however it lands. Velocity still shapes the strike — the duck and
+ * the pinch — it does not scale the note. 0.85 is a firm tap's old level
  * (about 108 of 127), under a full-velocity chord so the wall keeps the headroom it was tuned for. */
 #define STRIKE_LVL 0.85f
 #define STRIKE_SUS 0.9f                 /* and one hold: the body does not thin with a lighter landing */
@@ -46,7 +46,7 @@ typedef struct {
     int32_t note;                       /* MIDI, -1 = free */
     uint32_t age;                       /* struck order, for stealing */
     uint8_t held;                       /* its key is down */
-    float vel;                          /* the strike's velocity, 0..1: the burst and the pinch, not the level */
+    float vel;                          /* the strike's velocity, 0..1: the duck and the pinch, not the level */
     float f1, f2, fs;                   /* osc 1 / osc 2 / sub frequency, Hz */
     float ft;                           /* osc 1's target: the glide rides f1 to it, f2 and fs follow */
     float p1, p2, ps;                   /* phases, 0..1 turns */
@@ -61,8 +61,8 @@ typedef struct {
     float dcp, dcs;                     /* R2 the DC blocker after the tube stage's asymmetry */
     float e2, e2a;                      /* R2 env 2: the pluck that bends the cutoff, and its attack step */
     uint8_t e2st;                       /* R2 0 attack, 1 decay, 2 done */
-    uint32_t rnd;                       /* R2 the Exploding Drummer's noise state */
-    int16_t nlen;                       /* R2 the burst's samples left (~3 ms at the strike) */
+    float duck;                         /* the quack: 1 at the strike, gone in about a fifth of a second */
+    float dph, dph2;                    /* its two falling formants */
     uint8_t pinch;                      /* R4 the pinch harmonic: armed for this strike, riding the 3rd partial */
     float penv;                         /* R4 its own quick envelope */
 } voice_t;
@@ -239,7 +239,7 @@ void eng_init(void)
     par[P_SNH] = 0.0f;
     par[P_VIB] = 0.0f;
     par[P_GRATE] = 0.2f;
-    par[P_NOISE] = 0.25f;               /* the drummer is armed; velocity decides how hard */
+    par[P_DUCK] = 0.25f;                /* a hint of quack until the page says otherwise */
     par[P_CHOR] = 0.2f;
     par[P_DEL] = 0.15f;
     par[P_REV] = 0.25f;
@@ -434,8 +434,9 @@ static void voice_strike(voice_t *v, int32_t note, uint32_t vel, int glide)
     v->e2 = 0.0f; v->e2st = 0;          /* env 2: the pluck re-plucks with every strike */
     v->fc_t = 0;                        /* and the cutoff takes aim again on the first sample of the new pluck */
     v->e2a = 1.0f / (5.0e-3f * SR);     /* 5 ms to the top */
-    v->nlen = 132;                       /* the burst: 3 ms, its loudness decided by velocity at play */
-    v->rnd = (uint32_t)note * 2654435761u + v->age * 40503u + 12345u;
+    v->duck = 1.0f;                      /* the quack opens on the strike and falls from there */
+    v->dph = 0.0f;
+    v->dph2 = 0.2f;
     if (!glide) {                        /* a fresh strike spends the armed pinch; a legato one rides on */
         v->pinch = arm_pinch;
         v->penv = arm_pinch ? 0.85f + 0.15f * v->vel : 0.0f;
@@ -585,12 +586,19 @@ static inline __attribute__((always_inline)) float voice_sample(voice_t *v, cons
  * two further poles for the ladder mode: four in all, 24 dB down the page of it. */
 static inline __attribute__((always_inline)) float voice_stack(voice_t *v, float x, const float *pp, float wah)
 {
-    float damp = 2.0f - 1.85f * pp[P_RES], hp, out, d = pp[P_DRIVE], f_;
-    if (!v->fc_t) {                     /* R5: the cutoff rides the pluck and the wah, a few hundred Hz at the
-                                         * fastest — so its two expensive calls run every sixteenth of a
-                                         * millisecond, not every sample. Same maths, held longer. */
+    float dk = pp[P_DUCK] * pp[P_DUCK] * v->duck, hp, out, d = pp[P_DRIVE], f_;
+    float res = pp[P_RES] + dk * 0.55f; /* the quack sings: a wah, but only while the mouth is open */
+    float damp;
+    if (res > 0.82f)
+        res = 0.82f;
+    damp = 2.0f - 1.85f * res;
+    if (!v->fc_t) {                     /* R5: the cutoff rides the pluck, the wah and the quack — so its
+                                         * two expensive calls run every sixteenth of a millisecond, not
+                                         * every sample. Same maths, held longer. */
         float e2amt = pp[P_E2] * (v->e2 - 0.6f) * 5.0f;
-        float oct = 1.0f + pp[P_CUT] * 8.0f + e2amt + pp[P_WAH] * 3.0f * wah;
+        float base = 1.0f + pp[P_CUT] * 8.0f + e2amt + pp[P_WAH] * 3.0f * wah;
+        float quack = 3.1f + 3.4f * v->duck;   /* ~280 Hz shut .. ~2.7 kHz open: the vowel falling */
+        float oct = base + (quack - base) * dk;
         float fc = 32.0f * fm_exp2f(fm_clampf(oct, -1.5f, 8.6f));      /* 18 Hz .. 17.3 kHz */
         f_ = 2.0f * fm_sin_pi(FM_PI * fm_minf(fc, 0.215f * SR) / SR);
         if (f_ > 0.98f)
@@ -604,12 +612,6 @@ static inline __attribute__((always_inline)) float voice_stack(voice_t *v, float
                                            the odd ones and the soft top from the tanh */
         x = fm_tanhf(x * (1.0f + 6.0f * d) + 2.2f * d * x * x) * (1.0f - 0.45f * d);
         x += 0.12f * d * fm_tanhf(x * 3.0f);   /* a second, gentler stage: the sag of a pushed pair */
-    }
-    if (v->nlen > 0) {                  /* the Exploding Drummer: a velocity-scaled hit on the attack */
-        v->nlen--;
-        v->rnd ^= v->rnd << 13; v->rnd ^= v->rnd >> 17; v->rnd ^= v->rnd << 5;
-        x += ((float)(v->rnd & 0xFFFFu) / 65536.0f - 0.5f) * pp[P_NOISE] * v->vel
-             * (float)v->nlen / 132.0f * 0.9f;
     }
     v->lo += f_ * v->bd;
     hp = x - v->lo - damp * v->bd;
@@ -626,6 +628,7 @@ static inline __attribute__((always_inline)) float voice_stack(voice_t *v, float
         out = v->bd;                    /* the 2-pole band */
     else
         out = hp;                       /* the 2-pole high */
+    out += v->bd * dk * 0.9f;           /* the resonant peak itself: the wah in the quack */
     v->dcs = out - v->dcp + 0.997f * v->dcs;   /* the tube's DC rides off before the mix */
     v->dcp = out;
     return fm_clampf(v->dcs, -2.5f, 2.5f);   /* limiter last, on the blocked signal: nothing upstream reaches the clamp */
@@ -734,7 +737,22 @@ PLAT_RAM_CODE void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             if (v->ps >= 1.0f)
                 v->ps -= 1.0f;
             x = voice_stack(v, voice_sample(v, pp), pp, wah);
-            mix += x * v->env * STRIKE_LVL;   /* one level a tap: velocity bit the burst, not the note */
+            mix += x * v->env * STRIKE_LVL;   /* one level a tap: velocity shapes the duck, not the note */
+            if (v->duck > 0.0f) {          /* DUCK: two falling formants, so the quack is heard even
+                                            * when the ladder is already open. A wah, said by a duck. */
+                float f = 380.0f + v->duck * 1420.0f, amp;   /* 1.8 kHz falling to 380: the vowel */
+                v->dph += f / SR;
+                if (v->dph >= 1.0f)
+                    v->dph -= 1.0f;
+                v->dph2 += f * 1.9f / SR;
+                if (v->dph2 >= 1.0f)
+                    v->dph2 -= 1.0f;
+                amp = pp[P_DUCK] * pp[P_DUCK] * v->duck * (0.7f + 0.3f * v->vel);
+                mix += (fm_sin_turns(v->dph) * 2.4f + fm_sin_turns(v->dph2) * 1.05f) * amp;
+                v->duck -= v->duck * 1.5e-4f + 1.5e-6f;   /* ~150 ms: long enough to hear it fall */
+                if (v->duck < 0.02f)
+                    v->duck = 0.0f;
+            }
             if (v->pinch) {                /* R4 the pinch: the third partial, its own quick life, over the stack */
                 v->penv -= v->penv * 5.0e-4f + 3.0e-6f;
                 if (v->penv < 1.0f / 4096.0f)

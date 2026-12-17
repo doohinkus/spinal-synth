@@ -1356,3 +1356,20 @@ key 12 down 40
 wait 40
 expect vel 40
 key 12 up
+# DUCK is a one-shot wah, not the kit. Zero was the note alone, above. Eleven quacks:
+# the strike is louder, and the name on the screen is the new one.
+tap LFO
+wait 40
+spin K1 11
+wait 40
+expect mac12 11
+said DUCK 11
+panic
+wait 200
+peakreset
+key 12 down 100
+wait 120
+key 12 up
+wait 400
+expect peak_db_min -14
+expect peak_db_max -8

@@ -104,7 +104,7 @@ screen shakes 160 ms ("ONE LOUDER admits it").
 | 1 AMP STACK | `CRUNCH` | `SUSTAIN` | `SHRED` | `VOLUME` |
 | 2 OSCILLATORS | `SHAPE` | `DETUNE` | `XMOD` | `BIG BOTTOM` |
 | 3 FILTER & DRIVE | `CUTOFF` | `RESONANCE` | `ENV 2` | `DRIVE` |
-| 4 ENV & LFO | `DRUM` | `WAH` | `GROWL` | `VIBRATO` |
+| 4 ENV & LFO | `DUCK` | `WAH` | `GROWL` | `VIBRATO` |
 | 5 RIFF & FX | `TEMPO` | `CHORUS` | `DELAY` | `REVERB` |
 
 Sections/actions per macro (`apply_macro`, page-major slot index):
@@ -123,7 +123,7 @@ Sections/actions per macro (`apply_macro`, page-major slot index):
 | `RESONANCE` | `P_RES`; syncs page-1 `SUSTAIN` | |
 | `ENV 2` | `P_E2` | |
 | `DRIVE` | `P_DRIVE` (0.9·v); syncs page-1 `CRUNCH` | |
-| `DRUM` | `P_NOISE` (velocity noise-burst transient) | |
+| `DUCK` | `P_DUCK`: a one-shot wah. Each strike opens a resonant peak near 2.7 kHz and lets it fall to ~280 Hz over ~150 ms, and two falling formants quack on top so the ladder cannot hide it. Zero is the note alone. Not the kit. | |
 | `WAH` | `P_WAH` | |
 | `GROWL` | `P_GRATE` (audio-rate growl FM) | |
 | `VIBRATO` | `P_VIB` | |
