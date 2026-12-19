@@ -743,6 +743,16 @@ seq start
 wait 1600
 expect seqbeats 6
 seq stop
+drums BOOM
+seq start
+wait 1600
+expect seqbeats 9
+seq stop
+drums HALF
+seq start
+wait 1600
+expect seqbeats 14
+seq stop
 drums NONE
 # R5 slice C: the eight lanes. The KIT names re-dress the same voices, the GM map says which lane
 # a cable's channel 10 strikes, and the per-lane tables let a fill live in bar four of the grid.
@@ -752,6 +762,14 @@ kit BLAST
 expect kit 2
 kit DISCO
 expect kit 3
+kit 666.8
+expect kit 4
+kit 666.9
+expect kit 5
+kit 666.6
+expect kit 6
+kit 666.7
+expect kit 7
 kit ANALOG
 expect kit 0
 # the GM percussion notes, as lane + 1 (0 is the unmapped answer): kick 36, snare 38, clap 39,
@@ -856,6 +874,105 @@ wait 800
 wavstop
 expect peak_db_max -0.2
 expect peak_db_min -20
+# the machine faces: each new kit speaks on its own lanes (a boom, a shell, a hat). The bounds are
+# wide on purpose here -- they prove the row is audible and not clipping; the character is by ear.
+kit 666.8
+drum kick 127
+peakreset
+wav m8k.wav
+wait 400
+wavstop
+expect peak_db_min -13
+expect peak_db_max -10
+drum snare 127
+peakreset
+wav m8s.wav
+wait 300
+wavstop
+expect peak_db_min -15
+expect peak_db_max -12
+drum closed 127
+peakreset
+wav m8h.wav
+wait 200
+wavstop
+expect peak_db_min -20
+expect peak_db_max -16
+panic
+wait 400
+kit 666.9
+drum kick 127
+peakreset
+wav m9k.wav
+wait 400
+wavstop
+expect peak_db_min -17
+expect peak_db_max -14
+drum snare 127
+peakreset
+wav m9s.wav
+wait 300
+wavstop
+expect peak_db_min -20
+expect peak_db_max -17
+drum closed 127
+peakreset
+wav m9h.wav
+wait 200
+wavstop
+expect peak_db_min -25
+expect peak_db_max -22
+panic
+wait 400
+kit 666.6
+drum kick 127
+peakreset
+wav m6k.wav
+wait 400
+wavstop
+expect peak_db_min -18
+expect peak_db_max -15
+drum snare 127
+peakreset
+wav m6s.wav
+wait 300
+wavstop
+expect peak_db_min -22
+expect peak_db_max -19
+drum closed 127
+peakreset
+wav m6h.wav
+wait 200
+wavstop
+expect peak_db_min -31
+expect peak_db_max -26
+panic
+wait 400
+kit 666.7
+drum kick 127
+peakreset
+wav m7k.wav
+wait 400
+wavstop
+expect peak_db_min -17
+expect peak_db_max -14
+drum snare 127
+peakreset
+wav m7s.wav
+wait 300
+wavstop
+expect peak_db_min -21
+expect peak_db_max -18
+drum closed 127
+peakreset
+wav m7h.wav
+wait 200
+wavstop
+expect peak_db_min -26
+expect peak_db_max -22
+panic
+wait 400
+kit ANALOG
 # the bar-four fills, counted: the gallop's tom run and the d-beat's roll add to the loop's sixteenths
 drums GALLOP
 seq start
@@ -871,6 +988,16 @@ drums D-BEAT
 seq start
 wait 6400
 expect seqbeats 23
+seq stop
+drums BOOM
+seq start
+wait 6400
+expect seqbeats 42
+seq stop
+drums HALF
+seq start
+wait 6400
+expect seqbeats 57
 seq stop
 drums NONE
 # One step cut into four, and a note tied over three: four hits, then one that holds
@@ -975,19 +1102,72 @@ expect tempo 240
 spin K1 -195
 wait 60
 said TEMPO 45
-# the two names: slice D left DISCO on the sticks and D-BEAT under the hand; each walks one step
+# the two names: slice D left DISCO on the sticks and D-BEAT under the hand; each walks one step.
+# The machine faces sit after DISCO, so one step lands on 666.8 and the walk wraps back to ANALOG.
 spin SELECT 1
 wait 60
 expect row 3
 expect kit 3
+# D7: a KIT turn answers by ear with the grid stopped -- kick, snare and hat strike (three lanes
+# open), and nothing of it is a grid hit or a recorder step
+panic
+wait 400
+expect seqdrums 0
+spin K1 1
+wait 60
+said KIT 666.8
+expect kit 4
+expect seqdrums 3
+spin K1 1
+wait 60
+said KIT 666.9
+expect kit 5
+spin K1 1
+wait 60
+said KIT 666.6
+expect kit 6
+spin K1 1
+wait 60
+said KIT 666.7
+expect kit 7
 spin K1 1
 wait 60
 said KIT ANALOG
 expect kit 0
+panic
+wait 400
+expect seqdrums 0
 spin SELECT 1
 wait 60
 expect row 4
 expect seqpat 3
+spin K1 -1
+wait 60
+said DRUMS GALLOP
+expect seqpat 2
+# the two slow patterns sit after D-BEAT; the walk wraps at NONE in both directions
+spin K1 1
+wait 60
+said DRUMS D-BEAT
+expect seqpat 3
+spin K1 1
+wait 60
+said DRUMS BOOM
+expect seqpat 4
+spin K1 1
+wait 60
+said DRUMS HALF
+expect seqpat 5
+spin K1 1
+wait 60
+said DRUMS NONE
+expect seqpat 0
+spin K1 -1
+wait 60
+spin K1 -1
+wait 60
+spin K1 -1
+wait 60
 spin K1 -1
 wait 60
 said DRUMS GALLOP

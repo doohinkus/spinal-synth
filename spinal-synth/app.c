@@ -58,7 +58,7 @@ static uint8_t set_dirty;                /* changed since the last save: SAVE is
 
 /* The pattern ids, hoisted above the settings record because its defaults name one; the patterns'
  * names and their per-lane tables live with the kit, further down. */
-enum { DRUMS_NONE, DRUMS_PUNK, DRUMS_GALLOP, DRUMS_DBEAT, DRUMS_N };
+enum { DRUMS_NONE, DRUMS_PUNK, DRUMS_GALLOP, DRUMS_DBEAT, DRUMS_BOOM, DRUMS_HALF, DRUMS_N };
 
 #define NWAVE 3
 static const char *const WAVE_NAME[NWAVE] = {"RIFF", "BOTTOM", "LEAD"};   /* the voice's three faces */
@@ -699,8 +699,9 @@ static void key_release(uint32_t k)
  * a step lands on its sample instead of on its block. Nothing here touches the screen's state,
  * nothing allocates, and the grid is read-only while it runs: it is the same 128 bytes the text
  * grammar writes (riff.h), so a record and a live riff cannot drift apart. */
-static const char *const DRUMS_NAME[DRUMS_N] = {"NONE", "PUNK", "GALLOP", "D-BEAT"};
-static const char *const KIT_NAME[KIT_N] = {"ANALOG", "PUNK", "BLAST", "DISCO"};
+static const char *const DRUMS_NAME[DRUMS_N] = {"NONE", "PUNK", "GALLOP", "D-BEAT", "BOOM", "HALF"};
+static const char *const KIT_NAME[KIT_N] = {"ANALOG", "PUNK", "BLAST", "DISCO",
+                                            "666.8", "666.9", "666.6", "666.7"};
 /* R5 slice C: the pattern is a per-lane table over the grid's whole four bars, not three one-bar
  * masks — which is what lets a fill live in bar four (the last sixteen bits) without the format
  * growing a per-step drum lane. Written bar over bar: the fill bar's field is leftmost. */
@@ -722,6 +723,22 @@ static const uint64_t DRUM_L[DRUMS_N][DR_N] = {
                0u,
                0xC000000000000000ull,                   /* the fill's last two, under the snare roll */
                0u, 0u, 0u,
+               0x0000000000000001ull},
+    {/* BOOM */  0x4101010101010101ull,                  /* 1 and 3, a pickup on 15 of bar 4 */
+               0x5550101010101010ull,                  /* 2 and 4, a roll over bar 4 */
+               0x1010101010101010ull,                  /* the hands stack on the snare */
+               0u,
+               0xFFFF000000000000ull,                  /* bar 4: sixteenths into the loop top */
+               0x4444444444444444ull,                  /* offbeat eighths: the open hat's breath */
+               0u,
+               0x0000000000000001ull},
+    {/* HALF */  0x2441044104410441ull,                  /* half-time: 1, 7, 11; a pickup in bar 4 */
+               0x1100010001000100ull,                  /* the 3, once a bar: the backbeat waits */
+               0x0100010001000100ull,
+               0u,
+               0xFFFFAAAAAAAAAAAAull,                  /* 'e' and 'a' taps, then bar 4's roll */
+               0x4040404040404040ull,                  /* the open hat on 7 and 15 */
+               0u,
                0x0000000000000001ull},
 };
 static const uint8_t DRUM_V[DR_N] = {120u, 112u, 110u, 104u, 90u, 96u, 84u, 118u};   /* a lane's plain strike */
@@ -864,6 +881,9 @@ static void settings_turn(int e)
         seq_kit_sel = (uint8_t)i;
         set_dirty = 1;                       /* the face rides in the record (slice D) */
         app_say("KIT", KIT_NAME[i]);
+        eng_drum(DR_KICK, 110);              /* D7: the row answers by ear even with the grid silent */
+        eng_drum(DR_SNARE, 100);
+        eng_drum(DR_CHAT, 90);
         break; }
     case SET_DRUMS: {
         int i = ((int)seq_pat + e) % DRUMS_N;

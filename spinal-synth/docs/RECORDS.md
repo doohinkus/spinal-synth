@@ -39,7 +39,7 @@ TEMPO   168
 SWING   0.55
 LOCK    E HARM MIN            (or LOCK OFF)
 BARS    2                     the loop's length in bars; the grid is still 64 steps of sixteenths
-DRUMS   GALLOP                a named auto pattern (NONE / PUNK / GALLOP / D-BEAT), following TEMPO
+DRUMS   GALLOP                a named auto pattern (NONE / PUNK / GALLOP / D-BEAT / BOOM / HALF), following TEMPO
 BAND    CRUNCH 9 SUSTAIN 2 SHRED 3 VOLUME 11 MODE LADDER PAGE3 3,4,6,11 ...
 # 64 tokens, one per step: pitch [ratchet] [mute] [tie] [accent]
 STEPS   1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2 ...

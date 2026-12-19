@@ -130,8 +130,8 @@ cursor holds; **PRESET** walks the patches, as everywhere; GLO again, or HOME, l
 | COLOUR | The screen, black on white or white on black — NONE MORE BLACK or NONE MORE BRIGHT. |
 | BLUETOOTH | ON or OFF. With it on, the row is also where you connect a Bluetooth MIDI device — see MIDI and audio. |
 | TEMPO | The clock, 40 to 240 bpm. Here PLAY is not the needle: tap it in time and the row sets the tempo to your taps. |
-| KIT | What the sticks wear: ANALOG, PUNK, BLAST or DISCO. |
-| DRUMS | The pattern the kit plays under the bar: NONE, PUNK, GALLOP or D-BEAT. |
+| KIT | What the sticks wear: ANALOG, PUNK, BLAST, DISCO, or a machine face — 666.8, 666.9, 666.6, 666.7. |
+| DRUMS | The pattern the kit plays under the bar: NONE, PUNK, GALLOP, D-BEAT, BOOM or HALF. |
 | PATCH | Which of the sixty-four patches the band is wearing — the same walk PRESET gives the knob. |
 | WAVE | The voice's face, three of them: RIFF (six independent voices), BIG BOTTOM (a three-voice unison gliding as one line) and LEAD (one voice, the longest glide). The patch wears its own; this row is yours to override, and so is the held-FX combo, until the next patch loads. |
 | MODE | The six scales — the row under held HOME's wheel. |

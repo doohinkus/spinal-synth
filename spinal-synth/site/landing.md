@@ -5,7 +5,7 @@ RIFF and the gliding BIG BOTTOM unison — under tube drive, a switchable filter
 arena FX that put the band in a stadium. Sixty-four patches ship with it, each the whole face:
 twenty macros, the wave, the filter, the drum kit and the pattern. Sixty-four steps of grid
 sequencer with power chords, palm mute and pinch squeal in the hand, and a kit of eight synthesized
-drums with four faces and four patterns that follow the lock. A key-and-mode scale lock means no
+drums with eight faces and six patterns that follow the lock. A key-and-mode scale lock means no
 note is wrong. The screen is strict black-and-white pixel art — a candle for the meter, a tombstone
 for the buried riffs — and the volume goes to eleven, where the stones come down.
 

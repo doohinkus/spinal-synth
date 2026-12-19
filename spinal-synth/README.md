@@ -2,7 +2,7 @@
 
 The metal riff machine for the FM-1: a big analog voice with two faces (the RIFF and the gliding
 BIG BOTTOM unison), one-finger power chords, palm-mute and pinch-harmonic toggles, a synthesized
-eight-lane kit with four patterns, sixty-four patches, a key-and-mode lock so no note is wrong, and
+eight-lane kit with eight faces and six patterns, sixty-four patches, a key-and-mode lock so no note is wrong, and
 a master volume that goes up to 11.
 Strict 1-bit black-and-white pixel art — the thrash logo splash, the candle meter that goes to 11, the drum kit and its tombstones
 (see `docs/img/references/`) — with a *SMELL THE GLOVE* inverted mode and one red flash past ten.

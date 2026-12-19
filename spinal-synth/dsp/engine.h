@@ -60,12 +60,13 @@ int eng_live(void);                              /* voices sounding: the tests w
 int eng_top_note(void);                          /* the note the player last struck (-1: none held) */
 
 /* R5 the kit: eight synthesized lanes, no samples and no tables — a swept sine, a noisy band and
- * a noisy top, per-lane numbers that a KIT name re-dresses (ANALOG, PUNK, BLAST, DISCO) — into the
- * stack before the arena so the band plays in one room. Lanes answer to the GM percussion notes,
- * which is what channel 10 means on any pad or cable and what R8's MIDI out will send. Safe from
- * the audio interrupt (a plain store the render reads), and from the main loop. */
+ * a noisy top, per-lane numbers that a KIT name re-dresses (ANALOG, PUNK, BLAST, DISCO, and the
+ * machine faces 666.8 / 666.9 / 666.6 / 666.7) — into the stack before the arena so the band plays
+ * in one room. Lanes answer to the GM percussion notes, which is what channel 10 means on any pad
+ * or cable and what R8's MIDI out will send. Safe from the audio interrupt (a plain store the
+ * render reads), and from the main loop. */
 enum { DR_KICK, DR_SNARE, DR_CLAP, DR_TOM, DR_CHAT, DR_OHAT, DR_RIDE, DR_CRASH, DR_N };
-enum { KIT_ANALOG, KIT_PUNK, KIT_BLAST, KIT_DISCO, KIT_N };
+enum { KIT_ANALOG, KIT_PUNK, KIT_BLAST, KIT_DISCO, KIT_808, KIT_909, KIT_606, KIT_707, KIT_N };
 void eng_drum(int which, uint32_t vel);          /* struck: velocity 0..127 decides how hard */
 int eng_drum_gm(uint32_t note);                  /* a GM percussion note's lane, -1 if unmapped */
 void eng_kit(int which);                         /* the character the next strikes wear */

@@ -204,8 +204,8 @@ Row list with exact value strings (`settings_value`):
 | `COLOUR` | `NONE MORE BLACK` / `NONE MORE BRIGHT` | any turn knob | flips `set.glove`; full `lcd_fill` invert lands whole |
 | `BLUETOOTH` | `ON` / `OFF` (or the scan list, below) | knob → `ble_toggle()`; **tap `REC` → device list** | `plat_ble_enable(!set.ble_off)`; held REC does nothing on this row |
 | `TEMPO` | bpm number | ±1 detent | `bpm` clamp **40 … 240**, `eng_tempo`; **`PLAY` here taps time instead of the needle** (`tempo_tap`: two taps set the gap, ≥250 ms floor, >2.5 s gap restarts) |
-| `KIT` | `ANALOG / PUNK / BLAST / DISCO` (`KIT_NAME`) | ±1 detent | cycles `seq_kit_sel`, `eng_kit(i)`, marks dirty |
-| `DRUMS` | `NONE / PUNK / GALLOP / D-BEAT` (`DRUMS_NAME`) | ±1 detent | cycles `seq_pat`, marks dirty |
+| `KIT` | `ANALOG / PUNK / BLAST / DISCO / 666.8 / 666.9 / 666.6 / 666.7` (`KIT_NAME`) | ±1 detent | cycles `seq_kit_sel`, `eng_kit(i)`, marks dirty |
+| `DRUMS` | `NONE / PUNK / GALLOP / D-BEAT / BOOM / HALF` (`DRUMS_NAME`) | ±1 detent | cycles `seq_pat`, marks dirty |
 | `PATCH` | `SETLIST[set.patch].name` — one of 64 (`THE RIFF`, `BIG BOTTOM`, …, `ENCORE`) | ±1 detent, wraps | `patch_load(i)`: seeds all twenty macros, wears the patch's `wave`, `fmode`, `kit`, `pat`; marks dirty. Rows stay live overrides (see slice A below) |
 | `WAVE` | `RIFF` / `BOTTOM` / `LEAD` (`WAVE_NAME`) | ±1 detent, wraps | the row-home of the held-`FX`+`PRESET` combo. Cycles the three faces; on change `patch_face()` (the face, macros untouched), marks dirty |
 | `MODE` | one of six (`MODE_NAME`) | ±1 detent, wraps | slice C: the row-home of held-`HOME`+`SELECT`. Walks `set.mode`, marks dirty |
@@ -287,7 +287,7 @@ Controls on this page:
 | --- | --- |
 | `ALGO` (turn) | the screen dial — leaves by one stop either way (`6 SETTINGS ← → 1 AMP STACK`, wrapping) |
 | `K1..K4` | wear **page 5's four** — `TEMPO, CHORUS, DELAY, REVERB`, the same `mp[4][0..3]` slots, so THE RIFF and RIFF & FX always agree (a detent here moves the clock under the grid) |
-| `SELECT` | walks the drum pattern ±1 mod `DRUMS_N` (`NONE / PUNK / GALLOP / D-BEAT`), says `DRUMS <name>` — the live name: it answers by ear whatever the kit face is (D7's silence). The kit stays on its SETTINGS row |
+| `SELECT` | walks the drum pattern ±1 mod `DRUMS_N` (`NONE / PUNK / GALLOP / D-BEAT / BOOM / HALF`), says `DRUMS <name>` — the live name: it answers by ear whatever the kit face is (D7's silence). The kit stays on its SETTINGS row |
 | `PRESET` | the Setlist walk (slice B) — as everywhere; held-`FX` still borrows it for the wave |
 | `EDIT` / `HOME` | to page 1 (`EDIT` never walks through 6/7 from the macro pages; from here it means home) |
 | `GLO` | to SETTINGS (page 6) |
