@@ -49,7 +49,7 @@ typedef struct {
     uint8_t swing, gate;                 /* R6 slice A (amended with D): the two feels, in steps of eleven —
                                           * fields land now so SPN4 is the milestone's one and only reset;
                                           * D gives them rows and wires them into the clock */
-    uint8_t rsv;                         /* pad: 4 + 16 + 128 = 148 exactly */
+    uint8_t rsv;                         /* pad: 4 + 16 + 128 = 148 exactly (written 0, never read) */
     riff_step riff[RIFF_STEPS];          /* R5 slice D: the grid itself, the same 128 bytes the text
                                           * grammar writes (riff.h). */
 } settings_t;
@@ -111,16 +111,18 @@ static int32_t map_note(uint32_t k)
 #define NPAGE_RIFF (NPAGE_SET + 1)          /* UI slice A: THE RIFF screen, the lens grown up — page 7.
                                              * SEQ jumps here, ALGO dials to it, and the page rides the
                                              * record like any other (SPN4 stands: only the gate widens) */
-static const char *const PAGE_NAME[NPAGE_RIFF] = {"AMP STACK", "OSCILLATORS", "FILTER & DRIVE", "ENV & LFO",
+static const char *const PAGE_NAME[NPAGE_RIFF] = {"AMP STACK", "OSCILLATORS", "LFO", "ENV",
                                                   "RIFF & FX", "SETTINGS", "THE RIFF"};
 static const char *const MAC_NAME[NPAGES][4] = {
-    {"CRUNCH", "SUSTAIN", "SHRED", "VOLUME"},
+    {"CRUNCH", "REZO", "SHRED", "VOLUME"},
     {"SHAPE", "DETUNE", "XMOD", "BIG BOTTOM"},
-    {"CUTOFF", "RESONANCE", "ENV 2", "DRIVE"},
-    {"DUCK", "WAH", "GROWL", "VIBRATO"},
+    {"RATE", "DEPTH", "SHAPE", "DEST"},
+    {"ATTACK", "DECAY", "SUSTAIN", "RELEASE"},
     {"TEMPO", "CHORUS", "DELAY", "REVERB"},
 };
-static int8_t mp[NPAGES][4] = { {9, 2, 3, 9}, {2, 4, 3, 3}, {9, 2, 4, 6}, {3, 0, 2, 0}, {5, 3, 2, 2} };
+static int8_t mp[NPAGES][4] = { {9, 2, 3, 9}, {2, 4, 3, 3}, {1, 4, 0, 0}, {0, 3, 9, 1}, {5, 3, 2, 2} };
+static const char *const LSHAPE_NAME[5] = {"SINE", "TRIANGLE", "SAW", "SQUARE", "S&H"};
+static const char *const LDEST_NAME[3] = {"FILTER", "PITCH", "AMP"};
 static uint8_t fmode;                    /* 0 ladder, 1 band, 2 high: worn by patches; the panel
                                           * speaks it on held SEQ + SELECT and the FILTER row */
 static uint32_t bpm = 155;               /* TEMPO's, until R5's sequencer shares it */
@@ -138,23 +140,22 @@ static void apply_macro(int32_t pg, int32_t slot)
     float v = (float)p / 11.0f;
     /* pages that share an engine parameter keep their knob positions in step */
     switch (pg * 4 + slot) {
-    case 0:  mp[2][0] = (int8_t)p; eng_param(P_CUT, eff_cut(p));
-             mp[2][3] = (int8_t)p; eng_param(P_DRIVE, 0.08f + 0.82f * v); break;   /* CRUNCH: the bite and the heat */
-    case 1:  mp[2][1] = (int8_t)p; eng_param(P_RES, 0.95f * v); eng_param(P_E2, 0.85f * v); break;
+    case 0:  eng_param(P_CUT, eff_cut(p)); eng_param(P_DRIVE, 0.08f + 0.82f * v); break;  /* CRUNCH: the sole home of the bite and the heat */
+    case 1:  eng_param(P_RES, 0.95f * v); eng_param(P_E2, 0.85f * v); break;               /* REZO: the sole home of resonance and env 2 */
     case 2:  mp[1][1] = (int8_t)p; eng_param(P_DETUNE, 0.9f * v); eng_param(P_XMOD, 0.6f * v); break;
     case 3:  break;                       /* VOLUME rides app_render's trim */
     case 4:  eng_param(P_SHAPE, v); break;
     case 5:  mp[0][2] = (int8_t)p; eng_param(P_DETUNE, v); break;
     case 6:  eng_param(P_XMOD, 0.8f * v); eng_param(P_SYNC, p >= 9 ? 1.0f : 0.0f); break;
     case 7:  eng_param(P_SUB, v); break;
-    case 8:  mp[0][0] = (int8_t)p; eng_param(P_CUT, eff_cut(p)); break;
-    case 9:  mp[0][1] = (int8_t)p; eng_param(P_RES, 0.95f * v); break;
-    case 10: eng_param(P_E2, v); break;
-    case 11: mp[0][0] = (int8_t)p; eng_param(P_DRIVE, 0.9f * v); break;
-    case 12: eng_param(P_DUCK, v); break;
-    case 13: eng_param(P_WAH, v); break;
-    case 14: eng_param(P_GRATE, v); break;
-    case 15: eng_param(P_VIB, v); break;
+    case 8:  eng_param(P_LRATE, v); break;                 /* page 3: one LFO — RATE */
+    case 9:  eng_param(P_LDEPTH, v); break;                /* DEPTH */
+    case 10: eng_param(P_LSHAPE, v); break;                /* SHAPE */
+    case 11: eng_param(P_LDEST, v); break;                 /* DEST */
+    case 12: eng_param(P_ATT, v); break;                   /* page 4: a real amp ADSR */
+    case 13: eng_param(P_DEC, v); break;
+    case 14: eng_param(P_SUS, v); break;
+    case 15: eng_param(P_REL, v); break;
     case 16: bpm = 80u + (uint32_t)p * 15u; eng_tempo((float)bpm); break;
     case 17: eng_param(P_CHOR, v); break;
     case 18: eng_param(P_DEL, v); break;
@@ -183,8 +184,8 @@ static volatile uint32_t voice_vel = 127;    /* its velocity: shown on the key *
 #define NPATCH 64
 typedef struct {
     char name[12];
-    uint8_t mp[NPAGES][4];               /* {CRUNCH SUSTAIN SHRED VOLUME, SHAPE DETUNE XMOD BOTTOM,
-                                          * CUTOFF RESO ENV2 DRIVE, DUCK WAH GROWL VIBRATO,
+    uint8_t mp[NPAGES][4];               /* {CRUNCH REZO SHRED VOLUME, SHAPE DETUNE XMOD BOTTOM,
+                                          * RATE DEPTH SHAPE DEST, ATTACK DECAY SUSTAIN RELEASE,
                                           * TEMPO CHORUS DELAY REVERB} — every one 0..11 */
     uint8_t wave;                        /* which face the engine wears: 0 RIFF, 1 BIG BOTTOM */
     uint8_t fmode;                       /* 0 ladder, 1 band, 2 high (SEQ's, worn from here) */
@@ -192,75 +193,76 @@ typedef struct {
     uint8_t pat;                         /* ... and the pattern's name (DRUMS_*); rows stay live overrides */
 } patch_t;
 static const patch_t SETLIST[NPATCH] = {
-    /* ---- the two faces the instrument came with: today's seeds, verbatim ---- */
-    {"THE RIFF",   {{9,2,3,9},{2,4,3,3},{9,2,4,6},{3,0,2,0},{5,3,2,2}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"BIG BOTTOM", {{6,4,4,9},{7,5,2,8},{6,4,6,8},{2,0,2,0},{5,6,4,7}},  1, 0, KIT_ANALOG, DRUMS_GALLOP},
+    /* ---- the two faces the instrument came with: pages 1/2/5 verbatim; pages 3/4 re-set for
+            the LFO and ENV redesign (the page-3/4 bytes of old records are re-read as these) ---- */
+    {"THE RIFF",   {{9,2,3,9},{2,4,3,3}, {1,4,0,0}, {0,3,9,1}, {5,3,2,2}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"BIG BOTTOM", {{6,4,4,9},{7,5,2,8}, {0,3,3,5}, {1,4,9,2}, {5,6,4,7}},  1, 0, KIT_ANALOG, DRUMS_GALLOP},
     /* ---- 2..17: riffs — the chugs, the charges, the anthems ---- */
-    {"GOES TO 11", {{11,9,11,11},{9,9,11,6},{11,9,11,11},{9,7,9,7},{11,9,9,9}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"NONE MORE",  {{2,2,1,7},{1,3,1,4},{2,2,2,2},{2,8,1,0},{7,3,4,6}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"STONEHENGE", {{8,4,4,9},{3,4,2,5},{8,4,5,8},{2,6,4,2},{5,9,9,11}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"HOLY HAND",  {{10,3,5,10},{5,6,4,4},{10,3,6,10},{8,0,4,1},{9,6,5,4}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"LOURD",      {{9,2,3,9},{2,4,3,3},{9,2,4,9},{3,0,2,0},{6,4,3,3}},  0, 0, KIT_ANALOG, DRUMS_PUNK},
-    {"SPAM GUT",   {{7,5,6,8},{6,2,3,2},{7,5,4,7},{4,4,1,2},{4,2,3,4}},  0, 0, KIT_PUNK, DRUMS_PUNK},
-    {"RUNAWAY",    {{10,4,9,10},{8,7,9,3},{10,4,7,10},{6,3,8,4},{11,4,5,5}}, 0, 0, KIT_BLAST, DRUMS_GALLOP},
-    {"BLACKDOG",   {{8,2,2,8},{2,3,1,7},{8,2,5,8},{3,1,3,0},{3,4,5,6}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"DAWN RAID",  {{9,3,7,9},{5,5,6,2},{9,3,5,9},{5,4,5,6},{10,5,5,4}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"THE GRAIL",  {{4,6,4,8},{3,2,2,6},{4,6,3,3},{3,7,1,7},{4,8,9,10}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"CAMELOT",    {{7,4,3,9},{4,3,4,5},{7,4,4,7},{5,2,2,3},{6,5,4,5}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"WELLINGTON", {{7,3,5,8},{5,4,4,4},{7,3,5,8},{9,3,6,1},{7,3,7,5}},  0, 0, KIT_DISCO, DRUMS_DBEAT},
-    {"FLESH WOUND",{{9,1,4,9},{3,5,2,3},{9,1,7,9},{9,0,3,0},{8,1,1,2}},  0, 0, KIT_PUNK, DRUMS_PUNK},
-    {"TIRE IRON",  {{10,2,6,9},{6,8,8,4},{10,2,6,10},{8,1,9,0},{9,2,4,4}}, 0, 0, KIT_BLAST, DRUMS_DBEAT},
-    {"GREEN PASTY",{{6,4,3,8},{3,3,2,4},{6,4,4,6},{3,3,2,3},{5,5,4,6}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"VIKING",     {{7,5,5,9},{4,4,3,6},{7,5,4,7},{3,5,3,5},{5,9,7,8}},  0, 0, KIT_DISCO, DRUMS_GALLOP},
+    {"GOES TO 11", {{11,9,11,11},{9,9,11,6}, {1,6,0,0}, {0,3,10,1}, {11,9,9,9}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"NONE MORE",  {{2,2,1,7},{1,3,1,4}, {1,3,0,0}, {0,2,8,1}, {7,3,4,6}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"STONEHENGE", {{8,4,4,9},{3,4,2,5}, {0,4,3,0}, {1,4,9,2}, {5,9,9,11}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"HOLY HAND",  {{10,3,5,10},{5,6,4,4}, {1,4,0,0}, {0,3,9,1}, {9,6,5,4}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"LOURD",      {{9,2,3,9},{2,4,3,3}, {1,3,0,0}, {0,2,9,1}, {6,4,3,3}},  0, 0, KIT_ANALOG, DRUMS_PUNK},
+    {"SPAM GUT",   {{7,5,6,8},{6,2,3,2}, {2,4,0,0}, {0,3,9,1}, {4,2,3,4}},  0, 0, KIT_PUNK, DRUMS_PUNK},
+    {"RUNAWAY",    {{10,4,9,10},{8,7,9,3}, {1,5,0,0}, {0,3,9,2}, {11,4,5,5}}, 0, 0, KIT_BLAST, DRUMS_GALLOP},
+    {"BLACKDOG",   {{8,2,2,8},{2,3,1,7}, {1,3,0,0}, {0,2,9,1}, {3,4,5,6}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"DAWN RAID",  {{9,3,7,9},{5,5,6,2}, {1,4,6,0}, {0,3,9,1}, {10,5,5,4}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"THE GRAIL",  {{4,6,4,8},{3,2,2,6}, {0,4,3,0}, {1,4,9,2}, {4,8,9,10}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"CAMELOT",    {{7,4,3,9},{4,3,4,5}, {1,3,0,0}, {0,3,9,1}, {6,5,4,5}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"WELLINGTON", {{7,3,5,8},{5,4,4,4}, {1,4,0,0}, {0,3,9,1}, {7,3,7,5}},  0, 0, KIT_DISCO, DRUMS_DBEAT},
+    {"FLESH WOUND",{{9,1,4,9},{3,5,2,3}, {2,5,8,0}, {0,2,8,1}, {8,1,1,2}},  0, 0, KIT_PUNK, DRUMS_PUNK},
+    {"TIRE IRON",  {{10,2,6,9},{6,8,8,4}, {1,4,0,0}, {0,3,9,1}, {9,2,4,4}}, 0, 0, KIT_BLAST, DRUMS_DBEAT},
+    {"GREEN PASTY",{{6,4,3,8},{3,3,2,4}, {1,3,0,0}, {0,2,9,1}, {5,5,4,6}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"VIKING",     {{7,5,5,9},{4,4,3,6}, {2,4,0,0}, {0,3,9,2}, {5,9,7,8}},  0, 0, KIT_DISCO, DRUMS_GALLOP},
     /* ---- 18..33: leads — the ones that scream over the top ---- */
-    {"SHREDDER",   {{11,3,11,9},{9,9,11,5},{11,5,8,11},{4,6,10,7},{10,4,6,5}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"SQUEALER",   {{10,4,11,8},{10,8,11,2},{10,4,9,10},{5,4,11,8},{9,3,5,4}}, 0, 1, KIT_ANALOG, DRUMS_PUNK},
-    {"NI",         {{9,6,9,9},{8,6,10,3},{9,6,7,9},{2,8,8,9},{7,4,6,4}},  0, 1, KIT_ANALOG, DRUMS_PUNK},
-    {"ARMS OFF",   {{9,5,10,9},{9,7,10,4},{9,5,6,10},{5,5,9,6},{8,4,5,5}}, 0, 0, KIT_PUNK, DRUMS_PUNK},
-    {"LIGHTNING",  {{11,3,11,10},{10,7,11,4},{11,4,9,11},{6,7,10,8},{11,5,7,5}}, 0, 0, KIT_BLAST, DRUMS_DBEAT},
-    {"WITCH LEAD", {{10,4,11,9},{10,6,11,3},{10,6,8,11},{5,6,10,9},{9,4,6,6}}, 0, 2, KIT_ANALOG, DRUMS_PUNK},
-    {"SPAM LEAD",  {{9,5,10,8},{9,6,10,4},{9,5,7,9},{4,5,8,5},{7,4,5,5}}, 0, 1, KIT_DISCO, DRUMS_PUNK},
-    {"FATTY",      {{8,6,9,8},{8,5,9,3},{8,6,6,8},{3,6,7,4},{6,5,5,6}},   0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"LUMBER",     {{9,4,8,9},{6,5,7,4},{9,4,6,9},{4,9,5,6},{6,7,5,6}},   0, 0, KIT_DISCO, DRUMS_GALLOP},
-    {"COCONUT",    {{7,7,10,8},{9,4,10,2},{7,7,5,8},{3,8,9,7},{5,7,7,8}}, 0, 2, KIT_ANALOG, DRUMS_PUNK},
-    {"SHRIMP",     {{8,6,9,8},{8,4,9,3},{8,6,6,9},{4,7,8,5},{6,6,6,7}},   0, 1, KIT_ANALOG, DRUMS_GALLOP},
-    {"MINSTREL",   {{9,4,9,9},{8,6,9,4},{9,4,7,9},{5,6,9,6},{8,4,6,5}},   0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"GALAHAD",    {{10,3,10,9},{9,7,10,3},{10,3,8,10},{5,5,9,7},{9,5,6,5}}, 0, 0, KIT_BLAST, DRUMS_GALLOP},
-    {"ZOOT",       {{7,8,10,7},{10,3,10,2},{7,8,4,7},{2,9,10,8},{4,8,8,9}}, 0, 2, KIT_ANALOG, DRUMS_PUNK},
-    {"SWALLOW",    {{9,5,11,9},{9,8,11,3},{9,5,7,10},{6,6,10,7},{8,5,6,6}}, 0, 1, KIT_ANALOG, DRUMS_GALLOP},
-    {"CUSTARD",    {{6,8,9,8},{9,4,9,2},{6,8,3,6},{2,9,8,8},{4,9,9,10}},  0, 2, KIT_DISCO, DRUMS_DBEAT},
+    {"SHREDDER",   {{11,3,11,9},{9,9,11,5}, {3,3,0,5}, {1,4,9,2}, {10,4,6,5}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"SQUEALER",   {{10,4,11,8},{10,8,11,2}, {2,4,0,5}, {1,3,9,2}, {9,3,5,4}}, 0, 1, KIT_ANALOG, DRUMS_PUNK},
+    {"NI",         {{9,6,9,9},{8,6,10,3}, {3,3,3,5}, {2,4,9,3}, {7,4,6,4}},  0, 1, KIT_ANALOG, DRUMS_PUNK},
+    {"ARMS OFF",   {{9,5,10,9},{9,7,10,4}, {2,3,0,5}, {1,4,9,2}, {8,4,5,5}}, 0, 0, KIT_PUNK, DRUMS_PUNK},
+    {"LIGHTNING",  {{11,3,11,10},{10,7,11,4}, {3,4,0,5}, {1,3,9,2}, {11,5,7,5}}, 0, 0, KIT_BLAST, DRUMS_DBEAT},
+    {"WITCH LEAD", {{10,4,11,9},{10,6,11,3}, {2,4,6,5}, {2,5,9,3}, {9,4,6,6}}, 0, 2, KIT_ANALOG, DRUMS_PUNK},
+    {"SPAM LEAD",  {{9,5,10,8},{9,6,10,4}, {3,3,0,5}, {1,4,9,2}, {7,4,5,5}}, 0, 1, KIT_DISCO, DRUMS_PUNK},
+    {"FATTY",      {{8,6,9,8},{8,5,9,3}, {2,3,0,5}, {1,4,10,2}, {6,5,5,6}},   0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"LUMBER",     {{9,4,8,9},{6,5,7,4}, {2,4,3,5}, {2,4,9,3}, {6,7,5,6}},   0, 0, KIT_DISCO, DRUMS_GALLOP},
+    {"COCONUT",    {{7,7,10,8},{9,4,10,2}, {3,5,11,5}, {1,3,9,2}, {5,7,7,8}}, 0, 2, KIT_ANALOG, DRUMS_PUNK},
+    {"SHRIMP",     {{8,6,9,8},{8,4,9,3}, {2,3,0,5}, {1,4,9,2}, {6,6,6,7}},   0, 1, KIT_ANALOG, DRUMS_GALLOP},
+    {"MINSTREL",   {{9,4,9,9},{8,6,9,4}, {3,3,0,5}, {2,4,9,3}, {8,4,6,5}},   0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"GALAHAD",    {{10,3,10,9},{9,7,10,3}, {2,4,0,5}, {1,4,9,2}, {9,5,6,5}}, 0, 0, KIT_BLAST, DRUMS_GALLOP},
+    {"ZOOT",       {{7,8,10,7},{10,3,10,2}, {3,5,6,5}, {2,5,9,3}, {4,8,8,9}}, 0, 2, KIT_ANALOG, DRUMS_PUNK},
+    {"SWALLOW",    {{9,5,11,9},{9,8,11,3}, {2,3,0,5}, {1,4,10,2}, {8,5,6,6}}, 0, 1, KIT_ANALOG, DRUMS_GALLOP},
+    {"CUSTARD",    {{6,8,9,8},{9,4,9,2}, {3,4,3,5}, {2,4,9,3}, {4,9,9,10}},  0, 2, KIT_DISCO, DRUMS_DBEAT},
     /* ---- 34..45: basses — the low half of the arena ---- */
-    {"STADIUM",    {{4,2,1,8},{2,3,1,11},{3,2,4,5},{2,2,1,2},{5,3,4,7}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"DEREK",      {{3,1,1,8},{2,2,1,11},{3,1,3,4},{1,2,1,1},{5,4,5,8}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"DOOMBOOM",   {{2,1,1,7},{1,2,1,11},{2,1,2,3},{1,1,2,0},{2,5,6,9}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"MOZZARELLA", {{5,3,2,8},{3,4,2,11},{5,3,4,6},{3,4,2,2},{6,4,4,6}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"SEX FARM",   {{6,4,4,9},{4,6,3,10},{6,4,5,7},{6,7,2,3},{6,5,4,5}},  0, 0, KIT_DISCO, DRUMS_GALLOP},
-    {"SLAP DANCE", {{7,3,5,9},{5,7,4,10},{7,3,6,8},{8,5,4,2},{7,4,4,5}},  0, 0, KIT_DISCO, DRUMS_PUNK},
-    {"DREGS",      {{3,2,1,7},{2,3,1,11},{3,2,3,4},{2,3,2,1},{4,4,5,7}},  0, 0, KIT_PUNK, DRUMS_PUNK},
-    {"ARENA",      {{5,3,2,9},{3,4,2,11},{5,3,4,6},{3,3,2,3},{6,5,6,8}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"TARMAC",     {{4,1,2,8},{2,2,1,11},{4,1,4,7},{4,1,3,0},{6,2,3,4}},  0, 0, KIT_BLAST, DRUMS_DBEAT},
-    {"SLIME",      {{2,2,1,7},{1,3,2,11},{2,2,2,3},{1,4,2,1},{3,5,6,8}},  0, 1, KIT_ANALOG, DRUMS_PUNK},
-    {"CRUST",      {{7,2,4,8},{4,5,3,9},{7,2,5,9},{6,1,5,1},{7,2,2,3}},   0, 0, KIT_PUNK, DRUMS_PUNK},
-    {"GUTBUST",    {{8,1,3,8},{3,6,2,9},{8,1,6,9},{7,0,6,0},{8,2,3,3}},   0, 0, KIT_BLAST, DRUMS_DBEAT},
+    {"STADIUM",    {{4,2,1,8},{2,3,1,11}, {1,2,0,0}, {0,2,10,1}, {5,3,4,7}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"DEREK",      {{3,1,1,8},{2,2,1,11}, {1,2,0,0}, {0,2,10,1}, {5,4,5,8}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"DOOMBOOM",   {{2,1,1,7},{1,2,1,11}, {0,3,0,0}, {0,3,10,1}, {2,5,6,9}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"MOZZARELLA", {{5,3,2,8},{3,4,2,11}, {1,2,0,0}, {0,2,10,1}, {6,4,4,6}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"SEX FARM",   {{6,4,4,9},{4,6,3,10}, {2,3,0,0}, {0,3,10,1}, {6,5,4,5}},  0, 0, KIT_DISCO, DRUMS_GALLOP},
+    {"SLAP DANCE", {{7,3,5,9},{5,7,4,10}, {2,3,8,0}, {0,2,9,1}, {7,4,4,5}},  0, 0, KIT_DISCO, DRUMS_PUNK},
+    {"DREGS",      {{3,2,1,7},{2,3,1,11}, {1,2,0,0}, {0,2,10,1}, {4,4,5,7}},  0, 0, KIT_PUNK, DRUMS_PUNK},
+    {"ARENA",      {{5,3,2,9},{3,4,2,11}, {1,2,0,0}, {0,2,10,1}, {6,5,6,8}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"TARMAC",     {{4,1,2,8},{2,2,1,11}, {1,3,0,0}, {0,3,10,1}, {6,2,3,4}},  0, 0, KIT_BLAST, DRUMS_DBEAT},
+    {"SLIME",      {{2,2,1,7},{1,3,2,11}, {2,3,0,0}, {0,2,10,1}, {3,5,6,8}},  0, 1, KIT_ANALOG, DRUMS_PUNK},
+    {"CRUST",      {{7,2,4,8},{4,5,3,9}, {1,3,6,0}, {0,3,10,1}, {7,2,2,3}},   0, 0, KIT_PUNK, DRUMS_PUNK},
+    {"GUTBUST",    {{8,1,3,8},{3,6,2,9}, {2,4,8,0}, {0,2,9,1}, {8,2,3,3}},   0, 0, KIT_BLAST, DRUMS_DBEAT},
     /* ---- 46..63: the pads, the oddities, the signature gestures ---- */
-    {"SMELL GLOVE",{{1,9,2,6},{2,1,1,3},{1,9,1,1},{1,9,1,9},{2,10,9,11}}, 1, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"COMBUSTION", {{10,10,10,10},{10,10,10,10},{10,10,10,10},{10,10,10,10},{10,10,10,10}}, 0, 0, KIT_BLAST, DRUMS_DBEAT},
-    {"EXPLODER",   {{8,7,6,9},{6,5,5,6},{8,7,9,8},{11,3,6,2},{7,4,6,6}},  0, 0, KIT_PUNK, DRUMS_PUNK},
-    {"CLEVELAND",  {{6,8,5,8},{4,3,3,7},{6,8,4,6},{3,8,2,6},{4,9,10,11}}, 1, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"LOVE PUMP",  {{7,6,7,9},{6,6,5,8},{7,6,6,8},{7,6,5,4},{7,6,6,7}},   1, 0, KIT_DISCO, DRUMS_GALLOP},
-    {"MEGALITH",   {{2,3,1,7},{2,2,1,10},{2,3,2,2},{2,2,1,1},{3,5,6,9}},   1, 0, KIT_ANALOG, DRUMS_DBEAT},
-    {"DUSTY",      {{5,4,3,8},{4,4,2,7},{5,4,5,6},{4,3,4,3},{5,5,5,6}},   0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"CARTWRIGHT", {{7,5,5,8},{5,5,4,6},{7,5,6,7},{5,5,5,5},{7,5,5,6}},   0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"SHRUBBERY",  {{1,8,2,6},{2,2,1,4},{1,8,1,1},{1,10,1,8},{2,11,10,11}}, 1, 1, KIT_ANALOG, DRUMS_DBEAT},
-    {"RABBIT",     {{11,5,11,9},{11,9,11,2},{11,5,11,11},{8,3,11,9},{11,3,4,4}}, 0, 2, KIT_BLAST, DRUMS_DBEAT},
-    {"BRIDGE",     {{1,7,1,5},{1,2,1,2},{1,7,1,1},{1,8,1,7},{1,9,10,11}}, 1, 1, KIT_ANALOG, DRUMS_DBEAT},
-    {"CASTRATO",   {{8,7,9,8},{9,5,9,3},{8,7,6,8},{3,9,7,11},{6,7,8,9}},  0, 1, KIT_ANALOG, DRUMS_PUNK},
-    {"ENERVATION", {{2,6,2,6},{3,3,2,4},{2,6,2,2},{2,9,2,7},{2,10,9,11}}, 1, 2, KIT_ANALOG, DRUMS_DBEAT},
-    {"ALBATROSS",  {{4,6,3,7},{3,4,2,5},{4,6,3,4},{3,7,3,5},{4,8,8,9}},   1, 0, KIT_ANALOG, DRUMS_DBEAT},
-    {"FRUIT BOOST",{{6,5,4,8},{4,5,3,6},{6,5,5,6},{5,5,5,4},{6,5,5,6}},   0, 0, KIT_DISCO, DRUMS_GALLOP},
-    {"CUPID",      {{5,7,5,7},{5,4,4,5},{5,7,4,5},{4,8,5,8},{5,8,8,9}},   1, 1, KIT_ANALOG, DRUMS_PUNK},
-    {"ANIMOTO",    {{3,9,6,6},{7,2,8,3},{3,9,2,3},{2,10,3,10},{2,11,11,11}}, 1, 2, KIT_ANALOG, DRUMS_DBEAT},
-    {"ENCORE",     {{8,6,7,10},{6,6,5,8},{8,6,7,9},{6,6,6,6},{8,8,9,10}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"SMELL GLOVE",{{1,9,2,6},{2,1,1,3}, {0,4,3,0}, {7,6,10,6}, {2,10,9,11}}, 1, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"COMBUSTION", {{10,10,10,10},{10,10,10,10}, {10,10,10,10}, {10,10,10,10}, {10,10,10,10}}, 0, 0, KIT_BLAST, DRUMS_DBEAT},
+    {"EXPLODER",   {{8,7,6,9},{6,5,5,6}, {11,9,11,11}, {9,6,8,6}, {7,4,6,6}},  0, 0, KIT_PUNK, DRUMS_PUNK},
+    {"CLEVELAND",  {{6,8,5,8},{4,3,3,7}, {0,3,3,0}, {6,5,10,5}, {4,9,10,11}}, 1, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"LOVE PUMP",  {{7,6,7,9},{6,6,5,8}, {1,4,0,11}, {5,5,10,5}, {7,6,6,7}},   1, 0, KIT_DISCO, DRUMS_GALLOP},
+    {"MEGALITH",   {{2,3,1,7},{2,2,1,10}, {0,3,3,0}, {9,6,10,8}, {3,5,6,9}},   1, 0, KIT_ANALOG, DRUMS_DBEAT},
+    {"DUSTY",      {{5,4,3,8},{4,4,2,7}, {0,3,0,0}, {5,5,10,5}, {5,5,5,6}},   0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"CARTWRIGHT", {{7,5,5,8},{5,5,4,6}, {0,3,3,0}, {5,5,10,5}, {7,5,5,6}},   0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"SHRUBBERY",  {{1,8,2,6},{2,2,1,4}, {0,5,11,0}, {8,6,10,7}, {2,11,10,11}}, 1, 1, KIT_ANALOG, DRUMS_DBEAT},
+    {"RABBIT",     {{11,5,11,9},{11,9,11,2}, {3,4,6,5}, {2,4,9,3}, {11,3,4,4}}, 0, 2, KIT_BLAST, DRUMS_DBEAT},
+    {"BRIDGE",     {{1,7,1,5},{1,2,1,2}, {0,3,3,0}, {9,6,10,8}, {1,9,10,11}}, 1, 1, KIT_ANALOG, DRUMS_DBEAT},
+    {"CASTRATO",   {{8,7,9,8},{9,5,9,3}, {3,4,0,5}, {2,4,9,3}, {6,7,8,9}},  0, 1, KIT_ANALOG, DRUMS_PUNK},
+    {"ENERVATION", {{2,6,2,6},{3,3,2,4}, {0,4,11,0}, {8,6,10,7}, {2,10,9,11}}, 1, 2, KIT_ANALOG, DRUMS_DBEAT},
+    {"ALBATROSS",  {{4,6,3,7},{3,4,2,5}, {0,3,3,0}, {8,6,10,7}, {4,8,8,9}},   1, 0, KIT_ANALOG, DRUMS_DBEAT},
+    {"FRUIT BOOST",{{6,5,4,8},{4,5,3,6}, {1,3,0,0}, {3,5,10,3}, {6,5,5,6}},   0, 0, KIT_DISCO, DRUMS_GALLOP},
+    {"CUPID",      {{5,7,5,7},{5,4,4,5}, {1,3,3,5}, {5,5,10,5}, {5,8,8,9}},   1, 1, KIT_ANALOG, DRUMS_PUNK},
+    {"ANIMOTO",    {{3,9,6,6},{7,2,8,3}, {0,5,11,11}, {8,6,10,7}, {2,11,11,11}}, 1, 2, KIT_ANALOG, DRUMS_DBEAT},
+    {"ENCORE",     {{8,6,7,10},{6,6,5,8}, {1,4,0,0}, {2,4,10,3}, {8,8,9,10}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
 };
 static const char *const FMODE_NAME[3] = {"LADDER", "BAND", "HIGH"};   /* slice B: back on the panel,
                                                                         * on held SEQ + SELECT */
@@ -305,7 +307,6 @@ static void patch_face(void)
     else
         eng_param(P_UNI, 0.0f);               /* and back out when the RIFF takes over */
     eng_param(P_GLIDE, set.wave ? 0.6f : 0.3f);
-    eng_param(P_SNH, 0.0f);
     for (pg = 0; pg < NPAGES; pg++)
         apply_page(pg);
     eng_param(P_FMODE, (float)fmode / 2.0f);
@@ -432,6 +433,7 @@ static void settings_defaults(void)
     set.patch = 0;                       /* R6: THE RIFF — the face the instrument came with */
     set.swing = 0;
     set.gate = 6;                        /* the feels, as the clock has always run them (D gives them rows) */
+    set.rsv = 0;                         /* the pad: always zero, and never read back */
     riff_parse(RIFF_DEFAULT, set.riff, 0, 0, 0);   /* an empty record carries the boot riff, so a
                                                     * unit with nothing saved shows the boot grid */
 }
@@ -779,7 +781,7 @@ static void patch_load(int n)
  * displaced (wave, scale mode, filter — each the row-half of a combo's two homes), the two feels
  * (swing, gate, D2 landed with them), and the recorder's undo last (its trigger is a held REC, so
  * it costs no new control). SELECT walks the rows, ALGO and K1..K4 turn the one under the cursor,
- * PRESET walks the patches, and on TEMPO, PLAY keeps time. Twelve lines, eight to a screen: the
+ * PRESET walks the patches, and on TEMPO, PLAY keeps time. Thirteen lines, eight to a screen: the
  * list windows under its cursor. */
 enum { SET_COLOUR, SET_BT, SET_TEMPO, SET_KIT, SET_DRUMS, SET_PATCH, SET_WAVE, SET_MODE,
        SET_FILTER, SET_SWING, SET_GATE, SET_CLEAR, NSET };
@@ -1356,9 +1358,7 @@ static void input(void)
             ui.hold_t[k] = plat_ms();            /* UI slice B: these four act on release (below) —
                                                   * held, each does one more thing; a hold that acted
                                                   * swallows its tap. REC's rule, generalized */
-        } else if (k == B_ENV) {                   /* UI slice A: ENV jumps to the envelope screen — the
-                                                    * tap says where the button is; slice B gave LFO the
-                                                    * same jump, combustion found a better home */
+        } else if (k == B_ENV) {                   /* the envelope screen, on the press like GLO/EDIT */
             set.page = 4;
             set_dirty = 1;
             app_say("PAGE", PAGE_NAME[3]);
@@ -1377,11 +1377,11 @@ static void input(void)
             set.page = (uint8_t)(set.page >= NPAGES ? 1 : set.page + 1);
             set_dirty = 1;
             app_say("PAGE", PAGE_NAME[set.page - 1]);
-        } else if (k == B_LFO) {                  /* UI slice B: off this thumb entirely — combustion
-                                                  * waits in held SEL now. The tap joins ENV's jump */
-            set.page = 4;
+        } else if (k == B_LFO) {                  /* its name points at the oscillator page now;
+                                                  * combustion waits in held SEL */
+            set.page = 3;
             set_dirty = 1;
-            app_say("PAGE", PAGE_NAME[3]);
+            app_say("PAGE", PAGE_NAME[2]);
         } else if (k == B_PLAY) {
             if (set.page == NPAGE_SET && ui.set_row == SET_TEMPO)
                 tempo_tap();                 /* slice E: on that row, PLAY keeps time; elsewhere it's the needle */
@@ -1454,7 +1454,7 @@ static void input(void)
         } else if (k == B_FX) {
             set.mute ^= 1u;
             set_dirty = 1;
-            eng_param(P_CUT, eff_cut(mp[2][0]));       /* the duck on, or off */
+            eng_param(P_CUT, eff_cut(mp[0][0]));       /* CRUNCH is the sole home of cutoff now */
             app_say("MUTE", set.mute ? "ON" : "OFF");
         } else if (k == B_SEQ) {                       /* the sequencer's screen, from any page */
             set.page = NPAGE_RIFF;
@@ -1555,8 +1555,17 @@ static void input(void)
             int32_t pg = set.page == NPAGE_RIFF ? NPAGES - 1 : (int32_t)set.page - 1, slot = (int32_t)k - EN_K1;
             mp[pg][slot] = (int8_t)clamp(mp[pg][slot] + e, 0, 11);
             apply_macro(pg, slot);
+            if (pg == 3)
+                eng_env_refresh();        /* the envelope is live: a held note hears the turn */
             int_text(mp[pg][slot], t);
-            app_say(MAC_NAME[pg][slot], t);
+            if (pg == 2 && slot == 2) {        /* LFO SHAPE: the stop has a name, not just a number */
+                int s = (int)((float)mp[pg][slot] * 4.0f / 11.0f + 0.5f);
+                app_say("SHAPE", LSHAPE_NAME[clamp(s, 0, 4)]);
+            } else if (pg == 2 && slot == 3) { /* LFO DEST: same, so the destination is never a guess */
+                int d = (int)((float)mp[pg][slot] * 2.0f / 11.0f + 0.5f);
+                app_say("DEST", LDEST_NAME[clamp(d, 0, 2)]);
+            } else
+                app_say(MAC_NAME[pg][slot], t);
             if (mp[pg][slot] >= 11)
                 ui.shake_until = plat_ms() + 160u;   /* ONE LOUDER: the screen admits it */
         } else {
@@ -2269,11 +2278,19 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "splash"))
         *got = ui.splash_until != 0;            /* the stones still own the screen */
     else if (!strcmp(what, "cut"))
-        *got = mp[2][0];                     /* R4 macro positions: FILTER & DRIVE is page 3 */
+        *got = mp[0][0];                     /* CRUNCH is the sole home of cutoff now */
     else if (!strcmp(what, "reso"))
-        *got = mp[2][1];
+        *got = mp[0][1];                     /* REZO: resonance and env 2 */
     else if (!strcmp(what, "drv"))
-        *got = mp[2][3];
+        *got = mp[0][3];
+    else if (!strcmp(what, "att"))           /* page 4's live engine parameters, not just the dials */
+        *got = (int)(eng_get(P_ATT) * 11.0f + 0.5f);
+    else if (!strcmp(what, "dec"))
+        *got = (int)(eng_get(P_DEC) * 11.0f + 0.5f);
+    else if (!strcmp(what, "sus"))
+        *got = (int)(eng_get(P_SUS) * 11.0f + 0.5f);
+    else if (!strcmp(what, "rel"))
+        *got = (int)(eng_get(P_REL) * 11.0f + 0.5f);
     else if (!strcmp(what, "fmode"))
         *got = (int)fmode;
     else if (!strcmp(what, "chor"))

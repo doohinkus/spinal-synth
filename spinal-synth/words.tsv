@@ -15,7 +15,6 @@ PAGE RIFF & FX	page, riff and effects
 COLOUR NONE MORE BLACK	colour, none more black
 COLOUR NONE MORE BRIGHT	colour, none more bright
 DRUMS D-BEAT	drums, d beat
-DUCK	duck
 CLEAR RIFF HOLD REC	clear riff, hold rec
 PAGE THE RIFF	page, the riff
 THE RIFF	the riff
@@ -25,3 +24,20 @@ MODE PHRYG DOM	mode, phrygian dominant
 BAR 1/4	bar one of four
 PATCH GOES TO 11	patch, goes to eleven
 PATCH NI	patch, knee
+PAGE LFO	page, lfo
+PAGE ENV	page, envelope
+REZO	rezo
+RATE	rate
+DEPTH	depth
+SHAPE SINE	shape, sine
+SHAPE TRIANGLE	shape, triangle
+SHAPE SAW	shape, saw
+SHAPE SQUARE	shape, square
+SHAPE S&H	shape, sample and hold
+DEST FILTER	destination, filter
+DEST PITCH	destination, pitch
+DEST AMP	destination, amp
+ATTACK	attack
+DECAY	decay
+SUSTAIN	sustain
+RELEASE	release

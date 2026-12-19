@@ -43,3 +43,10 @@ shot screen-riff-run.png
 seq stop
 tap HOME
 wait 40
+# the redesign's two dedicated modulation pages
+tap LFO
+wait 120
+shot screen-lfo.png
+tap ENV
+wait 120
+shot screen-env.png

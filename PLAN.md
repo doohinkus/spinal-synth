@@ -11,6 +11,42 @@ Phase 0 is done (clean fm1-base fork, template renamed and building). Everything
 3. **Live first**: the 27-key split (low keys = one-finger power chords, high keys = lead) + palm-mute and pinch-harmonic toggles ship before the sequencer.
 4. **Engine — "Full Tap"**: the FM heritage is retired as the sound source. All patches come from the new PolyBLEP + tube-drive + ZDF-filter engine; FM survives only as one waveform inside OSC1 ("Metallic FM"). The template's FM voice and its ALGO-encoder behavior are dropped; EN_ALGO is remapped by the R4 UI.
 
+## LFO & ENV redesign — settled and implemented 2026-12-18 (panel pass pending)
+
+Redesign the old "ENV & LFO" page so LFO is a real LFO with selectable destination and ENV is a real amp ADSR. **Byte-identical constraint:** five macro pages, seven dial stops, seven ALGO stops, `SPN4`, 148 bytes, 20 patch slots — no new page slots, no record growth, no `SPN5`, no first-boot reset. Old records load untouched: their page-3 bytes read as LFO values, their page-4 bytes as ADSR. The 64 const `SETLIST` rows get their page-3/page-4 values re-set by ear on the panel.
+
+### Pages
+- **Page 3 — LFO**: `RATE · DEPTH · SHAPE · DEST` (retires FILTER & DRIVE).
+- **Page 4 — ENV**: `ATTACK · DECAY · SUSTAIN · RELEASE`.
+- **Page 1**: `SUSTAIN` → **`REZO`** — still resonance + env-2 depth. CRUNCH/REZO become the sole homes for cutoff/drive/resonance/env-2; drop the now-wrong `mp[2][…]` sync lines from CRUNCH/REZO.
+- Pages 5–7 unchanged. Buttons: `LFO` jumps to page 3, `ENV` to page 4.
+
+### LFO (page 3)
+- **One shared oscillator** replaces LFO1 + LFO2.
+- **RATE**: stops 0–3 tempo-synced — whole bar / half note / beat / eighth; stop 1 is exactly today's `bpm/120` wah sweep (keeps the "wah on beat" feel). Stops 4–11 free Hz, exponential ~2 → 400 Hz (the old GROWL top end).
+- **DEPTH**: 0–11; cents for pitch, cutoff depth for filter, tremolo depth for amp.
+- **SHAPE**: sine / triangle / saw / square / S&H — five stops, name spoken on turn; S&H re-aims at the tempo edge when synced.
+- **DEST**: FILTER / PITCH / AMP. **AMP is one multiply on the post-mix bus — global, not per voice.** GROWL/VIBRATO become pitch presets of this one LFO; WAH becomes its filter destination.
+
+### ENV (page 4)
+- Real amp **ADSR** replaces the hardcoded 2 ms / ~250 ms / 0.9 / ~28 ms envelope.
+- **Live**: a held note hears the turn. ATTACK re-aims a rising ramp (`eng_env_refresh`), SUSTAIN walks a held voice toward the dial every sample, DECAY/RELEASE are re-read per block.
+- Env2 stays the fixed pluck bending cutoff; its depth remains on REZO.
+
+### DUCK — removed (2026-12-19)
+- The old one-shot wah was retuned low and nasal, moved into `settings_t.rsv` with a SETTINGS row and a held `ENV + K1` combo — and the hand found it made DECAY/SUSTAIN read as a buzz and masked the amp envelope. Verdict on the panel: **remove it**. The engine's quack, the row, the combo, and every read of `rsv` are gone; the byte is a written-zero pad again (148 bytes, SPN4, no reset).
+
+### Code touchpoints
+- `app.c`: `PAGE_NAME`/`MAC_NAME`, `apply_macro` cases 0/1 (sync removal) and 8–15 (new params), DUCK row + combo, `rsv` load/save, default 0, host getters for the new macros.
+- `dsp/engine.h` / `engine.c`: new A/D/S/R + L/R/D/S + amp-route params; one LFO phase; three destinations; global tremolo multiply; low-quack DUCK retune.
+- `tests/basic.txt`, `tests/screens.txt`, `words.tsv`, `docs/UI.md`, `docs/MANUAL.md`: page names, turns, shots and spoken forms. `riff_test` untouched.
+- `PLAN.md`: this section is the fold-in.
+
+### Verification
+- **Code and docs landed 2026-12-18, DUCK removed 2026-12-19.** `dsp/engine.h`/`engine.c`: one LFO phase (synced stops 0–3, free 2–400 Hz; five shapes; filter/pitch/amp destinations with one global post-mix tremolo multiply), a real live amp ADSR replacing the hardcoded one, and no DUCK at all. `app.c`: page names/macros, `apply_macro` 0/1 sync removal and 8–15 rewired, shape/dest names spoken, `att/dec/sus/rel` host getters, all 64 Setlist page-3/4 rows re-set by hand. `tests/basic.txt` exercises the envelope by measured windows (fast vs slow attack −19.3 vs −43.2 dB, long release still ringing at 400–600 ms, short release silent, SUSTAIN walking −22.1 → −120 dB under a held note).
+- **Green (after the removal):** host suite 466 assertions, 0 fail; screens (10 shots); `riff_test` 60 checks; device build `0604A777`: image 279580 B, .ram_text 16172 of 32768, .data+.bss 80788 of 98304, pool 286680 of 344064, `build/spinal-synth.fwsc` 616816 B; web 111785 B wasm. Removing DUCK gave back 468 B of image and 144 B of RAM.
+- **Still owed, per D5:** the CPU headroom readout on the unit (one LFO + one post-mix multiply should be neutral or cheaper, but the gate is tight and nothing is claimed until measured), the 64 Setlist modulation faces judged **by ear on the panel**, and a screen-reader pass on the new spoken forms. The package is ready at `spinal-synth/build/*.fwsc` — stop and ask before any install.
+
 ## Core concept
 
 - **Sound**: massive dual-oscillator analog growl, tube-amp saturation, shredded FM leads, stadium bass, arena reverb. 6-voice polyphony + a 3-voice "BIG BOTTOM" Super-Unison mono/legato path with glide.
@@ -45,6 +81,7 @@ UI slice A (2026-12-16) grew the screens to seven around this table: **ALGO is t
 (SETTINGS exempt — there it turns rows), **SEQ jumps to page 7 THE RIFF** (K1–K4 there wear page 5's
 four slots), **ENV jumps to page 4**; the held-button combos (SEL combustion, HOME mode, SEQ filter,
 FX wave) and the PRESET patch walk land with slice B — `docs/UI.md` §0–§4 is the transcript.
+The page-3/page-4 rows above are superseded by the **LFO & ENV redesign (settled 2026-12-18)** section near the top: page 3 becomes LFO, page 4 becomes ENV, page 1's SUSTAIN becomes REZO, and DUCK moves to a SETTINGS row + held `ENV + K1`.
 
 ## Milestones
 
@@ -243,7 +280,7 @@ EDIT-held FX page is a placeholder for R4's RIFF & FX page; FX tap tempo at 140 
     hand's (a dimmer `dim` or a half-row peek is one line of `draw()` apart). TEMPO restored to
     the record's 140, page 1, **nothing saved**: every turn of the pass was RAM's.
 - **Tap level (2026-12-16, installed).** A note now plays at one level however it was struck. Velocity had been scaling the voice (`mix * vel`, and the sustain), so a lighter landing — and the top row's probe, read once while it was still rising — came out quiet or loud from tap to tap. The voice strikes at `STRIKE_LVL` (0.85, a firm tap's old level) with one sustain; velocity still shapes the Exploding Drummer's burst, the pinch, the screen, MIDI out and the grid's `>` accent. The seven high keys send one velocity (100). In Big Bottom, letting the top note go follows the note that remains at the velocity it was struck, not a hardcoded 100. Host: `basic.txt` green, the new section brackets velocities 40/80/127 at −21.0/−20.8/−20.8 dBFS; screens green; `riff_test` 60. Device `82D41347`: image 278624 B, .ram_text 15900 of 32768, .data+.bss 81012 of 98304, pool 286680 of 344064, fwsc 616816 B. Installed 2026-12-17, fast write, came back `FM-1_5700`. The ENV & LFO knob that was `DRUM`, then a click named `PICK` the speaker hid, is **DUCK**: a one-shot wah. Each strike opens a resonant peak and lets it fall (~2.7 kHz to ~280 Hz), and two falling formants quack on the mix so an open ladder cannot hide it. Zero is the note alone. Not the kit.
-- **To do: the Setlist's DUCK values (2026-12-17, from play on `82D41347`).** Page 4's first slot was `DRUM` (a velocity noise burst) when the 64 rows were hand-set, so every patch still carries its old number there — **none at 0 or 1**, 30 of the 64 at 2–4, ten at 7–11 (`EXPLODER` 11, `COMBUSTION` 10, `GOES TO 11`/`WELLINGTON`/`FLESH WOUND` 9) — and against DUCK, a one-shot wah quack on every strike, the whole setlist quacks. The hand's call: **DUCK 0–1 for most patches**, the loud ones kept loud by name, every row decided by ear at play. Const table only (`SETLIST` in `app.c`, plus the standing `mp` row's 3): no record change, no reset; `patchbad` still proves the table intact, and one assertion that a walked patch lands page 4's DUCK where the row says. The docs already describe the knob (`UI.md`, the manual, `words.tsv`) — only the values move.
+- ~~To do: the Setlist's DUCK values (2026-12-17, from play on `82D41347`).~~ **Obsolete 2026-12-19: DUCK was removed** (the LFO & ENV redesign section, near the top) — there is no per-strike quack to set, and every row's page-4 bytes now carry ADSR instead. The entry is kept for the record:Page 4's first slot was `DRUM` (a velocity noise burst) when the 64 rows were hand-set, so every patch still carries its old number there — **none at 0 or 1**, 30 of the 64 at 2–4, ten at 7–11 (`EXPLODER` 11, `COMBUSTION` 10, `GOES TO 11`/`WELLINGTON`/`FLESH WOUND` 9) — and against DUCK, a one-shot wah quack on every strike, the whole setlist quacks. The hand's call: **DUCK 0–1 for most patches**, the loud ones kept loud by name, every row decided by ear at play. Const table only (`SETLIST` in `app.c`, plus the standing `mp` row's 3): no record change, no reset; `patchbad` still proves the table intact, and one assertion that a walked patch lands page 4's DUCK where the row says. The docs already describe the knob (`UI.md`, the manual, `words.tsv`) — only the values move.
 - Patch store objects alongside OBJ_SETTINGS/OBJ_PANEL/OBJ_BLE in `APP_STORE_MAP` (check flash offsets 0xFC000/0xDC000/0xDE000 for room); CRC32 per patch; 64 factory patches compiled in as seed data ("The Setlist": Goes To 11, Big Bottom, Stonehenge 18", Sex Farm Funk, Lick My Love Pump, Exploding Drummer, Hello Cleveland!, None More Black, …).
 - USB / TRS / BLE MIDI CC maps (the base already has the transports; only the maps are new).
 - Rewrite `spinal-synth/docs/MANUAL.md`, `site/landing.md`, `words.tsv`; device build → `SPINAL.fwsc`, install, hardware pass on a real FM-1.

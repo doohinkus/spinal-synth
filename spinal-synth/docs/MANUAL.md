@@ -49,11 +49,31 @@ firmware back. You can recover an FM-1 that doesn't start, too. For details, see
 | The candle | The house meter on the right: ten stones of wax with their scale, and a flame above the nine when the volume runs hot. |
 | The strip | One thin line along the foot: the octave (OCT), the key and scale when the lock is binding (like `E4 PENTA`) or FREE, MUTE and PINCH while they're on, the last cable's message (the port, and its bytes while there's room), and the volume as a number. The keys themselves aren't drawn — the panel has the real twenty-seven, and the header names the note you're holding. |
 
-The seven screens: five of macros — **AMP STACK, OSCILLATORS, FILTER & DRIVE, ENV & LFO,
-RIFF & FX** — then the band's own page, **SETTINGS**, and the sequencer's picture, **THE RIFF**.
-The ALGO knob is the dial between them: one detent, one screen, wrapping. The buttons jump where
-their labels point: **SEQ** goes to THE RIFF, **ENV** and **LFO** to ENV & LFO, **GLO** to
-SETTINGS, **HOME** back to AMP STACK, and **EDIT** walks only the five macro screens.
+The seven screens: five of macros — **AMP STACK, OSCILLATORS, LFO, ENV, RIFF & FX** — then the
+band's own page, **SETTINGS**, and the sequencer's picture, **THE RIFF**. The ALGO knob is the dial
+between them: one detent, one screen, wrapping. The buttons jump where their labels point: **SEQ**
+goes to THE RIFF, **LFO** to LFO, **ENV** to ENV, **GLO** to SETTINGS, **HOME** back to AMP STACK,
+and **EDIT** walks only the five macro screens.
+
+### The two modulation pages
+
+![LFO: RATE at 1, DEPTH at 4, SHAPE at sine, DEST at filter — the half-note wah sweep](img/screen-lfo.png "The LFO page")
+
+**LFO** (page 3) is one oscillator, not three old tricks. **RATE**'s first four stops are tied to the
+clock — a whole bar, a half note, a beat, an eighth; stop 1 is the old wah-on-the-beat sweep. Above
+that it runs free, from about 2 Hz up to 400 Hz. **DEPTH** is how much it moves. **SHAPE** has five
+stops — sine, triangle, saw, square, sample-and-hold — and says its name when you turn it; sample-
+and-hold takes a new value at each tempo edge when the rate is synced. **DEST** picks what it moves:
+the **filter** (the old wah), the **pitch** (vibrato low, growl high), or the **amp** — a tremolo
+that multiplies the whole mix after the voices and kit are summed, not one voice at a time.
+
+![ENV: ATTACK 0, DECAY 3, SUSTAIN 9, RELEASE 1 — the instrument's snappy default](img/screen-env.png "The ENV page")
+
+**ENV** (page 4) is the amp's real ADSR: **ATTACK** (1 ms to about 1.5 s), **DECAY** (5 ms to
+3 s), **SUSTAIN** (how loud the note holds) and **RELEASE** (5 ms to 600 ms). Page 1's **REZO**
+still sets resonance and the pluck that bends the filter; a note plays at one level however hard
+you strike it. The envelope is live: a knob you turn is heard on a held note, not only on the next
+strike.
 
 ---
 
@@ -75,7 +95,8 @@ all you did was the tap.**
 | REC | Punches the hand into the riff grid: press to start recording over the rolling bar — every key you play replaces only the step it lands in — and press again to stop with the bar playing on. **Held a second, it clears the bar first** (the release does not also punch). Its light means the grid is taking punches. On SETTINGS's BLUETOOTH row a tap instead looks for devices (see MIDI and audio). |
 | GLO | Opens and shuts the band's page (SETTINGS): twelve rows of the band's own switches, in a window you walk. Its light shows while the page is up. |
 | SEL | Taps the scale lock on and off (lit while locked, and the strip names the key it's binding to). **Held, it asks and then fires SPONTANEOUS COMBUSTION**: while your thumb sits, the header says `COMBUSTION?`, and a moment later every dial in the band goes somewhere random — volume never below seven, the screen shakes, it's Spinal Tap. The fire lands while the thumb is still down, and letting go after it says nothing further; let go before it and the release is simply the lock's tap. |
-| ENV · LFO | Jump to ENV & LFO, the envelopes and the modulation. **DUCK** there is a one-shot wah: each strike quacks, a resonant fall, not the drum kit. Zero is the note alone; eleven is the full quack. (LFO threw combustion once; that deed moved to held SEL, where a thumb-hit can't do it by accident.) |
+| LFO | Jump to the LFO page — one oscillator with RATE, DEPTH, SHAPE and DEST. Its destinations are the filter (the old wah), the pitch (vibrato and growl), and the amp — a global tremolo on the whole mix. The low synced RATE stops keep the wah-on-the-beat feel; the high ones run free up to 400 Hz. (LFO threw combustion once; that deed moved to held SEL.) |
+| ENV | Jump to the ENV page: a real ATTACK / DECAY / SUSTAIN / RELEASE for the amp, instead of a fixed snap. |
 | SEQ | Jumps to THE RIFF, the sequencer's own screen, from anywhere. |
 | EDIT · HOME | EDIT walks the five macro screens, never the other two; HOME returns to AMP STACK from any screen. |
 | SEL · SELECT · the wheels | The scale: SEL is the lock, SELECT picks the key (twelve stops — `KEY C` … `KEY B`), and the six modes ride **held HOME + SELECT** — PENTA, NAT MINOR, PHRYG DOM, HARM MIN, DORIAN, BLUES — with the MODE row as the same wheel from the band's page. With the lock on, no key can play a wrong note. |
@@ -98,7 +119,7 @@ They come back the next time the FM-1 starts. SAVE stays lit while there are cha
 
 ### The band's page
 
-![SETTINGS as GLO opens it: eight of the twelve rows fit the screen, the cursor on COLOUR, and the tick column down the right edge marks where the window sits](img/screen-page6.png "The band's page, twelve deep")
+![SETTINGS as GLO opens it: eight of the thirteen rows fit the screen, the cursor on COLOUR, and the tick column down the right edge marks where the window sits](img/screen-page6.png "The band's page, thirteen deep")
 
 Press GLO and the sixth screen comes up: the band's own switches in a windowed list. **SELECT**
 walks the rows (the list scrolls under the cursor); **ALGO and K1–K4** turn whichever row the
@@ -129,7 +150,10 @@ face: all twenty macros, the wave, the filter mode, and the drum kit and pattern
 with — and every one of the sixty-four has a groove; none of them leaves you in the air. Walk
 PRESET (or the PATCH row) and the band changes clothes around you. Turn KIT or DRUMS afterwards
 to wear a different face — that's yours to keep through SAVE, and the next patch takes it back.
-The first two patches are THE RIFF and BIG BOTTOM, the faces the instrument came with.
+The first two patches are THE RIFF and BIG BOTTOM, the faces the instrument came with — their
+LFO and ENV numbers were re-set when those pages were redesigned. An older saved record still
+loads; its old page-3 bytes are now read as LFO settings and its old page-4 bytes as the envelope,
+so walk the knobs again on a patch you know before you trust its modulation.
 
 ### THE RIFF — page seven
 

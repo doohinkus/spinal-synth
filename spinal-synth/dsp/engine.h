@@ -32,11 +32,14 @@ enum {
     P_RES,                             /* R2: resonance; at the top the filter sings on its own */
     P_E2,                                /* R2: env 2's depth on the cutoff, in octaves either way */
     P_FMODE,                           /* R2: 0 the 4-pole ladder LP, 1 the 2-pole band, 2 the 2-pole high */
-    P_WAH,                             /* R2: LFO 1's depth on the cutoff, tempo-synced, sine or sample-hold */
-    P_SNH,                             /* R2: LFO 1 holds a random step (0.5 up) instead of sweeping */
-    P_VIB,                             /* R2: LFO 2's depth on pitch in cents: vibrato low, growl high */
-    P_GRATE,                           /* R2: LFO 2's rate: 0 ~ 2 Hz .. 1 ~ 400 Hz */
-    P_DUCK,                            /* a one-shot wah: the quack, a resonant fall on each strike */
+    P_LRATE,                           /* LFO rate: 0..3 tempo-synced (bar/half/beat/eighth), 4..11 free 2..400 Hz */
+    P_LDEPTH,                          /* LFO depth: cents / cutoff / tremolo, by DEST */
+    P_LSHAPE,                          /* LFO shape: sine, triangle, saw, square, sample-and-hold */
+    P_LDEST,                           /* LFO destination: 0 filter, 1 pitch, 2 amp (post-mix tremolo) */
+    P_ATT,                             /* amp ADSR: attack time, ~1 ms .. ~1.5 s */
+    P_DEC,                             /* amp ADSR: decay time constant, ~5 ms .. ~3 s */
+    P_SUS,                             /* amp ADSR: sustain level */
+    P_REL,                             /* amp ADSR: release time constant, ~5 ms .. ~3 s */
     P_CHOR,                            /* R3: STEREO CHORUS, the 80s ensemble: its level in the mix */
     P_DEL,                             /* R3: ARENA DELAY: ping-pong, tempo's eighths, its level */
     P_REV,                             /* R3: STONEHENGE: the stone-slab hall, its level */
@@ -46,7 +49,8 @@ enum {
 void eng_init(void);
 void eng_param(uint8_t id, float v);
 float eng_get(uint8_t id);
-void eng_tempo(float bpm);                   /* LFO 1 rides this: a quarter's eighth in Hz */
+void eng_tempo(float bpm);                   /* the synced LFO stops and the delay's eighths ride this */
+void eng_env_refresh(void);                 /* page 4 turned: held voices take the new ADSR now */
 void eng_note_on(int32_t note, uint32_t vel);   /* MIDI note, velocity 0..127: shapes the burst, not the level */
 void eng_note_off(int32_t note);
 void eng_arm_pinch(void);                        /* R4: the next fresh strike gets the pinch harmonic squeal */

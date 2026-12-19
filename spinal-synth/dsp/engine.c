@@ -6,8 +6,9 @@
  * One render pass: for each live voice, NIGEL (osc 1: a PolyBLEP saw morphing to a square, with
  * a metallic-FM tap bending its phase), DAVID (osc 2: the detunable companion, ring/cross into
  * osc 1, hard-syncing it when asked) and DEREK (the sub, an octave or two below), times the
- * snappy envelope, summed. 27 keys and MIDI in find their note here; in Big Bottom the top
- * struck note moves the three-voice unison, gliding between notes so nothing ever restarts.
+ * envelope (now a real ADSR from page 4), summed. 27 keys and MIDI in find their note here; in Big
+ * Bottom the top struck note moves the three-voice unison, gliding between notes so nothing restarts.
+ * One LFO (page 3) bends the filter, the pitch or the post-mix amp.
  *
  * The maths is float on the FM-1's FPU through fastmath.h, the same code on the host so a
  * scripted simulator run and a device run compute the same samples. Nothing here allocates:
@@ -35,24 +36,22 @@
 
 #define SR 44100.0f                     /* nominal; the physical 44,117.6 is the platform's problem */
 #define NK (ENG_POLY + ENG_UNI)
-/* a tap plays at one level however it lands. Velocity still shapes the strike — the duck and
- * the pinch — it does not scale the note. 0.85 is a firm tap's old level
+/* a tap plays at one level however it lands. Velocity still shapes the strike — the pinch,
+ * the drum lanes, MIDI out — it does not scale the note. 0.85 is a firm tap's old level
  * (about 108 of 127), under a full-velocity chord so the wall keeps the headroom it was tuned for. */
 #define STRIKE_LVL 0.85f
-#define STRIKE_SUS 0.9f                 /* and one hold: the body does not thin with a lighter landing */
 
 /* one voice: its note, its three oscillator phases, its envelope */
 typedef struct {
     int32_t note;                       /* MIDI, -1 = free */
     uint32_t age;                       /* struck order, for stealing */
     uint8_t held;                       /* its key is down */
-    float vel;                          /* the strike's velocity, 0..1: the duck and the pinch, not the level */
+    float vel;                          /* the strike's velocity, 0..1: the pinch, not the level */
     float f1, f2, fs;                   /* osc 1 / osc 2 / sub frequency, Hz */
     float ft;                           /* osc 1's target: the glide rides f1 to it, f2 and fs follow */
     float p1, p2, ps;                   /* phases, 0..1 turns */
     float env, env_a;                   /* the amp envelope, and its attack step (per sample) */
     uint8_t st;                         /* 0 attack, 1 decay, 2 sustain, 3 release */
-    float sus;                          /* the sustain level this note aims at */
     uint8_t uni;                        /* in the Big Bottom group */
     float spread;                       /* its unison detune, cents */
     float lo, bd, z3, z4;               /* R2 the filter: the state-variable core and the ladder's two further poles */
@@ -61,8 +60,6 @@ typedef struct {
     float dcp, dcs;                     /* R2 the DC blocker after the tube stage's asymmetry */
     float e2, e2a;                      /* R2 env 2: the pluck that bends the cutoff, and its attack step */
     uint8_t e2st;                       /* R2 0 attack, 1 decay, 2 done */
-    float duck;                         /* the quack: 1 at the strike, gone in about a fifth of a second */
-    float dph, dph2;                    /* its two falling formants */
     uint8_t pinch;                      /* R4 the pinch harmonic: armed for this strike, riding the 3rd partial */
     float penv;                         /* R4 its own quick envelope */
 } voice_t;
@@ -76,10 +73,9 @@ static int nheld;
 static uint8_t uni_on;                  /* Big Bottom as the render last saw it */
 static float gain_now;                  /* MASTER, glided: no step at a block's edge */
 static uint8_t arm_pinch;               /* R4 the pinch is armed until one fresh strike spends it */
-static float lfo1_hz = 140.0f / 120.0f;   /* LFO 1's sweep: one cycle to the half note (140 bpm until the app says else) */
-static float bpm_now = 140.0f;            /* the tempo the delay taps off */
-static float lph1, lph2;                /* LFO 1 (wah, tempo) and LFO 2 (vibrato/growl, audio-rate) phases */
-static float sh_val;                    /* LFO 1's held step when it is a sample-and-hold */
+static float bpm_now = 140.0f;            /* the tempo the synced LFO and the delay taps ride */
+static float lph;                       /* the one LFO's phase, 0..1 turns */
+static float sh_val;                    /* its held step when SHAPE is sample-and-hold */
 static uint32_t lfo_rng = 20261209u;    /* the S&H and the bursts' shared noise state */
 
 /* R5 the kit, and its four faces. A lane is one slot: an envelope that only falls, a body that may
@@ -187,10 +183,8 @@ static const int cb_t[4] = {1201, 1423, 1699, 1973};    /* 27..45 ms: a plate of
 static const int ap_t[2] = {613, 811};
 static uint32_t ch_p, dl_p, dr_p, cb_p[4], ap1_p, ap2_p;
 static float ch_lfo;                    /* the ensemble's sweep, 0.9 Hz */
-static uint8_t ch_t, w_t;               /* R5 the gate's cut again: a 0.9 Hz sweep and a tempo wah do not
-                                           need new values every 44,117th of a second — every 16 does */
+static uint8_t ch_t;                    /* R5 the gate's cut: the 0.9 Hz sweep needs no value every sample */
 static uint32_t cs1, cs2, cs3;          /* the chorus taps, swept at control rate */
-static float wah_h;                     /* the wah's held swing */
 static float dl_lp, dr_lp;              /* the feedbacks' high-cut: the tape's wear */
 static float cb_lp[4];                  /* the combs' damping */
 static float lm_e[2], lm_g[2];          /* the brickwall: the envelope and its gain, per ear */
@@ -235,18 +229,21 @@ void eng_init(void)
     par[P_RES] = 0.15f;
     par[P_E2] = 0.3f;
     par[P_FMODE] = 0.0f;                /* the ladder */
-    par[P_WAH] = 0.0f;
-    par[P_SNH] = 0.0f;
-    par[P_VIB] = 0.0f;
-    par[P_GRATE] = 0.2f;
-    par[P_DUCK] = 0.25f;                /* a hint of quack until the page says otherwise */
+    par[P_LRATE] = 1.0f / 11.0f;        /* the half-note sweep: the old wah-on-the-beat feel */
+    par[P_LDEPTH] = 0.0f;
+    par[P_LSHAPE] = 0.0f;               /* sine */
+    par[P_LDEST] = 0.0f;                /* filter */
+    par[P_ATT] = 0.0f;                  /* the old snap: a 1 ms attack */
+    par[P_DEC] = 3.0f / 11.0f;          /* a short decay */
+    par[P_SUS] = 9.0f / 11.0f;          /* and the old 0.9 hold */
+    par[P_REL] = 1.0f / 11.0f;          /* a short release */
     par[P_CHOR] = 0.2f;
     par[P_DEL] = 0.15f;
     par[P_REV] = 0.25f;
     uni_on = 0;
     nheld = 0;
     gain_now = 0.0f;
-    lph1 = lph2 = sh_val = 0.0f;
+    lph = sh_val = 0.0f;
     arm_pinch = 0;
     ch_p = dl_p = dr_p = ap1_p = ap2_p = 0u;
     ch_lfo = dl_lp = dr_lp = 0.0f;
@@ -255,17 +252,28 @@ void eng_init(void)
     lm_g[0] = lm_g[1] = 1.0f;
     cb_p[0] = 3; cb_p[1] = 400; cb_p[2] = 800; cb_p[3] = 1200;   /* spread, so the reads start apart */
     arena_tail = ARENA_FLUSH;                        /* the gate starts owed: the first strike finds the room open */
-    ch_t = w_t = 0; wah_h = 0.0f;                    /* the control-rate sweeps take aim on the first sample */
+    ch_t = 0;                                        /* the control-rate sweep takes aim on the first sample */
 }
 
 void eng_tempo(float bpm)
 {
     bpm = fm_clampf(bpm, 30.0f, 300.0f);
-    bpm_now = bpm;
-    lfo1_hz = bpm / 120.0f;               /* one sweep to the half note */
+    bpm_now = bpm;                        /* the synced LFO stops derive their rate at render time */
 }
 
 void eng_param(uint8_t id, float v) { if (id < NP) par[id] = fm_clampf(v, 0.0f, 1.0f); }
+
+/* page 4's ATTACK turned: a voice still rising re-aims its ramp now, not at the next strike.
+ * Called from the main loop by the knob turn alone (never by a patch load). SUSTAIN needs no
+ * call: the render walks a held voice toward the dial every sample. */
+void eng_env_refresh(void)
+{
+    int32_t i;
+    float at = 0.001f * fm_powf(1500.0f, par[P_ATT]);
+    for (i = 0; i < NK; i++)
+        if (vs[i].note >= 0 && vs[i].st == 0)
+            vs[i].env_a = 1.0f / (at * SR);
+}
 
 /* R5 a drum struck. The velocity picks how hard and, on the metal, how long; the numbers come off
  * the kit's face, copied into the slot so the render never reaches for the flash table. */
@@ -426,17 +434,16 @@ static void voice_strike(voice_t *v, int32_t note, uint32_t vel, int glide)
     v->age = ++age_cnt;
     v->held = 1;
     v->vel = (float)vel / 127.0f;
-    v->sus = STRIKE_SUS;                /* one hold, however the tap landed */
     v->ft = f;
     voice_freqs(v, glide && v->f1 > 0.0f ? v->f1 : f);   /* a legato strike keeps the pitch and rides to f */
     v->st = 0;
-    v->env_a = 1.0f / (2.0e-3f * SR);   /* 2 ms attack, linear: snappy and click-free */
+    {                                   /* page 4 ATTACK: 1 ms .. 1.5 s, exponential, linear ramp */
+        float at = 0.001f * fm_powf(1500.0f, par[P_ATT]);
+        v->env_a = 1.0f / (at * SR);
+    }
     v->e2 = 0.0f; v->e2st = 0;          /* env 2: the pluck re-plucks with every strike */
     v->fc_t = 0;                        /* and the cutoff takes aim again on the first sample of the new pluck */
     v->e2a = 1.0f / (5.0e-3f * SR);     /* 5 ms to the top */
-    v->duck = 1.0f;                      /* the quack opens on the strike and falls from there */
-    v->dph = 0.0f;
-    v->dph2 = 0.2f;
     if (!glide) {                        /* a fresh strike spends the armed pinch; a legato one rides on */
         v->pinch = arm_pinch;
         v->penv = arm_pinch ? 0.85f + 0.15f * v->vel : 0.0f;
@@ -584,22 +591,19 @@ static inline __attribute__((always_inline)) float voice_sample(voice_t *v, cons
 /* R2 the stack, in order: the tube stage's asymmetric clip, the filter, the DC blocker.
  * The filter is a state-variable core (resonant, and self-oscillating near the top of RES) with
  * two further poles for the ladder mode: four in all, 24 dB down the page of it. */
-static inline __attribute__((always_inline)) float voice_stack(voice_t *v, float x, const float *pp, float wah)
+static inline __attribute__((always_inline)) float voice_stack(voice_t *v, float x, const float *pp, float cutlfo)
 {
-    float dk = pp[P_DUCK] * pp[P_DUCK] * v->duck, hp, out, d = pp[P_DRIVE], f_;
-    float res = pp[P_RES] + dk * 0.55f; /* the quack sings: a wah, but only while the mouth is open */
-    float damp;
+    float hp, out, d = pp[P_DRIVE], f_;
+    float res = pp[P_RES], damp;
     if (res > 0.82f)
         res = 0.82f;
     damp = 2.0f - 1.85f * res;
-    if (!v->fc_t) {                     /* R5: the cutoff rides the pluck, the wah and the quack — so its
+    if (!v->fc_t) {                     /* R5: the cutoff rides the pluck and the LFO's wah, so its
                                          * two expensive calls run every sixteenth of a millisecond, not
                                          * every sample. Same maths, held longer. */
         float e2amt = pp[P_E2] * (v->e2 - 0.6f) * 5.0f;
-        float base = 1.0f + pp[P_CUT] * 8.0f + e2amt + pp[P_WAH] * 3.0f * wah;
-        float quack = 3.1f + 3.4f * v->duck;   /* ~280 Hz shut .. ~2.7 kHz open: the vowel falling */
-        float oct = base + (quack - base) * dk;
-        float fc = 32.0f * fm_exp2f(fm_clampf(oct, -1.5f, 8.6f));      /* 18 Hz .. 17.3 kHz */
+        float base = 1.0f + pp[P_CUT] * 8.0f + e2amt + cutlfo;   /* the one LFO's FILTER destination */
+        float fc = 32.0f * fm_exp2f(fm_clampf(base, -1.5f, 8.6f));      /* 18 Hz .. 17.3 kHz */
         f_ = 2.0f * fm_sin_pi(FM_PI * fm_minf(fc, 0.215f * SR) / SR);
         if (f_ > 0.98f)
             f_ = 0.98f;                 /* the state-variable core wants this under one or it rings forever */
@@ -628,7 +632,6 @@ static inline __attribute__((always_inline)) float voice_stack(voice_t *v, float
         out = v->bd;                    /* the 2-pole band */
     else
         out = hp;                       /* the 2-pole high */
-    out += v->bd * dk * 0.9f;           /* the resonant peak itself: the wah in the quack */
     v->dcs = out - v->dcp + 0.997f * v->dcs;   /* the tube's DC rides off before the mix */
     v->dcp = out;
     return fm_clampf(v->dcs, -2.5f, 2.5f);   /* limiter last, on the blocked signal: nothing upstream reaches the clamp */
@@ -645,7 +648,8 @@ PLAT_RAM_CODE void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     int32_t vi;
     float pp[NP];
     float gain = (float)master_q12 / 4096.0f * 8300000.0f;
-    float glide, grate, vib_c, e1a, snh;
+    float glide, e1a, lhz, linc, ldep, lfov, cutlfo, vib_c, vib_k, trem, dec_k, rel_k;
+    int lrate_i, lsh, ldst;
     float vol11 = (float)master_q12 * (11.0f / 4096.0f);      /* the house scale: the pot at its end is 11 */
     float boost = fm_clampf(vol11 - 10.0f, 0.0f, 1.0f);       /* 10 to 11: one louder */
     uint32_t dtap = (uint32_t)fm_clampf(30.0f * SR / fm_maxf(bpm_now, 1.0f), 40.0f, (float)(DLN - 8));
@@ -660,28 +664,40 @@ PLAT_RAM_CODE void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
      * their own damping, which is what a huge room does when you finally talk to it. */
     chor_on = pp[P_CHOR] > 0.0f; del_on = pp[P_DEL] > 0.0f; rev_on = pp[P_REV] > 0.0f;
     glide = 4.5e-3f - pp[P_GLIDE] * 4.1e-3f;          /* the per-sample approach: ~36 ms .. ~490 ms */
-    grate = 2.0f * fm_powf(200.0f, pp[P_GRATE]);      /* LFO 2: 2 Hz .. 400 Hz */
-    vib_c = pp[P_VIB] * 100.0f;                       /* its depth in cents */
-    snh = pp[P_SNH] >= 0.5f;
     e1a = 4.0e-5f;                                    /* env 2's decay: ~300 ms to the floor */
+    /* page 3's one LFO: every stop lives in a 0..1 param, recovered here once a block */
+    lrate_i = (int)(pp[P_LRATE] * 11.0f + 0.5f);      /* the dial, 0..11 */
+    lsh = (int)(pp[P_LSHAPE] * 4.0f + 0.5f);          /* five shapes */
+    ldst = (int)(pp[P_LDEST] * 2.0f + 0.5f);          /* filter / pitch / amp */
+    ldep = pp[P_LDEPTH];
+    if (lrate_i <= 0)      lhz = bpm_now / 240.0f;        /* whole bar */
+    else if (lrate_i == 1) lhz = bpm_now / 120.0f;        /* half note — the old wah sweep */
+    else if (lrate_i == 2) lhz = bpm_now / 60.0f;         /* beat */
+    else if (lrate_i == 3) lhz = bpm_now / 30.0f;         /* eighth */
+    else                   lhz = 2.0f * fm_powf(200.0f, (float)(lrate_i - 4) / 7.0f);  /* 2 .. 400 Hz */
+    linc = lhz / SR;
+    vib_c = ldep * 100.0f;                            /* pitch depth, in cents */
+    /* page 4's amp ADSR, as per-sample approaches; sustain is read live below */
+    dec_k = 1.0f / (0.005f * fm_powf(600.0f, pp[P_DEC]) * SR);
+    rel_k = 1.0f / (0.005f * fm_powf(120.0f, pp[P_REL]) * SR);   /* 5 ms .. 600 ms: long, but a voice still frees */
+    if (dec_k > 1.0f) dec_k = 1.0f;
+    if (rel_k > 1.0f) rel_k = 1.0f;
     for (i = 0; i < n; i++) {
-        float mix = 0.0f, wah, vsin;        if (!w_t) {                                   /* R5: the wah rides at tempo rate — aim every 16 */
-            w_t = 16;
-            lph1 += lfo1_hz * (16.0f / SR);
-            if (lph1 >= 1.0f) {
-                lph1 -= 1.0f;
-                if (snh)
-                    sh_val = rnd01() * 2.0f - 1.0f;
-            }
-            if (!snh)
-                wah_h = fm_sin_turns(lph1);           /* -1..1 */
+        float mix = 0.0f;
+        lph += linc;                                  /* one phase for every destination */
+        if (lph >= 1.0f) {
+            lph -= 1.0f;
+            if (lsh == 4)                             /* S&H re-aims at the edge (the tempo edge when synced) */
+                sh_val = rnd01() * 2.0f - 1.0f;
         }
-        w_t--;
-        wah = snh ? sh_val : wah_h;
-        lph2 += grate / SR;                           /* LFO 2: audio-rate when the growl is up */
-        if (lph2 >= 1.0f)
-            lph2 -= 1.0f;
-        vsin = vib_c > 0.0f ? fm_sin_turns(lph2) : 0.0f;
+        if (lsh == 4)      lfov = sh_val;
+        else if (lsh == 0) lfov = fm_sin_turns(lph);
+        else if (lsh == 1) lfov = 1.0f - 4.0f * fm_fabsf(lph - 0.5f);
+        else if (lsh == 2) lfov = 2.0f * lph - 1.0f;
+        else               lfov = lph < 0.5f ? 1.0f : -1.0f;
+        cutlfo = ldst == 0 ? ldep * 3.0f * lfov : 0.0f;             /* the filter's share */
+        vib_k = (ldst == 1 && ldep > 0.0f) ? fm_exp2f(lfov * vib_c / 1200.0f) : 1.0f;  /* the pitch's */
+        trem  = ldst == 2 ? 1.0f - ldep * 0.5f * (1.0f - lfov) : 1.0f;  /* the amp's, post-mix */
         for (vi = 0; vi < NK; vi++) {
             voice_t *v = &vs[vi];
             float dt, x;
@@ -694,22 +710,26 @@ PLAT_RAM_CODE void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 voice_freqs(v, v->f1);
             }
             dt = v->f1 / SR;
-            if (v->st == 0) {           /* attack: linear up, 2 ms */
+            if (v->st == 0) {           /* ATTACK: linear up, the struck note's own step */
                 v->env += v->env_a;
                 if (v->env >= 1.0f)
                     v->env = 1.0f, v->st = 1;
-            } else if (v->st == 1) {    /* decay: exponential down to the sustain, ~250 ms */
-                v->env += (v->sus - v->env) * 2.0e-4f;
-                if (v->env <= v->sus + 0.001f)
-                    v->env = v->sus, v->st = 2;
-            } else if (v->st == 3) {    /* release: ~28 ms time constant; under 1/8192 the voice is free */
-                v->env -= v->env * 6.0e-4f + 2.0e-6f;   /* the riff's hand needs short notes */
+            } else if (v->st == 1) {    /* DECAY: exponential down to SUSTAIN */
+                float sus = pp[P_SUS];
+                v->env += (sus - v->env) * dec_k;
+                if (v->env <= sus + 0.001f)
+                    v->env = sus, v->st = 2;
+            } else if (v->st == 3) {    /* RELEASE: under 1/8192 the voice is free */
+                v->env -= v->env * rel_k + 2.0e-6f;
                 if (v->env < 1.0f / 8192.0f) {
                     v->env = 0.0f;
                     v->note = -1;
                     continue;
                 }
-            }                           /* st 2: sustain, the level holds */
+            } else {                    /* SUSTAIN: the level holds, and walks to the dial if it moves
+                                           * (~44 ms), so a held note hears the turn without a click */
+                v->env += (pp[P_SUS] - v->env) * 1.0e-3f;
+            }
             if (v->e2st == 0) {         /* env 2: the pluck, up in 5 ms and down in ~300 */
                 v->e2 += v->e2a;
                 if (v->e2 >= 1.0f)
@@ -719,14 +739,12 @@ PLAT_RAM_CODE void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 if (v->e2 < 0.01f)
                     v->e2 = 0.0f, v->e2st = 2;
             }
-            {                           /* the vibrato/growl: NIGEL and DAVID bend together, DEREK holds */
-                float k = 1.0f;
-                if (vsin != 0.0f)
-                    k = fm_exp2f(vsin * vib_c / 1200.0f);
-                v->p1 += dt * k;
+            {                           /* the LFO's PITCH destination: NIGEL and DAVID bend together, DEREK holds.
+                                         * The cents factor is the same for every voice, so it is aimed once a sample. */
+                v->p1 += dt * vib_k;
                 if (v->p1 >= 1.0f)
                     v->p1 -= 1.0f;
-                v->p2 += v->f2 / SR * k;
+                v->p2 += v->f2 / SR * vib_k;
                 if (v->p2 >= 1.0f) {
                     v->p2 -= 1.0f;
                     if (pp[P_SYNC] >= 0.5f)
@@ -736,23 +754,8 @@ PLAT_RAM_CODE void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             v->ps += v->fs / SR;
             if (v->ps >= 1.0f)
                 v->ps -= 1.0f;
-            x = voice_stack(v, voice_sample(v, pp), pp, wah);
-            mix += x * v->env * STRIKE_LVL;   /* one level a tap: velocity shapes the duck, not the note */
-            if (v->duck > 0.0f) {          /* DUCK: two falling formants, so the quack is heard even
-                                            * when the ladder is already open. A wah, said by a duck. */
-                float f = 380.0f + v->duck * 1420.0f, amp;   /* 1.8 kHz falling to 380: the vowel */
-                v->dph += f / SR;
-                if (v->dph >= 1.0f)
-                    v->dph -= 1.0f;
-                v->dph2 += f * 1.9f / SR;
-                if (v->dph2 >= 1.0f)
-                    v->dph2 -= 1.0f;
-                amp = pp[P_DUCK] * pp[P_DUCK] * v->duck * (0.7f + 0.3f * v->vel);
-                mix += (fm_sin_turns(v->dph) * 2.4f + fm_sin_turns(v->dph2) * 1.05f) * amp;
-                v->duck -= v->duck * 1.5e-4f + 1.5e-6f;   /* ~150 ms: long enough to hear it fall */
-                if (v->duck < 0.02f)
-                    v->duck = 0.0f;
-            }
+            x = voice_stack(v, voice_sample(v, pp), pp, cutlfo);
+            mix += x * v->env * STRIKE_LVL;   /* one level a tap: velocity never scales the note */
             if (v->pinch) {                /* R4 the pinch: the third partial, its own quick life, over the stack */
                 v->penv -= v->penv * 5.0e-4f + 3.0e-6f;
                 if (v->penv < 1.0f / 4096.0f)
@@ -764,7 +767,9 @@ PLAT_RAM_CODE void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         mix += drum_sample();             /* R5 the kit: it rides the stack into the arena, one room */
         mixbuf[i] = mix;                  /* R5: the stack waits while the gate decides */
         if (mix != 0.0f)
-            live = 1;                     /* exactly zero the instant every voice, drum and gate is shut */
+            live = 1;                     /* before the tremolo: a silent LFO edge is not an idle bus */
+        if (trem != 1.0f)                 /* the LFO's AMP destination: one global post-mix multiply */
+            mixbuf[i] = mix * trem;
     }
     if (live)
         arena_tail = ARENA_FLUSH;                         /* the room has 2.5 s since the last signal */

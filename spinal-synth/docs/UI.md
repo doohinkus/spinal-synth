@@ -21,6 +21,11 @@ host 414 green. **Docs sweep after C: `docs/MANUAL.md` rewritten whole against t
 grammar's three rules up front, all seven screens, every combo, the twelve-row page, the never-silent
 setlist; the linked PNG set re-shot from `tests/screens.txt` into `docs/img/` (all captions checked
 against the pixels).
+**LFO & ENV redesign, 2026-12-18:** page 3 becomes LFO (`RATE / DEPTH / SHAPE / DEST`), page 4
+becomes ENV (`ATTACK / DECAY / SUSTAIN / RELEASE`), page 1's SUSTAIN becomes REZO, and DUCK was
+removed (a brief `rsv`-byte home came and went the same day: on the panel it masked the amp
+envelope, and the hand asked for it gone). The record stays 148 bytes / SPN4; the 64 Setlist rows
+had their page-3/4 numbers re-set by hand. The amp ADSR is live: a held note hears a knob turn.
 
 > **Resolved 2026-12-14:** `PLAN.md`'s "Encoder map (5 pages)" table has been corrected to match
 > `MAC_NAME` in `app.c` (pages 4 and 5 were stale). `MAC_NAME` remains the source of truth; the two
@@ -34,10 +39,13 @@ against the pixels).
 | --- | --- | --- |
 | **macro page** | `set.page` (1–5) | One of the five screens of four macro bars |
 | **the band's page** / **SETTINGS** | `set.page == NPAGE_SET` (6), `PAGE_NAME[5]` = `"SETTINGS"` | The sixth screen: **twelve setting rows** at a 24 px pitch in an **eight-row window** — slice C scrolled the list under its cursor and lit a tick column for position. GLO opens it; the screen dial's one exception (here ALGO turns rows) |
-| **setting row** | `ui.set_row`, `SET_NAME[]` = `COLOUR, BLUETOOTH, TEMPO, KIT, DRUMS, PATCH, WAVE, MODE, FILTER, SWING, GATE, CLEAR RIFF` | A line on the band's page; WAVE/MODE/FILTER are the row-homes of slice B's combos (the grammar's two-homes rule), SWING/GATE landed D2 |
+| **setting row** | `ui.set_row`, `SET_NAME[]` = `COLOUR, BLUETOOTH, TEMPO, KIT, DRUMS, PATCH, WAVE, MODE, FILTER, SWING, GATE, CLEAR RIFF` | A line on the band's page; WAVE/MODE/FILTER are the row-homes of slice B's combos, SWING/GATE landed D2 |
 | **THE RIFF page** | `set.page == NPAGE_RIFF` (7), `PAGE_NAME[6]` = `"THE RIFF"` | The grid's own screen — the sequencer. UI slice A: what slice F shipped as ALGO's lens (`ui.riff_view`, since retired) is a page now; SEQ jumps here, the ALGO dial stops here, the record carries it |
 | **screen dial** | `EN_ALGO` in `input()` | The knob walks the seven screens, one detent a stop, wrapping. Exceptions: on SETTINGS it turns rows; on SETTINGS's BLUETOOTH row while scanning it picks devices (D1, slice C: the scan lives only there — leaving the row or page ends it and the dial answers again) |
-| **combo (held button + knob)** | `ui.hold_t[]`, `ui.hold_acted` in `input()` | UI slice B: SEL / HOME / FX / SEQ act on **release** (REC's rule generalized); held, HOME + SELECT walks the mode, SEQ + SELECT the filter, FX + PRESET the wave by direction; a hold that did something **swallows its tap** |
+| **combo (held button + knob)** | `ui.hold_t[]`, `ui.hold_acted` in `input()` | SEL / HOME / FX / SEQ act on **release** (REC's rule generalized); held, HOME + SELECT walks the mode, SEQ + SELECT the filter, FX + PRESET the wave by direction; a hold that did something **swallows its tap** |
+| **LFO page** (page 3) | `set.page == 3`, `PAGE_NAME[2]` = `"LFO"` | One oscillator: `RATE / DEPTH / SHAPE / DEST`; synced stops 0–3 (bar/half/beat/eighth), free 2–400 Hz above; five shapes; three destinations, AMP a global post-mix multiply |
+| **ENV page** (page 4) | `set.page == 4`, `PAGE_NAME[3]` = `"ENV"` | A real amp ADSR: `ATTACK / DECAY / SUSTAIN / RELEASE`, replacing the old hardcoded 2 ms / 250 ms / 0.9 / 28 ms |
+| **REZO** | `MAC_NAME[0][1]`, `apply_macro` case 1 | Page 1's former SUSTAIN: resonance + env-2 depth, now the sole home (no page-3 sync) |
 | **ONE LOUDER modal** | `ui.modal_until`, caption `"ONE LOUDER"`, art `past11.h` | The past-11 stone-collapse overlay |
 | **header** | `cv_begin(240, 28, …)` band, y 0–27 | Page name, wave, note, messages, CPU readout |
 | **body band** | `cv_begin(240, 212, …)` band, y 28–239 | Four macro bars + candle, or the settings list, or the sequencer (`riff_screen` on page 7), or the modal — plus the status strip along its foot (R6: the keys band retired, its 60 rows folded in here) |
@@ -69,8 +77,8 @@ every `B_*` and `EN_*` index has an explicit branch. Flagged in §8.)
 | 1 | **Boot splash** ("the stones") | `ui.splash_until`, art `splash.h`, `SPLASH_MS 2000` | Power on (automatic) | Times out after 2 s, or any key/message hands the screen to the UI |
 | 2 | **AMP STACK** (page 1, "HOME") | `set.page == 1`, `PAGE_NAME[0]` | Boot default; `HOME`; `EDIT` walk wrapping from page 5 | `EDIT` → page 2 |
 | 3 | **OSCILLATORS** (page 2) | `set.page == 2` | `EDIT` from page 1 | `EDIT` → page 3; `HOME` → page 1 |
-| 4 | **FILTER & DRIVE** (page 3) | `set.page == 3` | `EDIT` ×2 from home | same walk |
-| 5 | **ENV & LFO** (page 4) | `set.page == 4` | `EDIT` ×3 from home | same walk |
+| 4 | **LFO** (page 3) | `set.page == 3` | `EDIT` ×2 from home; `LFO` button | same walk |
+| 5 | **ENV** (page 4) | `set.page == 4` | `EDIT` ×3 from home; `ENV` button | same walk |
 | 6 | **RIFF & FX** (page 5) | `set.page == 5` | `EDIT` ×4 from home | `EDIT` wraps to page 1 |
 | 7 | **SETTINGS** (the band's page, page 6) | `set.page == NPAGE_SET` | `GLO` (light shows it's open); ALGO dial from page 5 or 7 | `GLO` again (returns to page 1); `HOME`; `EDIT` (→ page 1) |
 | 8 | **THE RIFF** (the sequencer, page 7) | `set.page == NPAGE_RIFF` | `SEQ` from anywhere; ALGO dial's seventh stop | the dial; `EDIT`/`HOME`; `GLO` (→ SETTINGS) |
@@ -89,7 +97,7 @@ same firmware UI — it is not a separate screen set.
 
 ---
 
-## 2. Macro pages 1–5 (AMP STACK · OSCILLATORS · FILTER & DRIVE · ENV & LFO · RIFF & FX)
+## 2. Macro pages 1–5 (AMP STACK · OSCILLATORS · LFO · ENV · RIFF & FX)
 
 Shared layout: header (page name + wave) · body band with **four macro rows** (label, 0–11 bar,
 number) left and the **candle** right · bar's foot cursor (16 ticks) when the sequencer runs · status strip.
@@ -101,32 +109,32 @@ screen shakes 160 ms ("ONE LOUDER admits it").
 
 | Page | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- |
-| 1 AMP STACK | `CRUNCH` | `SUSTAIN` | `SHRED` | `VOLUME` |
+| 1 AMP STACK | `CRUNCH` | `REZO` | `SHRED` | `VOLUME` |
 | 2 OSCILLATORS | `SHAPE` | `DETUNE` | `XMOD` | `BIG BOTTOM` |
-| 3 FILTER & DRIVE | `CUTOFF` | `RESONANCE` | `ENV 2` | `DRIVE` |
-| 4 ENV & LFO | `DUCK` | `WAH` | `GROWL` | `VIBRATO` |
+| 3 LFO | `RATE` | `DEPTH` | `SHAPE` | `DEST` |
+| 4 ENV | `ATTACK` | `DECAY` | `SUSTAIN` | `RELEASE` |
 | 5 RIFF & FX | `TEMPO` | `CHORUS` | `DELAY` | `REVERB` |
 
 Sections/actions per macro (`apply_macro`, page-major slot index):
 
 | Macro | Engine effect | Range/sections worth naming |
 | --- | --- | --- |
-| `CRUNCH` | `P_CUT` (via `eff_cut`) **and** `P_DRIVE` (`0.08 + 0.82·v`); keeps page-3 `CUTOFF`/`DRIVE` in step | shared-position sync with page 3 |
-| `SUSTAIN` | `P_RES` (0.95·v) + `P_E2` (0.85·v); syncs page-3 `RESONANCE` | |
+| `CRUNCH` | `P_CUT` (via `eff_cut`) **and** `P_DRIVE` (`0.08 + 0.82·v`) | **sole home** of cutoff/drive since the redesign — no page-3 sync |
+| `REZO` | `P_RES` (0.95·v) + `P_E2` (0.85·v) | **sole home** of resonance/env-2 depth (was SUSTAIN) |
 | `SHRED` | `P_DETUNE` + `P_XMOD` (0.6·v); syncs page-2 `DETUNE` | |
 | `VOLUME` | render trim in `app_render`: `f = 0.45 + 0.85·p/11`, clamped to 1.0 | **sections: p=0 → 45 % of MASTER … p ≥ 8 → full**; never louder than MASTER |
 | `SHAPE` | `P_SHAPE` (osc 1 morph) | linear 0–1 |
 | `DETUNE` | `P_DETUNE` | |
 | `XMOD` | `P_XMOD` (0.8·v) + `P_SYNC` | **section: p ≥ 9 → sync on**, below → off |
 | `BIG BOTTOM` | `P_SUB` (sub mix) | |
-| `CUTOFF` | `P_CUT`; syncs page-1 `CRUNCH` | palm mute (`set.mute`) ducks it through `eff_cut` |
-| `RESONANCE` | `P_RES`; syncs page-1 `SUSTAIN` | |
-| `ENV 2` | `P_E2` | |
-| `DRIVE` | `P_DRIVE` (0.9·v); syncs page-1 `CRUNCH` | |
-| `DUCK` | `P_DUCK`: a one-shot wah. Each strike opens a resonant peak near 2.7 kHz and lets it fall to ~280 Hz over ~150 ms, and two falling formants quack on top so the ladder cannot hide it. Zero is the note alone. Not the kit. | |
-| `WAH` | `P_WAH` | |
-| `GROWL` | `P_GRATE` (audio-rate growl FM) | |
-| `VIBRATO` | `P_VIB` | |
+| `RATE` | `P_LRATE` | **0–3 synced**: whole bar / half note / beat / eighth (stop 1 = the old `bpm/120` wah sweep); **4–11 free Hz**, exponential 2 → 400 Hz |
+| `DEPTH` | `P_LDEPTH` | cents for PITCH, cutoff swing for FILTER, tremolo depth for AMP |
+| `SHAPE` | `P_LSHAPE`; spoken by name | five stops: SINE, TRIANGLE, SAW, SQUARE, S&H (re-aim at the tempo edge when synced) |
+| `DEST` | `P_LDEST`; spoken by name | three stops: FILTER, PITCH, AMP — AMP is **one global post-mix multiply**, not per voice. GROWL/VIBRATO live on as PITCH presets, WAH as a FILTER preset |
+| `ATTACK` | `P_ATT` (exponential 1 ms → 1.5 s, linear ramp) | the amp envelope is no longer hardcoded |
+| `DECAY` | `P_DEC` (5 ms → 3 s time constant) | exponential to SUSTAIN |
+| `SUSTAIN` | `P_SUS` | level, 0–1 |
+| `RELEASE` | `P_REL` (5 ms → 600 ms time constant) | under 1/8192 the voice frees |
 | `TEMPO` | `bpm = 80 + 15·p`, `eng_tempo` | **sections: 0 → 80 bpm … 11 → 245 bpm** |
 | `CHORUS` | `P_CHOR` | |
 | `DELAY` | `P_DEL` | |
@@ -137,7 +145,7 @@ Sections/actions per macro (`apply_macro`, page-major slot index):
 | Encoder | Action | Sections |
 | --- | --- | --- |
 | `SELECT` | turns `set.tonic` ±1 mod 12 — the scale's key; header says `KEY <C..B>` | chromatic circle, 12 stops. On page 6 it walks rows; on page 7 it walks the pattern (§4) |
-| `ALGO` | **the screen dial** (UI slice A): one detent, one screen — `1 AMP STACK → 2 OSCILLATORS → 3 FILTER & DRIVE → 4 ENV & LFO → 5 RIFF & FX → 6 SETTINGS → 7 THE RIFF`, wrapping; says `PAGE <name>` | exceptions: on SETTINGS it stays the row-turner (§3), and while `ui.looking` it's the Bluetooth device picker (§3, note 4) |
+| `ALGO` | **the screen dial** (UI slice A): one detent, one screen — `1 AMP STACK → 2 OSCILLATORS → 3 LFO → 4 ENV → 5 RIFF & FX → 6 SETTINGS → 7 THE RIFF`, wrapping; says `PAGE <name>` | exceptions: on SETTINGS it stays the row-turner (§3), and while `ui.looking` it's the Bluetooth device picker (§3, note 4) |
 | `PRESET` | **the Setlist walk** (UI slice B): `set.patch` ±1 mod 64, wrapping, each stop a full `patch_load` — says `PATCH <name>`; the same number the PATCH row wears | 64 stops (72 when the user bank lands); the wave toggle this knob held since the template rides held `FX` + this knob now |
 
 ### Buttons on macro pages
@@ -148,12 +156,12 @@ Sections/actions per macro (`apply_macro`, page-major slot index):
 | `FX` | **tap (on release):** toggle palm mute (`set.mute`), re-applies `eff_cut`; **held + PRESET:** the wave by direction | lit while on; strip shows `MUTE` |
 | `ARP` | toggle pinch harmonic (`set.pinch`) — arms the squeal for the next strike | lit while on; strip shows `PINCH` |
 | `SEL` | **tap (on release):** toggle scale lock (`set.locked`); **held:** SPONTANEOUS COMBUSTION (see the combo table) | lit while locked |
-| `ENV` | **jump → page 4 (ENV & LFO)** (UI slice A) — acts on press, like `GLO`/`EDIT` | |
+| `ENV` | **jump → page 4 (ENV)** — acts on press, like `GLO`/`EDIT` | |
 | `SEQ` | **tap (on release): jump → page 7 (THE RIFF)**; **held + SELECT:** walk the filter `LADDER → BAND → HIGH` (`P_FMODE = fmode/2`, wrapping), says `FILTER <name>` — the live override of what patches wear | UI slice B |
 | `EDIT` | walk page `1→2→3→4→5→1` (never into 6 or 7 — the dial and the buttons own those); **while held**, the header's wave line is replaced by the CPU readout (`CPU <pct>`, `+X<n>` dropped blocks, `@<MHz>`), redrawn every 250 ms | |
 | `HOME` | **tap (on release): jump → page 1**; **held + SELECT:** walk the scale mode, six stops wrapping, says `MODE <name>` | UI slice B |
 | `GLO` | open SETTINGS (page 6), reset `ui.set_row = 0`; again (or `HOME`, or `EDIT`) leaves it | lit while the page is up |
-| `LFO` | **jump → page 4** (UI slice B): the tap joins ENV's on the envelope screen. Its old job, **SPONTANEOUS COMBUSTION** (`mutate()`: all 20 macros to random 0–11, `VOLUME` floored at 7, apply every page, shake 250 ms, say `COMBUSTION`), now waits in held `SEL` — off a bare thumb-hit | |
+| `LFO` | **jump → page 3 (LFO)** — its name points at the oscillator page now. Its old job, **SPONTANEOUS COMBUSTION** (`mutate()`: all 20 macros to random 0–11, `VOLUME` floored at 7, apply every page, shake 250 ms, say `COMBUSTION`), waits in held `SEL` — off a bare thumb-hit | |
 | `PLAY` | start/stop the grid (`seq_toggle`): `SEQ STOP` / `SEQ <pattern name>` | |
 | `REC` | tap (acts on release): punch in (`REC IN`, starts the clock if stopped) / punch out (`REC OUT`); hold ≥1000 ms: `rec_clear()` — `REC CLEARED` | lit while armed (`rec_run`); dirty bit set by recording |
 | `SAVE` | copy live `riff[]`/`seq_pat`/`seq_kit_sel` into `set`, write `OBJ_SETTINGS`; `SAVED` / `SAVE FAILED` | lit while `set_dirty` |
@@ -161,11 +169,11 @@ Sections/actions per macro (`apply_macro`, page-major slot index):
 
 ### Held-button combos (UI slice B) — the grammar: a held button + turned knob is a live effect
 
-The four buttons with a hold job (`SEL, HOME, FX, SEQ`) act on **release**, REC's rule generalized:
-a hold that did something (combustion fired, a combo turned a knob — `ui.hold_acted`) **swallows the
-tap** it displaced. One modifier at a time: while two are held, the encoder branches answer in the
-order HOME, SEQ, FX. The other buttons still act on press (`ENV, LFO, GLO, EDIT, SAVE, PLAY, ARP,
-OCT±`); REC keeps its own press-time bookkeeping.
+The five buttons with a hold job (`SEL, HOME, FX, SEQ, ENV`) act on **release**, REC's rule
+generalized: a hold that did something (combustion fired, a combo turned a knob — `ui.hold_acted`)
+**swallows the tap** it displaced. One modifier at a time: while two are held, the encoder branches
+answer in the order HOME, SEQ, FX, ENV. The other buttons still act on press (`LFO, GLO, EDIT,
+SAVE, PLAY, ARP, OCT±`); REC keeps its own press-time bookkeeping.
 
 | Hold | Knob | Effect | Says |
 | --- | --- | --- | --- |
@@ -353,5 +361,5 @@ When changing the UI, update this file at the named anchor:
 - Button behavior → `input()` button loop (`B_*`) · encoder behavior → `input()` encoder loop (`EN_*`)
 - Modal → `app_frame` past-11 block, `past11.h`
 - Header/status-strip texts → `draw()`
-- Screenshots → `tests/screens.txt` emits 8: `screen-ready/playing/settings/rec/page6/patch/riff/riff-run.png`. The manual links 6 of them (all but `rec` and `riff-run`, kept as suite evidence); `docs/img/` holds the linked set plus `riff-run` from slice F. `screen-riff`/`screen-riff-run` are now page 7 (`SEQ`, not the retired ALGO lens). Re-shoot with `spinal-synth_host tests/screens.txt`, then copy the manual's set to `docs/img/`
-- Spoken forms → `words.tsv` (the manual's rewrite touched no new strings)
+- Screenshots → `tests/screens.txt` emits 10: `screen-ready/playing/settings/rec/page6/patch/riff/riff-run.png` plus the redesign's `screen-lfo/env.png`. `docs/img/` holds all ten. `screen-riff`/`screen-riff-run` are page 7. Re-shoot with `spinal-synth_host tests/screens.txt`, then copy the manual's set to `docs/img/`
+- Spoken forms → `words.tsv`: the redesign added `PAGE LFO`, `PAGE ENV`, `REZO`, `RATE`, `DEPTH`, the five `SHAPE <name>` and three `DEST <name>` forms, and the ADSR macro names
