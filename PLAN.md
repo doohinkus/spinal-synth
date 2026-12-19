@@ -42,6 +42,9 @@ Redesign the old "ENV & LFO" page so LFO is a real LFO with selectable destinati
 - `tests/basic.txt`, `tests/screens.txt`, `words.tsv`, `docs/UI.md`, `docs/MANUAL.md`: page names, turns, shots and spoken forms. `riff_test` untouched.
 - `PLAN.md`: this section is the fold-in.
 
+### Next: a 2-operator FM face (planned 2026-12-19)
+- The WAVE byte has room for a fourth face, so DX-flavoured FM can ship with no record change. The design, the CPU question and the open questions are in `spinal-synth/docs/plan-drafts/R-FM2OP.md`; a 6-operator DX7 clone stays declined on the CPU gate and on settled decision #4.
+
 ### Verification
 - **Code and docs landed 2026-12-18, DUCK removed 2026-12-19.** `dsp/engine.h`/`engine.c`: one LFO phase (synced stops 0–3, free 2–400 Hz; five shapes; filter/pitch/amp destinations with one global post-mix tremolo multiply), a real live amp ADSR replacing the hardcoded one, and no DUCK at all. `app.c`: page names/macros, `apply_macro` 0/1 sync removal and 8–15 rewired, shape/dest names spoken, `att/dec/sus/rel` host getters, all 64 Setlist page-3/4 rows re-set by hand. `tests/basic.txt` exercises the envelope by measured windows (fast vs slow attack −19.3 vs −43.2 dB, long release still ringing at 400–600 ms, short release silent, SUSTAIN walking −22.1 → −120 dB under a held note).
 - **Green (after the removal):** host suite 466 assertions, 0 fail; screens (10 shots); `riff_test` 60 checks; device build `0604A777`: image 279580 B, .ram_text 16172 of 32768, .data+.bss 80788 of 98304, pool 286680 of 344064, `build/spinal-synth.fwsc` 616816 B; web 111785 B wasm. Removing DUCK gave back 468 B of image and 144 B of RAM.

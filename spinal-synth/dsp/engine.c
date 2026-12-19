@@ -483,7 +483,23 @@ void eng_note_on(int32_t note, uint32_t vel)
     if (note < 0 || note > 127)
         return;
     hold_push(note, vel);
-    if (par[P_UNI] >= 0.5f) {
+    if (par[P_UNI] >= 0.25f && par[P_UNI] < 0.75f) {   /* LEAD: one voice, every note gliding into it */
+        voice_t *lv = &vs[0];
+        if (uni_on) {                  /* the unison group lets go when the face changes */
+            uni_on = 0;
+            for (i = 0; i < ENG_UNI; i++)
+                if (vs[ENG_POLY + i].note >= 0)
+                    vs[ENG_POLY + i].st = 3, vs[ENG_POLY + i].held = 0;
+        }
+        for (i = 1; i < ENG_POLY; i++)  /* and the rest of the poly group with it */
+            if (vs[i].note >= 0 && vs[i].st != 3)
+                vs[i].st = 3, vs[i].held = 0;
+        if (lv->note == note && lv->st != 3)
+            return;                    /* legato on the same note: nothing to do */
+        voice_strike(lv, note, vel, (uint8_t)(lv->note >= 0));
+        return;
+    }
+    if (par[P_UNI] >= 0.75f) {
         if (!uni_on) {                  /* the mode switched under playing notes: let go of the poly */
             for (i = 0; i < ENG_POLY; i++)
                 if (vs[i].note >= 0)
@@ -543,7 +559,7 @@ void eng_note_off(int32_t note)
     for (i = 0; i < NK; i++)
         if (vs[i].note == note)
             vs[i].held = 0, vs[i].st = 3;
-    if (nheld && par[P_UNI] >= 0.5f && vs[ENG_POLY].note != top_note()) {
+    if (nheld && par[P_UNI] >= 0.75f && vs[ENG_POLY].note != top_note()) {
         uint32_t tv = held_vel[nheld - 1];   /* the note that remains, at the velocity it was struck */
         for (i = 0; i < ENG_UNI; i++)
             voice_strike(&vs[ENG_POLY + i], top_note(), tv, (uint8_t)(vs[ENG_POLY + i].note >= 0));

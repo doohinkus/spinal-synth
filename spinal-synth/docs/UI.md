@@ -42,7 +42,7 @@ had their page-3/4 numbers re-set by hand. The amp ADSR is live: a held note hea
 | **setting row** | `ui.set_row`, `SET_NAME[]` = `COLOUR, BLUETOOTH, TEMPO, KIT, DRUMS, PATCH, WAVE, MODE, FILTER, SWING, GATE, CLEAR RIFF` | A line on the band's page; WAVE/MODE/FILTER are the row-homes of slice B's combos, SWING/GATE landed D2 |
 | **THE RIFF page** | `set.page == NPAGE_RIFF` (7), `PAGE_NAME[6]` = `"THE RIFF"` | The grid's own screen — the sequencer. UI slice A: what slice F shipped as ALGO's lens (`ui.riff_view`, since retired) is a page now; SEQ jumps here, the ALGO dial stops here, the record carries it |
 | **screen dial** | `EN_ALGO` in `input()` | The knob walks the seven screens, one detent a stop, wrapping. Exceptions: on SETTINGS it turns rows; on SETTINGS's BLUETOOTH row while scanning it picks devices (D1, slice C: the scan lives only there — leaving the row or page ends it and the dial answers again) |
-| **combo (held button + knob)** | `ui.hold_t[]`, `ui.hold_acted` in `input()` | SEL / HOME / FX / SEQ act on **release** (REC's rule generalized); held, HOME + SELECT walks the mode, SEQ + SELECT the filter, FX + PRESET the wave by direction; a hold that did something **swallows its tap** |
+| **combo (held button + knob)** | `ui.hold_t[]`, `ui.hold_acted` in `input()` | SEL / HOME / FX / SEQ act on **release** (REC's rule generalized); held, HOME + SELECT walks the mode, SEQ + SELECT the filter, FX + PRESET cycles the wave; a hold that did something **swallows its tap** |
 | **LFO page** (page 3) | `set.page == 3`, `PAGE_NAME[2]` = `"LFO"` | One oscillator: `RATE / DEPTH / SHAPE / DEST`; synced stops 0–3 (bar/half/beat/eighth), free 2–400 Hz above; five shapes; three destinations, AMP a global post-mix multiply |
 | **ENV page** (page 4) | `set.page == 4`, `PAGE_NAME[3]` = `"ENV"` | A real amp ADSR: `ATTACK / DECAY / SUSTAIN / RELEASE`, replacing the old hardcoded 2 ms / 250 ms / 0.9 / 28 ms |
 | **REZO** | `MAC_NAME[0][1]`, `apply_macro` case 1 | Page 1's former SUSTAIN: resonance + env-2 depth, now the sole home (no page-3 sync) |
@@ -50,7 +50,7 @@ had their page-3/4 numbers re-set by hand. The amp ADSR is live: a held note hea
 | **header** | `cv_begin(240, 28, …)` band, y 0–27 | Page name, wave, note, messages, CPU readout |
 | **body band** | `cv_begin(240, 212, …)` band, y 28–239 | Four macro bars + candle, or the settings list, or the sequencer (`riff_screen` on page 7), or the modal — plus the status strip along its foot (R6: the keys band retired, its 60 rows folded in here) |
 | **status strip** | one `FONT_XS` row at body-band y 198 | `OCT ±n`, scale (`E4 PENTA`) or `FREE`, `MUTE`, `PINCH`, last MIDI in (`<port> <hex>` — bytes only while the line has room), the volume number (red `11` past ten) |
-| **wave** | `set.wave`, `WAVE_NAME[]` = `RIFF, BOTTOM` | The two engine faces — worn by patches (0/1 are the seeds), switched live by held `FX` + `PRESET` or the WAVE row |
+| **wave** | `set.wave`, `WAVE_NAME[]` = `RIFF, BOTTOM, LEAD` | The three engine faces: RIFF (six-voice poly), BOTTOM (three-voice unison, gliding) and LEAD (one voice, the longest glide) — worn by patches (0/1 are the seeds), switched live by held `FX` + `PRESET` or the WAVE row, cycling |
 | **candle** | `candle.h` (`WAX_BITS`, `FLAME_BITS`) | The house volume meter, right side of the body band |
 | **grid / bar** | `riff[RIFF_STEPS]` (64 steps) | The riff sequencer's 64-step pattern |
 | **punch in/out** | `rec_in()` / `rec_out()`, `rec_run` | REC arming/disarming the recorder over the rolling grid |
@@ -153,7 +153,7 @@ Sections/actions per macro (`apply_macro`, page-major slot index):
 | Button | Action | Notes / LED |
 | --- | --- | --- |
 | `OCT-` / `OCT+` | `octave_step(±1)`, clamped **−2 … +2**; kills held notes first; header/strip show `OCT ±n` | |
-| `FX` | **tap (on release):** toggle palm mute (`set.mute`), re-applies `eff_cut`; **held + PRESET:** the wave by direction | lit while on; strip shows `MUTE` |
+| `FX` | **tap (on release):** toggle palm mute (`set.mute`), re-applies `eff_cut`; **held + PRESET:** cycle the wave | lit while on; strip shows `MUTE` |
 | `ARP` | toggle pinch harmonic (`set.pinch`) — arms the squeal for the next strike | lit while on; strip shows `PINCH` |
 | `SEL` | **tap (on release):** toggle scale lock (`set.locked`); **held:** SPONTANEOUS COMBUSTION (see the combo table) | lit while locked |
 | `ENV` | **jump → page 4 (ENV)** — acts on press, like `GLO`/`EDIT` | |
@@ -180,7 +180,7 @@ SAVE, PLAY, ARP, OCT±`); REC keeps its own press-time bookkeeping.
 | `SEL` (dwell, no knob) | — | at `COMBUST_ASK_MS 300` the header asks; at `COMBUST_MS 700` `mutate()` fires mid-hold (the dwell length is the plan's open taste-call, for the hand) | `COMBUSTION?` → `COMBUSTION` |
 | `HOME` | `SELECT` | scale mode ±1 mod 6, wrapping (`set.mode`) | `MODE <name>` |
 | `SEQ` | `SELECT` | filter mode ±1 mod 3, wrapping (`fmode` → `P_FMODE`; RAM's live override — the record keeps no filter) | `FILTER <name>` |
-| `FX` | `PRESET` | wave **by direction**: up → BOTTOM, down → RIFF — not a per-detent flip; `patch_face()` pushes the unison's face, the macros and the patch number stay the band's | `WAVE <name>` |
+| `FX` | `PRESET` | wave **cycling**: RIFF → BOTTOM → LEAD, either direction (the face byte wraps); `patch_face()` pushes the face, the macros and the patch number stay the band's | `WAVE <name>` |
 
 Slice C gave the mode/filter/wave combos their **second home** on the SETTINGS page (`MODE`,
 `FILTER`, `WAVE` rows, §3) — the grammar's rule that every displaced switch gets a live combo and
@@ -207,7 +207,7 @@ Row list with exact value strings (`settings_value`):
 | `KIT` | `ANALOG / PUNK / BLAST / DISCO` (`KIT_NAME`) | ±1 detent | cycles `seq_kit_sel`, `eng_kit(i)`, marks dirty |
 | `DRUMS` | `NONE / PUNK / GALLOP / D-BEAT` (`DRUMS_NAME`) | ±1 detent | cycles `seq_pat`, marks dirty |
 | `PATCH` | `SETLIST[set.patch].name` — one of 64 (`THE RIFF`, `BIG BOTTOM`, …, `ENCORE`) | ±1 detent, wraps | `patch_load(i)`: seeds all twenty macros, wears the patch's `wave`, `fmode`, `kit`, `pat`; marks dirty. Rows stay live overrides (see slice A below) |
-| `WAVE` | `RIFF` / `BOTTOM` (`WAVE_NAME`) | by direction | slice C: the row-home of the held-`FX`+`PRESET` combo. Up → `BOTTOM`, down → `RIFF`; on change `patch_face()` (unison's face, macros untouched), marks dirty |
+| `WAVE` | `RIFF` / `BOTTOM` / `LEAD` (`WAVE_NAME`) | ±1 detent, wraps | the row-home of the held-`FX`+`PRESET` combo. Cycles the three faces; on change `patch_face()` (the face, macros untouched), marks dirty |
 | `MODE` | one of six (`MODE_NAME`) | ±1 detent, wraps | slice C: the row-home of held-`HOME`+`SELECT`. Walks `set.mode`, marks dirty |
 | `FILTER` | `LADDER / BAND / HIGH` (`FMODE_NAME`) | ±1 detent, wraps | slice C: the row-home of held-`SEQ`+`SELECT`. `eng_param(P_FMODE)`. `fmode` rides no record → **no dirty** |
 | `SWING` | 0 … 11 (`seq_swung`) | ±1 detent, clamps | slice C (D2 landed): walks the live `seq_swung`, marks dirty — the SPN4 `set.swing` byte, carried by `SAVE`/`settings_apply` |

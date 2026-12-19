@@ -60,7 +60,8 @@ static uint8_t set_dirty;                /* changed since the last save: SAVE is
  * names and their per-lane tables live with the kit, further down. */
 enum { DRUMS_NONE, DRUMS_PUNK, DRUMS_GALLOP, DRUMS_DBEAT, DRUMS_N };
 
-static const char *const WAVE_NAME[] = {"RIFF", "BOTTOM"};
+#define NWAVE 3
+static const char *const WAVE_NAME[NWAVE] = {"RIFF", "BOTTOM", "LEAD"};   /* the voice's three faces */
 /* the controls by their names in plat.h, in its order */
 static const char *const BTN_NAME[NB] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ",
                                          "PLAY", "REC", "OCT-", "OCT+"};
@@ -97,7 +98,7 @@ static int in_scale(int32_t note, uint8_t pc)
 static int32_t map_note(uint32_t k)
 {
     int32_t n = 53 + (int32_t)k + 12 * set.octave;
-    if (set.locked && !set.wave)
+    if (set.locked && set.wave != 1)        /* BOTTOM glides free; RIFF and LEAD snap */
         while (!in_scale(n, set.tonic))
             n--;
     return n;
@@ -283,7 +284,7 @@ static int patch_violations(void)            /* the table answers for itself: na
             for (slot = 0; slot < 4; slot++)
                 if (p->mp[pg][slot] > 11u)
                     bad++;
-        if (p->wave > 1u || p->fmode > 2u || p->kit >= KIT_N || p->pat >= DRUMS_N)
+        if (p->wave >= NWAVE || p->fmode > 2u || p->kit >= KIT_N || p->pat >= DRUMS_N)
             bad++;
         if (p->pat == DRUMS_NONE)
             bad++;                           /* the Setlist always drums (the hand found the silent faces
@@ -302,11 +303,13 @@ static int patch_violations(void)            /* the table answers for itself: na
 static void patch_face(void)
 {
     int32_t pg;
-    if (set.wave)
+    if (set.wave == 1)
         eng_param(P_UNI, 1.0f);               /* the unison's own: strike-time glide, wide spread */
+    else if (set.wave == 2)
+        eng_param(P_UNI, 0.5f);               /* LEAD: one voice, the longest glide */
     else
         eng_param(P_UNI, 0.0f);               /* and back out when the RIFF takes over */
-    eng_param(P_GLIDE, set.wave ? 0.6f : 0.3f);
+    eng_param(P_GLIDE, set.wave == 1 ? 0.6f : set.wave == 2 ? 0.95f : 0.3f);
     for (pg = 0; pg < NPAGES; pg++)
         apply_page(pg);
     eng_param(P_FMODE, (float)fmode / 2.0f);
@@ -441,7 +444,7 @@ static void settings_defaults(void)
 static void settings_load(void)          /* the saved settings, or the defaults when there are none or they are wrong */
 {
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
-        || set.octave < -2 || set.octave > 2 || set.wave > 1u || set.ble_off > 1u
+        || set.octave < -2 || set.octave > 2 || set.wave >= NWAVE || set.ble_off > 1u
         || set.mode >= NMODES || set.tonic >= 12u || set.locked > 1u || set.mute > 1u
         || set.pinch > 1u || set.glove > 1u || set.page < 1u || set.page > NPAGE_RIFF
         || set.kit >= KIT_N || set.pat >= DRUMS_N
@@ -807,7 +810,7 @@ static const char *settings_value(char *t, int row)   /* what the row shows, on 
     case SET_PATCH:
         return SETLIST[set.patch < NPATCH ? set.patch : 0].name;
     case SET_WAVE:
-        return WAVE_NAME[set.wave > 1u ? 0u : set.wave];
+        return WAVE_NAME[set.wave < NWAVE ? set.wave : 0u];
     case SET_MODE:
         return MODE_NAME[set.mode < NMODES ? set.mode : 0];
     case SET_FILTER:
@@ -878,11 +881,13 @@ static void settings_turn(int e)
         set_dirty = 1;
         app_say("PATCH", SETLIST[i].name);
         break; }
-    case SET_WAVE: {                        /* slice C: the row's half of the wave's two homes —
-                                              * by direction, as held FX + PRESET does it */
-        uint8_t want = (uint8_t)(e > 0);
-        if (want != set.wave) {
-            set.wave = want;
+    case SET_WAVE: {                        /* the row's half of the wave's two homes: three faces,
+                                              * cycling, exactly as held FX + PRESET does it */
+        int w = ((int)set.wave + e) % NWAVE;
+        if (w < 0)
+            w += NWAVE;
+        if (w != (int)set.wave) {
+            set.wave = (uint8_t)w;
             set_dirty = 1;
             patch_face();
         }
@@ -1187,7 +1192,7 @@ static uint8_t rec_pitch(int32_t note)
 {
     uint8_t m = set.mode < NMODES ? set.mode : 1, L = SCALE_LEN[m], d, pick = 0;
     int32_t base = 60 + 12 * (int32_t)set.octave + (int32_t)set.tonic;
-    if (!set.locked || set.wave) {                   /* the free board and the gliding BOTTOM: as struck */
+    if (!set.locked || set.wave == 1) {              /* the free board and the gliding BOTTOM: as struck */
         if (note < 0)
             note = 0;
         if (note > 127)
@@ -1495,13 +1500,15 @@ static void input(void)
             eng_param(P_FMODE, (float)fmode / 2.0f);
             ui.hold_acted |= 1u << B_SEQ;
             app_say("FILTER", FMODE_NAME[fmode]);
-        } else if (k == EN_PRESET && (btn >> B_FX & 1u) && ui.hold_t[B_FX]) {       /* the wave, by direction:
-                                           * up wears BOTTOM, down RIFF — not a per-detent flip. patch_face
-                                           * pushes the unison's own face; the macros stay the band's */
-            uint8_t want = (uint8_t)(e > 0);
+        } else if (k == EN_PRESET && (btn >> B_FX & 1u) && ui.hold_t[B_FX]) {       /* the wave, cycling:
+                                           * RIFF -> BOTTOM -> LEAD, either direction. patch_face pushes
+                                           * the face; the macros stay the band's */
+            int w = ((int)set.wave + e) % NWAVE;
             ui.hold_acted |= 1u << B_FX;
-            if (want != set.wave) {
-                set.wave = want;
+            if (w < 0)
+                w += NWAVE;
+            if (w != (int)set.wave) {
+                set.wave = (uint8_t)w;
                 set_dirty = 1;
                 patch_face();
             }
@@ -2070,7 +2077,7 @@ static void draw(void)
         x += text_w(&FONT_XS, "OCT") + 4;
         cv_text(x + dx, sy, &FONT_XS, t, hi);
         x += text_w(&FONT_XS, t) + 10;
-        if (set.locked && !set.wave) {
+        if (set.locked && set.wave != 1) {
             char kname[8];
             note_name(60 + (int32_t)set.tonic, kname);
             cv_text(x + dx, sy, &FONT_XS, kname, hi);
@@ -2274,7 +2281,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "live"))          /* voices the engine holds: poly 6, unison 3 */
         *got = eng_live();
     else if (!strcmp(what, "uni"))
-        *got = eng_get(P_UNI) >= 0.5f;
+        *got = eng_get(P_UNI) >= 0.75f;
     else if (!strcmp(what, "splash"))
         *got = ui.splash_until != 0;            /* the stones still own the screen */
     else if (!strcmp(what, "cut"))

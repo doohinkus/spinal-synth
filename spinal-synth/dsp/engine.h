@@ -26,7 +26,8 @@ enum {
     P_SUB,                             /* DEREK's level in the mix */
     P_SYNC,                            /* osc 2 hard-syncs osc 1: the sweep lead */
     P_GLIDE,                           /* the unison's portamento time (and poly re-trigger glide) */
-    P_UNI,                             /* 0.5 up: Big Bottom mode — the unison follows the top note */
+    P_UNI,                             /* the face: 0 six-voice poly, 0.5 LEAD (one gliding voice),
+                                        * 1 Big Bottom (the three-voice unison follows the top note) */
     P_DRIVE,                           /* R2: the tube stage: asymmetry and how hard NIGEL pushes it */
     P_CUT,                             /* R2: the filter's cutoff floor to ceiling, 0..11's 0..10 */
     P_RES,                             /* R2: resonance; at the top the filter sings on its own */

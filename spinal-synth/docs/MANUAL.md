@@ -44,7 +44,7 @@ firmware back. You can recover an FM-1 that doesn't start, too. For details, see
 
 | Part | What it shows |
 | --- | --- |
-| Header | The screen you're on, and the wave (RIFF or BOTTOM) under it. While a key is held, its note shows on the right; after every change a short message rides here for a moment. Past ten on MASTER, the 11 comes up in red. |
+| Header | The screen you're on, and the wave (RIFF, BOTTOM or LEAD) under it. While a key is held, its note shows on the right; after every change a short message rides here for a moment. Past ten on MASTER, the 11 comes up in red. |
 | The four bars | On the five macro screens: four rows, each with its name and its value 0–11. A dial that reaches eleven turns red and shakes the screen — one louder. K1–K4 are those four; EDIT walks the five screens and HOME returns. |
 | The candle | The house meter on the right: ten stones of wax with their scale, and a flame above the nine when the volume runs hot. |
 | The strip | One thin line along the foot: the octave (OCT), the key and scale when the lock is binding (like `E4 PENTA`) or FREE, MUTE and PINCH while they're on, the last cable's message (the port, and its bytes while there's room), and the volume as a number. The keys themselves aren't drawn — the panel has the real twenty-seven, and the header names the note you're holding. |
@@ -100,7 +100,7 @@ all you did was the tap.**
 | SEQ | Jumps to THE RIFF, the sequencer's own screen, from anywhere. |
 | EDIT · HOME | EDIT walks the five macro screens, never the other two; HOME returns to AMP STACK from any screen. |
 | SEL · SELECT · the wheels | The scale: SEL is the lock, SELECT picks the key (twelve stops — `KEY C` … `KEY B`), and the six modes ride **held HOME + SELECT** — PENTA, NAT MINOR, PHRYG DOM, HARM MIN, DORIAN, BLUES — with the MODE row as the same wheel from the band's page. With the lock on, no key can play a wrong note. |
-| FX | Taps the palm mute (lit while on): the note is the pick's, not the finger's. **Held with PRESET it wears the wave by direction**: turn up for BIG BOTTOM, down for RIFF. |
+| FX | Taps the palm mute (lit while on): the note is the pick's, not the finger's. **Held with PRESET it cycles the wave**: RIFF, BIG BOTTOM, LEAD, either direction. |
 | ARP | The pinch harmonic: lit while armed, the next strike squeals. |
 | SEQ held + SELECT | The filter: three stops under the same knob — LADDER, BAND, HIGH — with the FILTER row as its second home. |
 | PLAY | Starts and stops the riff grid (on SETTINGS's TEMPO row, PLAY taps time instead). |
@@ -133,7 +133,7 @@ cursor holds; **PRESET** walks the patches, as everywhere; GLO again, or HOME, l
 | KIT | What the sticks wear: ANALOG, PUNK, BLAST or DISCO. |
 | DRUMS | The pattern the kit plays under the bar: NONE, PUNK, GALLOP or D-BEAT. |
 | PATCH | Which of the sixty-four patches the band is wearing — the same walk PRESET gives the knob. |
-| WAVE | The voice's face: up for BIG BOTTOM, down for RIFF. The patch wears its own; this row is yours to override, and so is the held-FX combo, until the next patch loads. |
+| WAVE | The voice's face, three of them: RIFF (six independent voices), BIG BOTTOM (a three-voice unison gliding as one line) and LEAD (one voice, the longest glide). The patch wears its own; this row is yours to override, and so is the held-FX combo, until the next patch loads. |
 | MODE | The six scales — the row under held HOME's wheel. |
 | FILTER | The three filter faces — LADDER, BAND, HIGH. (This one lives in the moment: patches wear theirs, the knob overrides, and SAVE doesn't keep it.) |
 | SWING | How far the late half of each pair leans back, 0 to 11 — a straight clock to a near-triplet shuffle. |

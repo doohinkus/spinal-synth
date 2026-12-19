@@ -87,6 +87,29 @@ key 7 up
 key 9 up
 wait 500
 expect live 0
+# the third face: LEAD is one voice that glides. A second key rides the same voice (live stays
+# one), and the wave row cycles RIFF -> BOTTOM -> LEAD -> RIFF
+press FX
+spin PRESET 1
+spin PRESET 1
+release FX
+wait 60
+expect wave 2
+key 7 down
+wait 100
+expect live 1
+key 9 down
+wait 200
+expect live 1                 # the new note took the one voice, gliding, not a second
+key 9 up
+key 7 up
+wait 500
+expect live 0
+press FX
+spin PRESET 1
+release FX
+wait 60
+expect wave 0                 # LEAD wraps home to RIFF
 tap ARP
 wait 30
 said PINCH ON
@@ -518,12 +541,16 @@ release SEQ
 wait 60
 press FX
 expect mute 0                    # nothing happens on the press; FX waits for the release
-turn PRESET 2
+spin PRESET 1
 wait 60
 expect wave 1
 said WAVE BOTTOM
 expect patch 0                   # the combo sets the wave; it does NOT reload the patch
-turn PRESET -3
+spin PRESET 1
+wait 60
+expect wave 2
+said WAVE LEAD
+spin PRESET -2
 wait 60
 expect wave 0
 said WAVE RIFF
@@ -979,7 +1006,11 @@ spin K1 1
 wait 60
 said WAVE BOTTOM
 expect wave 1
-spin K1 -1
+spin K1 1
+wait 60
+said WAVE LEAD
+expect wave 2
+spin K1 -2
 wait 60
 said WAVE RIFF
 expect wave 0
