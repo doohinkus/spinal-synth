@@ -10,6 +10,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#ifndef M_PI
+#define M_PI 3.14159265358979323846   /* (not in strict C99's math.h) */
+#endif
 #include "fatfs/ff.h"
 #include "fatfs/diskio.h"
 #include "cards/card.h"
