@@ -1,0 +1,268 @@
+# The kit faces as WAV files, for listening on the host (no expectations: this is not a test).
+#   spinal-synth/build/host/spinal-synth_host spinal-synth/tests/kit_samples.txt spinal-synth/build/host
+# One file per face (kit_samples_<NAME>.wav in the OUT dir): each of the eight lanes struck alone, a
+# gap for its tail, then BOOM and HALF at 90 bpm. kit_compare.wav runs BOOM while the face changes
+# every bar, so the same groove wears all eight in a row. The tempo dance below sets 90 (boot is 140).
+tap GLO
+wait 60
+spin SELECT 2
+wait 60
+spin K1 -50
+wait 60
+tap GLO
+wait 60
+drums BOOM
+wav kit_compare.wav
+seq start
+kit ANALOG
+wait 2667
+kit PUNK
+wait 2667
+kit BLAST
+wait 2667
+kit DISCO
+wait 2667
+kit 666.8
+wait 2667
+kit 666.9
+wait 2667
+kit 666.6
+wait 2667
+kit 666.7
+wait 2667
+seq stop
+wavstop
+kit ANALOG
+wav kit_samples_ANALOG.wav
+drum kick 127
+wait 1400
+drum snare 127
+wait 1200
+drum clap 127
+wait 1200
+drum tom 127
+wait 1400
+drum closed 127
+wait 800
+drum open 127
+wait 1600
+drum ride 127
+wait 2200
+drum crash 127
+wait 3500
+drums BOOM
+seq start
+wait 10800
+seq stop
+wait 3000
+drums HALF
+seq start
+wait 10800
+seq stop
+wait 3000
+wavstop
+kit PUNK
+wav kit_samples_PUNK.wav
+drum kick 127
+wait 1400
+drum snare 127
+wait 1200
+drum clap 127
+wait 1200
+drum tom 127
+wait 1400
+drum closed 127
+wait 800
+drum open 127
+wait 1600
+drum ride 127
+wait 2200
+drum crash 127
+wait 3500
+drums BOOM
+seq start
+wait 10800
+seq stop
+wait 3000
+drums HALF
+seq start
+wait 10800
+seq stop
+wait 3000
+wavstop
+kit BLAST
+wav kit_samples_BLAST.wav
+drum kick 127
+wait 1400
+drum snare 127
+wait 1200
+drum clap 127
+wait 1200
+drum tom 127
+wait 1400
+drum closed 127
+wait 800
+drum open 127
+wait 1600
+drum ride 127
+wait 2200
+drum crash 127
+wait 3500
+drums BOOM
+seq start
+wait 10800
+seq stop
+wait 3000
+drums HALF
+seq start
+wait 10800
+seq stop
+wait 3000
+wavstop
+kit DISCO
+wav kit_samples_DISCO.wav
+drum kick 127
+wait 1400
+drum snare 127
+wait 1200
+drum clap 127
+wait 1200
+drum tom 127
+wait 1400
+drum closed 127
+wait 800
+drum open 127
+wait 1600
+drum ride 127
+wait 2200
+drum crash 127
+wait 3500
+drums BOOM
+seq start
+wait 10800
+seq stop
+wait 3000
+drums HALF
+seq start
+wait 10800
+seq stop
+wait 3000
+wavstop
+kit 666.8
+wav kit_samples_666_8.wav
+drum kick 127
+wait 1400
+drum snare 127
+wait 1200
+drum clap 127
+wait 1200
+drum tom 127
+wait 1400
+drum closed 127
+wait 800
+drum open 127
+wait 1600
+drum ride 127
+wait 2200
+drum crash 127
+wait 3500
+drums BOOM
+seq start
+wait 10800
+seq stop
+wait 3000
+drums HALF
+seq start
+wait 10800
+seq stop
+wait 3000
+wavstop
+kit 666.9
+wav kit_samples_666_9.wav
+drum kick 127
+wait 1400
+drum snare 127
+wait 1200
+drum clap 127
+wait 1200
+drum tom 127
+wait 1400
+drum closed 127
+wait 800
+drum open 127
+wait 1600
+drum ride 127
+wait 2200
+drum crash 127
+wait 3500
+drums BOOM
+seq start
+wait 10800
+seq stop
+wait 3000
+drums HALF
+seq start
+wait 10800
+seq stop
+wait 3000
+wavstop
+kit 666.6
+wav kit_samples_666_6.wav
+drum kick 127
+wait 1400
+drum snare 127
+wait 1200
+drum clap 127
+wait 1200
+drum tom 127
+wait 1400
+drum closed 127
+wait 800
+drum open 127
+wait 1600
+drum ride 127
+wait 2200
+drum crash 127
+wait 3500
+drums BOOM
+seq start
+wait 10800
+seq stop
+wait 3000
+drums HALF
+seq start
+wait 10800
+seq stop
+wait 3000
+wavstop
+kit 666.7
+wav kit_samples_666_7.wav
+drum kick 127
+wait 1400
+drum snare 127
+wait 1200
+drum clap 127
+wait 1200
+drum tom 127
+wait 1400
+drum closed 127
+wait 800
+drum open 127
+wait 1600
+drum ride 127
+wait 2200
+drum crash 127
+wait 3500
+drums BOOM
+seq start
+wait 10800
+seq stop
+wait 3000
+drums HALF
+seq start
+wait 10800
+seq stop
+wait 3000
+wavstop
+drums NONE
+kit ANALOG

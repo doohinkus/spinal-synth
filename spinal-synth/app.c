@@ -881,9 +881,6 @@ static void settings_turn(int e)
         seq_kit_sel = (uint8_t)i;
         set_dirty = 1;                       /* the face rides in the record (slice D) */
         app_say("KIT", KIT_NAME[i]);
-        eng_drum(DR_KICK, 110);              /* D7: the row answers by ear even with the grid silent */
-        eng_drum(DR_SNARE, 100);
-        eng_drum(DR_CHAT, 90);
         break; }
     case SET_DRUMS: {
         int i = ((int)seq_pat + e) % DRUMS_N;

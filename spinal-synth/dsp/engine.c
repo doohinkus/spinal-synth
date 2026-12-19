@@ -82,8 +82,9 @@ static uint32_t lfo_rng = 20261209u;    /* the S&H and the bursts' shared noise 
  * sweep, and noise that one of four shapes dresses — and a strike copies its KIT's numbers into
  * the slot, so the render reads only RAM (the tables stay in flash, touched once per strike).
  * The shapes: the kick's raw stick click; the snare's and clap's band; the hat's and ride's
- * crossed top; the crash's held-back, dull wash. */
-enum { SHP_CLICK, SHP_BAND, SHP_CROSS, SHP_DULL };
+ * crossed top; the crash's held-back, dull wash; the metal's inharmonic cluster (the machines'
+ * cymbals: three partials off one phase, 1 / 2.7 / 4.3, plus a little raw noise). */
+enum { SHP_CLICK, SHP_BAND, SHP_CROSS, SHP_DULL, SHP_METAL };
 typedef struct {
     float env;                          /* 0 = silent; a strike sets it to the velocity */
     float dec;                          /* per-sample fall */
@@ -167,40 +168,40 @@ static const drum_cfg DRUM_KIT[KIT_N][DR_N] = {{
     {2, SHP_BAND, 0, 0, 0, 180.f, 0.f, 180.f, 0.f, .45f, .40f, .55f, 1.7f, 1.05f, .085f, .05f},
     {0, SHP_BAND, 0, 4, 10, 0.f, 0.f, 0.f, 0.f, .50f, .55f, 0.f, 2.1f, 1.7f, .035f, .03f},
     {3, SHP_CLICK, 0, 0, 0, 120.f, 30.f, 72.f, 1.0e-3f, 0.f, 0.f, 1.f, .04f, 2.0f, .20f, .10f},
-    {0, SHP_CROSS, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .60f, 0.f, 0.f, .55f, 2.0f, .018f, .05f},
-    {0, SHP_CROSS, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .60f, 0.f, 0.f, .55f, 1.8f, .18f, .25f},
-    {2, SHP_CROSS, 1, 0, 0, 3200.f, 0.f, 3200.f, 0.f, .30f, 0.f, .10f, .30f, 1.2f, .50f, .35f},
-    {0, SHP_DULL, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .22f, 0.f, 0.f, 1.1f, 1.2f, 1.2f, .6f},
+    {0, SHP_METAL, 1, 0, 0, 800.f, 0.f, 0.f, 0.f, .30f, .85f, 0.f, .30f, 2.0f, .020f, .05f},
+    {0, SHP_METAL, 1, 0, 0, 750.f, 0.f, 0.f, 0.f, .32f, .80f, 0.f, .28f, 1.8f, .18f, .25f},
+    {0, SHP_METAL, 1, 0, 0, 350.f, 0.f, 0.f, 0.f, .45f, .30f, 0.f, .26f, 1.2f, .55f, .35f},
+    {0, SHP_METAL, 1, 0, 0, 200.f, 0.f, 0.f, 0.f, .50f, .30f, 0.f, .30f, 1.2f, 1.1f, .5f},
 }, {
     /* 666.9 (the 909) — the house kit: a punchier kick, a brighter shell, a tighter clap. */
     {1, SHP_CLICK, 0, 0, 0, 95.f, 30.f, 50.f, 2.0e-3f, 0.f, 0.f, 1.f, .08f, 2.4f, .14f, .08f},
     {2, SHP_BAND, 0, 0, 0, 205.f, 0.f, 205.f, 0.f, .40f, .50f, .75f, 1.8f, 1.1f, .055f, .06f},
     {0, SHP_BAND, 0, 4, 7, 0.f, 0.f, 0.f, 0.f, .48f, .58f, 0.f, 2.3f, 1.8f, .03f, .03f},
     {1, SHP_CLICK, 0, 0, 0, 210.f, 40.f, 110.f, 1.6e-3f, 0.f, 0.f, 1.f, .06f, 1.9f, .13f, .08f},
-    {0, SHP_CROSS, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .58f, 0.f, 0.f, .5f, 2.0f, .012f, .04f},
-    {0, SHP_CROSS, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .58f, 0.f, 0.f, .5f, 1.8f, .09f, .12f},
-    {2, SHP_CROSS, 1, 0, 0, 4000.f, 0.f, 4000.f, 0.f, .32f, 0.f, .12f, .38f, 1.1f, .35f, .25f},
-    {0, SHP_DULL, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .28f, 0.f, 0.f, 1.25f, 1.2f, .8f, .4f},
+    {0, SHP_METAL, 1, 0, 0, 950.f, 0.f, 0.f, 0.f, .30f, .85f, 0.f, .28f, 2.0f, .014f, .04f},
+    {0, SHP_METAL, 1, 0, 0, 900.f, 0.f, 0.f, 0.f, .32f, .80f, 0.f, .26f, 1.8f, .10f, .12f},
+    {0, SHP_METAL, 1, 0, 0, 400.f, 0.f, 0.f, 0.f, .45f, .30f, 0.f, .25f, 1.1f, .35f, .25f},
+    {0, SHP_METAL, 1, 0, 0, 230.f, 0.f, 0.f, 0.f, .50f, .30f, 0.f, .28f, 1.2f, .75f, .4f},
 }, {
     /* 666.6 (the 606) — small and dry: a short thump, a high shell, metal that is gone at once. */
     {1, SHP_CLICK, 0, 0, 0, 110.f, 35.f, 55.f, 3.0e-3f, 0.f, 0.f, 1.f, .10f, 2.2f, .07f, .05f},
     {2, SHP_BAND, 0, 0, 0, 240.f, 0.f, 240.f, 0.f, .50f, .40f, .6f, 1.5f, 1.1f, .035f, .03f},
     {0, SHP_BAND, 0, 3, 6, 0.f, 0.f, 0.f, 0.f, .55f, .50f, 0.f, 2.0f, 1.3f, .025f, .02f},
     {1, SHP_CLICK, 0, 0, 0, 260.f, 50.f, 150.f, 2.2e-3f, 0.f, 0.f, 1.f, .05f, 1.7f, .10f, .06f},
-    {0, SHP_CROSS, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .62f, 0.f, 0.f, .45f, 1.9f, .008f, .03f},
-    {0, SHP_CROSS, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .62f, 0.f, 0.f, .45f, 1.6f, .04f, .06f},
-    {2, SHP_CROSS, 1, 0, 0, 4400.f, 0.f, 4400.f, 0.f, .35f, 0.f, .10f, .30f, 1.0f, .25f, .15f},
-    {0, SHP_DULL, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .30f, 0.f, 0.f, 1.0f, 1.0f, .5f, .3f},
+    {0, SHP_METAL, 1, 0, 0, 1000.f, 0.f, 0.f, 0.f, .30f, .85f, 0.f, .25f, 1.9f, .008f, .03f},
+    {0, SHP_METAL, 1, 0, 0, 950.f, 0.f, 0.f, 0.f, .32f, .80f, 0.f, .24f, 1.6f, .045f, .06f},
+    {0, SHP_METAL, 1, 0, 0, 420.f, 0.f, 0.f, 0.f, .42f, .28f, 0.f, .22f, 1.0f, .22f, .15f},
+    {0, SHP_METAL, 1, 0, 0, 260.f, 0.f, 0.f, 0.f, .48f, .28f, 0.f, .25f, 1.0f, .45f, .3f},
 }, {
     /* 666.7 (the 707) — the in-between: a clicky kick, a gated shell, a clap with a hard edge. */
     {1, SHP_CLICK, 0, 0, 0, 120.f, 35.f, 55.f, 2.4e-3f, 0.f, 0.f, 1.f, .09f, 2.3f, .10f, .06f},
     {2, SHP_BAND, 0, 0, 0, 220.f, 0.f, 220.f, 0.f, .38f, .52f, .8f, 1.7f, 1.15f, .07f, .06f},
     {0, SHP_BAND, 0, 4, 8, 0.f, 0.f, 0.f, 0.f, .45f, .60f, 0.f, 2.2f, 1.6f, .03f, .03f},
     {1, SHP_CLICK, 0, 0, 0, 200.f, 40.f, 100.f, 1.8e-3f, 0.f, 0.f, 1.f, .07f, 1.9f, .14f, .08f},
-    {0, SHP_CROSS, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .60f, 0.f, 0.f, .5f, 1.9f, .010f, .04f},
-    {0, SHP_CROSS, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .60f, 0.f, 0.f, .5f, 1.7f, .06f, .10f},
-    {2, SHP_CROSS, 1, 0, 0, 3800.f, 0.f, 3800.f, 0.f, .30f, 0.f, .12f, .34f, 1.1f, .40f, .25f},
-    {0, SHP_DULL, 1, 0, 0, 0.f, 0.f, 0.f, 0.f, .26f, 0.f, 0.f, 1.15f, 1.1f, .7f, .4f},
+    {0, SHP_METAL, 1, 0, 0, 850.f, 0.f, 0.f, 0.f, .30f, .85f, 0.f, .27f, 1.9f, .010f, .04f},
+    {0, SHP_METAL, 1, 0, 0, 800.f, 0.f, 0.f, 0.f, .32f, .80f, 0.f, .25f, 1.7f, .06f, .10f},
+    {0, SHP_METAL, 1, 0, 0, 380.f, 0.f, 0.f, 0.f, .45f, .30f, 0.f, .24f, 1.1f, .40f, .25f},
+    {0, SHP_METAL, 1, 0, 0, 220.f, 0.f, 0.f, 0.f, .48f, .30f, 0.f, .27f, 1.1f, .7f, .4f},
 }};
 
 /* R3 the arena: chorus, ping-pong delay, Stonehenge. The rings are the big statics, and they
@@ -416,6 +417,15 @@ static PLAT_RAM_CODE float drum_sample(void)
             } else if (d->shape == SHP_DULL) {
                 d->lp += (nz - d->lp) * d->a;     /* the crash: no top end held, a wash */
                 x += d->lp * d->nl * e;
+            } else if (d->shape == SHP_METAL) {
+                /* the metal: one phase, two inharmonic partials (a is the upper one's level)
+                 * mixed with raw noise (b) -- partials give it a body, noise keeps it a cymbal.
+                 * The lane's tone is 0: this shape advances the phase itself. */
+                d->ph += d->f / SR;
+                if (d->ph >= 1.0f)
+                    d->ph -= 1.0f;
+                x += (fm_sin_turns(d->ph) + d->a * fm_sin_turns(d->ph * 2.1f) +
+                      d->b * nz) * d->nl * e;
             } else
                 x += nz * d->nl * e * e;          /* the kick's stick, only at the front */
         }
