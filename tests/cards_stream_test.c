@@ -855,8 +855,10 @@ static int16_t *long_ref;
 static double simulate(const sim_t *c, double *busy, double *fps)
 {
     cs_src_t *s = &srcs[0];
-    if (open_src("LONG.WAV", 0, c->head_ms * 441u / 10u) != 0)
+    if (open_src("LONG.WAV", 0, c->head_ms * 441u / 10u) != 0) {
+        *busy = *fps = 0.0;                     /* (always write the outputs: gcc checks every return) */
         return -1.0;
+    }
     model_reset();
     card.bps = c->bps;
     card.cmd_us = c->cmd_us;
@@ -915,7 +917,7 @@ static void timing(int sweep)
             {750000u, 300u, 2, 32, 100, 6000u, 16, 60000u, 2000},
         };
         for (unsigned i = 0; i < sizeof ok / sizeof ok[0]; i++) {
-            double busy, fps;
+            double busy = 0, fps = 0;
             const double d = simulate(&ok[i], &busy, &fps);
             printf("  %u KB/s, %d voices, ring %u KB, head %u ms: %.0f dry per million, card busy %.0f %%, screen %.0f fps\n",
                    ok[i].bps / 1000u, ok[i].voices, ok[i].ring_kb, ok[i].head_ms, d, 100.0 * busy, fps);
@@ -936,7 +938,7 @@ static void timing(int sweep)
                 for (unsigned r = 0; r < 3; r++)
                     for (unsigned h = 0; h < 3; h++) {
                         const sim_t c = {speeds[a], cmds[b], voices[v], rings[r], heads_ms[h], 6000u, 16, 60000u, 2000};
-                        double busy, fps;
+                        double busy = 0, fps = 0;
                         const double d = simulate(&c, &busy, &fps);
                         printf("%u %u %d %u %u %.0f %.0f %.0f\n", speeds[a] / 1000u, cmds[b], voices[v], rings[r],
                                heads_ms[h], d, 100.0 * busy, fps);
