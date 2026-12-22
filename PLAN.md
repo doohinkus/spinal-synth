@@ -85,7 +85,9 @@ middle's cut). The header's far right carries the transport
 functions (TEMPO/CHORUS/DELAY/REVERB) — the picture is a second reading of them, not new controls.
 Host 587 assertions green, screens 27 shots, `riff_test` 60; the skull is the user's generated skull
 portrait, cut like the face, and either reference swaps by replacing the file in
-`docs/img/references/` and re-running `art/jpg2band.py`.
+`docs/img/references/` and re-running `art/jpg2band.py`. Installed on the unit as each landed (the
+user's word for every write): `7A0EE498` (the real skull) and `C95EF3EE` (the meter wipe), both
+booting clean (`no crash recorded`); the panel's verdict on the sparkles was "great".
 
 ## Core concept
 
