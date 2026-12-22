@@ -34,7 +34,7 @@ press Install. The browser asks once to allow MIDI, so allow it. Don't unplug th
 To install it from a terminal, run `python3 tools/fm1_install.py spinal-synth-1.0.fwsc`.
 
 The release card (Spinal Synth 1.0, identity `FM-1_57010000`): the package is 616816 B, the
-device image inside it 286956 B, and it uses 81220 B of the FM-1's 98304 B of RAM.
+device image inside it 297452 B, and it uses 81236 B of the FM-1's 98304 B of RAM.
 
 To go back to the stock firmware, use the installer's last section, which writes M-VAVE's own
 firmware back. You can recover an FM-1 that doesn't start, too. For details, see felucca-bsp's
