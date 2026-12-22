@@ -82,8 +82,9 @@ carry their own ink cuts, feathered at the seams (the left figure's nose and rig
 middle's cut). The header's far right carries the transport
 (play triangle stopped, pause bars running); the status strip stays. The four knobs keep their page-5
 functions (TEMPO/CHORUS/DELAY/REVERB) — the picture is a second reading of them, not new controls.
-Host 587 assertions green, screens 27 shots, `riff_test` 60; the skull is derived from the portrait
-(the image model had no balance to generate one) and swaps by replacing the source in `jpg2band.py`.
+Host 587 assertions green, screens 27 shots, `riff_test` 60; the skull is the user's generated skull
+portrait, cut like the face, and either reference swaps by replacing the file in
+`docs/img/references/` and re-running `art/jpg2band.py`.
 
 ## Core concept
 
