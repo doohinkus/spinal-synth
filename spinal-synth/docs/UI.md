@@ -319,7 +319,7 @@ while `seq_run`.
 
 The morph: `mix` is the knob's 0..11 scaled to 0..255 (K1 from the exact bpm, 40..245); a
 face-only pixel shows while the 4×4 Bayer threshold is `>= mix`, a skull-only pixel while `< mix`,
-so 0 is the portrait and 11 the hollow skull. Every pixel is `fg` or `dim`, so the glove inverts
+so 0 is the portrait and 11 the skull reference's own cut. Every pixel is `fg` or `dim`, so the glove inverts
 the whole picture.
 
 Controls on this page:

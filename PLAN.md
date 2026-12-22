@@ -73,8 +73,8 @@ The clock had two homes and only one wrote both. The live `bpm` drives the seque
 
 Page 7 stops being the grid's picture: the 64-step scroller, its cursor, the kit's tombstone and the
 KIT/DRUMS/TEMPO/BAR column are gone. The body is now the band as one 1-bit halftone portrait
-(`docs/img/references/band.jpeg` → `art/jpg2band.py` → `band.h`, 240 × 196, face and skull bitmaps on
-one grid). K1–K3 dissolve the left/middle/right figure face → skull by 4×4 ordered dither (K1 uses the
+(`docs/img/references/band.jpeg` and `band-skull.jpeg` → `art/jpg2band.py` → `band.h`, 240 × 196,
+face and skull bitmaps on one grid; the skull is the real skull reference now, not a hollowed face). K1–K3 dissolve the left/middle/right figure face → skull by 4×4 ordered dither (K1 uses the
 exact clock, 40..245 bpm); K4 hangs 47 fixed sparkles over the band, four-point stars twinkling on
 their own phases with count and arm length from the knob, the page repainting ~11 times a second only
 while K4 > 0. The dot-gradient paper is dropped (components under 3 px filtered) and the three thirds
