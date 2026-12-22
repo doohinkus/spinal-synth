@@ -123,7 +123,7 @@ def tool_pages(app, conf=None, values=None):
 def page(md, dst, conf, home, art=None):
     args = [sys.executable, str(SRC / "tools" / "manual_html.py"), str(md), str(dst), "--name", conf["name"],
             "--repo", conf.get("repo", ""), "--tagline", conf.get("tagline", "")]
-    for what, flag in (("logo.png", "--mark"), ("favicon.png", "--icon")):   # the site's art (site/img), if drawn
+    for what, flag in (("mark.png", "--mark"), ("favicon.png", "--icon")):   # the site's art (site/img), if drawn
         if art and (art / what).exists():
             args += [flag, f"img/{what}"]
     subprocess.run(args + (["--home"] if home else []), check=True, capture_output=True)
