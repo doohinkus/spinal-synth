@@ -184,8 +184,8 @@ The whole bank lives on the FM-1 as the `patches` file a computer can read, repl
 SEQ's tap (or the dial's seventh stop) brings up the band's portrait: the three figures in
 halftone, filling the screen. Its four knobs are the sequencer's family, and the picture follows
 them: **K1, K2 and K3** (tempo, chorus, delay) dissolve the left, middle and right figure from
-face to skull as they climb, and **K4** (reverb) darkens the room behind them, a slow pulse
-moving through the dots. **SELECT walks the drum pattern**, the one name that answers by ear
+face to skull as they climb, and **K4** (reverb) hangs a field of sparkling stars over the
+band, each twinkling on its own beat, more and longer-armed as the knob climbs. **SELECT walks the drum pattern**, the one name that answers by ear
 whatever the kit's face. The header's right corner shows the transport: a play triangle while
 the grid is stopped, two bars while it runs. The screen is the band's page like any other: the
 record keeps it through SAVE. Writing the bar is the recorder's (REC, see above) or the

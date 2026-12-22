@@ -55,7 +55,7 @@ D7's figure was judged on the unit and passed.
 | **macro page** | `set.page` (1–5) | One of the five screens of four macro bars |
 | **the band's page** / **SETTINGS** | `set.page == NPAGE_SET` (6), `PAGE_NAME[5]` = `"SETTINGS"` | The sixth screen: **thirteen setting rows** at a 24 px pitch in an **eight-row window** — slice C scrolled the list under its cursor and lit a tick column for position. GLO opens it; the screen dial's one exception (here ALGO turns rows) |
 | **setting row** | `ui.set_row`, `SET_NAME[]` = `COLOUR, BLUETOOTH, TEMPO, KIT, DRUMS, PATCH, SAVE TO, WAVE, MODE, FILTER, SWING, GATE, CLEAR RIFF` | A line on the band's page; WAVE/MODE/FILTER are the row-homes of slice B's combos, SWING/GATE landed D2, SAVE TO is slice B's bank write |
-| **THE RIFF page** | `set.page == NPAGE_RIFF` (7), `PAGE_NAME[6]` = `"THE RIFF"` | The sequencer's own screen, now the band's 1-bit portrait (`band.h`): K1–K3 dissolve the three figures face → skull, K4 pulses the room's dither; the header's far right carries play/pause. SEQ jumps here, the ALGO dial stops here, the record carries it |
+| **THE RIFF page** | `set.page == NPAGE_RIFF` (7), `PAGE_NAME[6]` = `"THE RIFF"` | The sequencer's own screen, now the band's 1-bit portrait (`band.h`): K1–K3 dissolve the three figures face → skull, K4 lights the twinkling sparkles; the header's far right carries play/pause. SEQ jumps here, the ALGO dial stops here, the record carries it |
 | **screen dial** | `EN_ALGO` in `input()` | The knob walks the seven screens, one detent a stop, wrapping. Exceptions: on SETTINGS it turns rows; on SETTINGS's BLUETOOTH row while scanning it picks devices (D1, slice C: the scan lives only there — leaving the row or page ends it and the dial answers again) |
 | **combo (held button + knob)** | `ui.hold_t[]`, `ui.hold_acted` in `input()` | SEL / HOME / FX / SEQ act on **release** (REC's rule generalized); held, HOME + SELECT walks the mode, SEQ + SELECT the filter, FX + PRESET cycles the wave; a hold that did something **swallows its tap** |
 | **LFO page** (page 3) | `set.page == 3`, `PAGE_NAME[2]` = `"LFO"`, `ui.lfo_sub` | One oscillator in two halves: **1/2** `K1 RATE + K3 SHAPE` (the shape's label over its waveform), **2/2** `K2 AMOUNT + K4 DEST` (three icon cells, each with its own meter, the selected one framed). The `LFO` button walks 1/2 → 2/2 → back where you came from; a knob whose half is not up does nothing. Synced stops 0–3 (bar/half/beat/eighth), free 2–400 Hz above; five shapes. All three destinations run at once, each keeping its own amount: filter, pitch, amp (per voice) |
@@ -307,12 +307,15 @@ widened 6→7 under SPN4 — an old unit resets once on such a record, the same 
 returns at power if it was saved. Leaving: the dial, `EDIT` (→ page 1), `HOME`, or `GLO` (→ SETTINGS).
 
 Layout (body band): one 1-bit portrait fills the band (240 × 196, `band.h`): the three figures
-from the band reference, each third of the width its own region. **K1–K3 dissolve their figure
-face → skull** (ordered dither between `BAND_FACE` and `BAND_SKULL`), **K4 darkens the room** with
-a slow dither pulse (density and moving phase from the reverb macro; the page repaints about
-eight times a second only while K4 > 0). The step grid, its cursor, the kit art and the info
-column are gone (2026-12-21). The header carries the transport at its far right: a play triangle
-when stopped, two pause bars while `seq_run`.
+from the band reference, each third of the width its own region, on a clean black field (the
+reference's dot-gradient paper is dropped: components under 3 px are JPEG dots, not strokes).
+**K1–K3 dissolve their figure face → skull** (ordered dither between `BAND_FACE` and
+`BAND_SKULL`), and **K4 hangs a field of twinkling sparkles** over the band: 47 fixed spots on
+the portrait's clean background, each a four-point star on its own twinkle phase, the count and
+arm length from the reverb macro; the page repaints about eleven times a second only while
+K4 > 0. The step grid, its cursor, the kit art and the info column are gone (2026-12-21). The
+header carries the transport at its far right: a play triangle when stopped, two pause bars
+while `seq_run`.
 
 The morph: `mix` is the knob's 0..11 scaled to 0..255 (K1 from the exact bpm, 40..245); a
 face-only pixel shows while the 4×4 Bayer threshold is `>= mix`, a skull-only pixel while `< mix`,

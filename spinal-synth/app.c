@@ -2211,27 +2211,43 @@ static int32_t past_frame(uint32_t t)
 
 /* THE RIFF, page 7 (re-faced 2026-12-21): the band as a 1-bit portrait. The step grid, its
  * cursor and the kit's tombstone are gone; the three figures dissolve face to skull by K1-K3
- * (tempo, chorus, delay) and K4 (reverb) darkens the room with a slow dither pulse. band.h
- * holds both bitmaps on one grid, so the dissolve is an ordered dither between them: any knob
- * value is a continuous blend, and every pixel is pure fg or dim (the glove inverts it whole).
- * The header carries the transport at its far right; the strip keeps the rest. */
+ * (tempo, chorus, delay) and K4 (reverb) hangs a field of twinkling sparkles over the band.
+ * band.h holds both bitmaps on one grid, so the dissolve is an ordered dither between them:
+ * any knob value is a continuous blend, and every pixel is pure fg or dim (the glove inverts
+ * it whole). The header carries the transport at its far right; the strip keeps the rest. */
 static const uint8_t BAYER[4][4] = {
     {0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}
 };
+/* the sparkle field: fixed spots on the portrait's clean background (picked against band.h:
+ * no ink within five pixels, so a four-pixel arm never fights a figure's edge). K4 sets how
+ * many are lit and how long their arms grow; each twinkles on its own phase, a triangle wave
+ * short enough to read as a twinkle at the page's repaint rate. */
+#define SPARK_N 47
+static const uint8_t SPARK_X[SPARK_N] = {
+    110, 132, 102, 182, 208, 149, 216, 91, 167, 150, 225, 149, 93, 168, 229, 58, 99, 149,
+    173, 73, 228, 179, 158, 10, 105, 31, 82, 171, 49, 115, 230, 69, 10, 183, 208, 163,
+    57, 76, 122, 231, 55, 167, 185, 203, 220, 74, 120
+};
+static const uint8_t SPARK_Y[SPARK_N] = {
+    18, 19, 41, 41, 42, 52, 57, 61, 63, 68, 75, 88, 89, 92, 104, 109, 109, 109, 109, 120,
+    122, 125, 126, 127, 127, 131, 136, 139, 140, 140, 143, 147, 149, 159, 161, 162, 163,
+    166, 171, 171, 179, 179, 180, 182, 183, 186, 187
+};
 static void riff_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16_t hi)
 {
-    uint8_t rf[BAND_W / 8], rd[BAND_W / 8];
+    uint8_t rf[BAND_W / 8];
     int32_t x, y, b, mix[3];
-    uint32_t now = plat_ms(), off_a = now / 90u, off_b = now / 70u;
+    uint32_t now = plat_ms();
     (void)hi;
-    mix[0] = (int32_t)((bpm > 40u ? bpm - 40u : 0u) * 255u / 205u);   /* tempo's exact clock */
-    for (b = 0; b < 3; b++) {
+    (void)dim;
+    mix[0] = (int32_t)((bpm > 40u ? bpm - 40u : 0u) * 255u / 205u);   /* tempo's exact clock (left) */
+    for (b = 0; b < 2; b++) {
         int32_t m = mp[4][b + 1];
-        mix[b + 1] = (m < 0 ? 0 : m > 11 ? 11 : m) * 255 / 11;        /* chorus, delay, reverb */
+        mix[b + 1] = (m < 0 ? 0 : m > 11 ? 11 : m) * 255 / 11;        /* chorus, delay (middle, right) */
     }
     for (y = 0; y < BAND_H; y++) {
         for (b = 0; b < BAND_W / 8; b++)
-            rf[b] = rd[b] = 0;
+            rf[b] = 0;
         for (x = 0; x < BAND_W; x++) {
             int32_t th = BAYER[y & 3][x & 3] * 17;
             int32_t f = (BAND_FACE[y][x >> 3] >> (7 - (x & 7))) & 1u;
@@ -2240,19 +2256,26 @@ static void riff_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint1
             int32_t on = f && s ? 1 : f ? th >= mix[r] : s ? th < mix[r] : 0;
             if (on)
                 rf[x >> 3] |= (uint8_t)(0x80u >> (x & 7));
-            else if (mp[4][3] > 0) {              /* the room: a slow dither pulse, its density K4's */
-                int32_t ph = (int32_t)((now / 24u + (uint32_t)x * 3u + (uint32_t)y * 5u) & 255u);
-                int32_t tri = ph < 128 ? ph : 255 - ph;                  /* 0..127, no sin needed */
-                int32_t d = (int32_t)mp[4][3] * (20 + tri * 50 / 127) / 11;
-                if (BAYER[(y + (int32_t)off_a) & 3][(x + (int32_t)off_b) & 3] * 17 < d)
-                    rd[x >> 3] |= (uint8_t)(0x80u >> (x & 7));
-            }
         }
-        for (b = 0; b < BAND_W / 8; b++) {
+        for (b = 0; b < BAND_W / 8; b++)
             if (rf[b])
                 bits_row(dx + 8 * b, y + dy, rf[b], fg);
-            if (rd[b])
-                bits_row(dx + 8 * b, y + dy, rd[b], dim);
+    }
+    if (mp[4][3] > 0) {                       /* K4: the sparkles - count and reach from the knob */
+        int32_t n = SPARK_N * mp[4][3] / 11, arm_max = 1 + mp[4][3] / 4;
+        for (b = 0; b < n; b++) {
+            uint32_t tw = (now / (18u + (uint32_t)(b & 3) * 6u) + (uint32_t)b * 5u) % 18u;
+            int32_t br = tw < 9u ? (int32_t)tw : 18 - (int32_t)tw;   /* 0..9, a triangle */
+            int32_t a = 1 + br * arm_max / 9;
+            if (br < 2)
+                continue;                    /* dark half of its twinkle */
+            x = SPARK_X[b] + dx;
+            y = SPARK_Y[b] + dy;
+            cv_rect(x, y, 1, 1, fg);          /* a four-point star: centre and four arms */
+            cv_rect(x - a, y, a, 1, fg);
+            cv_rect(x + 1, y, a, 1, fg);
+            cv_rect(x, y - a, 1, a, fg);
+            cv_rect(x, y + 1, 1, a, fg);
         }
     }
 }
@@ -2774,12 +2797,12 @@ void app_frame(void)
             ui.redraw = 1;
         }
     }
-    if (set.page == NPAGE_RIFF && mp[4][3] > 0 && !ui.modal_until) {   /* the room breathes: the
-                                        * riff page's dither pulse moves at ~8 a second, and only
-                                        * while K4 (reverb) asks for it. The same panel-starvation
-                                        * rule as the beat's cursor: a slow paint, never a frame's. */
+    if (set.page == NPAGE_RIFF && mp[4][3] > 0 && !ui.modal_until) {   /* the sparkles twinkle:
+                                        * the riff page repaints ~11 times a second, and only while
+                                        * K4 (reverb) asks for it. The same panel-starvation rule
+                                        * as the beat's cursor: a slow paint, never a frame's. */
         static uint32_t pulse_t;
-        if (now - pulse_t >= 120u) {
+        if (now - pulse_t >= 90u) {
             pulse_t = now;
             ui.redraw = 1;
         }

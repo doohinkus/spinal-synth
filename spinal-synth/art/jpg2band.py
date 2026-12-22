@@ -11,6 +11,12 @@
 # The page dissolves one into the other by the knobs, so both must sit on the same grid.
 # The skull is derived, not drawn: swap SKULL's source here (a generated skull image, same
 # crop) and band.h changes with no code touched.
+#
+# Tuning (2026-12-21, on the panel): the dot-gradient paper is dropped (components smaller
+# than MIN_PX are JPEG dots, not strokes) so the field is clean black around the figures,
+# and the three thirds carry their own cuts (CUT_HI/DARK/HOLLOW too), feathered across
+# FEATHER pixels at the x=80 / x=160 seams: the left figure's nose and right eye wash out
+# at the middle's cut, so its third is cut harder.
 from PIL import Image
 import pathlib
 
@@ -19,10 +25,46 @@ REF = ART.parent / "docs" / "img" / "references"
 OUT = ART.parent / "band.h"
 W, H = 240, 196
 BOX = (0, 130, 1024, 967)   # the three figures, in the reference's 1024 x 1024 space
-CUT = 128                  # face: the halftone's bright side
-CUT_HI = 150               # skull: bone only
-DARK = 70                  # what counts as a feature to hollow
-HOLLOW = 2                 # how far a feature grows in the skull
+CUT = (150, 128, 128)       # face, per third (left, middle, right): the halftone's bright side
+CUT_HI = (168, 150, 150)    # skull, per third: bone only
+DARK = (70, 70, 70)         # what counts as a feature to hollow
+HOLLOW = (2, 2, 2)          # how far a feature grows in the skull
+FEATHER = 10               # the seam blend, in columns
+MIN_PX = 3                 # components smaller than this are paper dots, not ink
+
+
+def thr_at(x, vals):
+    """vals for the three thirds, blended across the seams so no hard edge shows."""
+    r = min(x // (W // 3), 2)
+    for edge in (W // 3, 2 * W // 3):
+        if abs(x - edge) <= FEATHER // 2:
+            w = (x - (edge - FEATHER / 2)) / FEATHER
+            a, b = (vals[r], vals[r + 1]) if x < edge else (vals[r - 1], vals[r])
+            return a * (1 - w) + b * w
+    return float(vals[r])
+
+
+def drop_specks(mask, min_px):
+    """4-connected components smaller than min_px out: at this scale they are JPEG dots."""
+    seen = [[0] * W for _ in range(H)]
+    out = [[0] * W for _ in range(H)]
+    for y0 in range(H):
+        for x0 in range(W):
+            if not mask[y0][x0] or seen[y0][x0]:
+                continue
+            seen[y0][x0] = 1
+            stack, comp = [(y0, x0)], []
+            while stack:
+                y, x = stack.pop()
+                comp.append((y, x))
+                for ny, nx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                    if 0 <= ny < H and 0 <= nx < W and mask[ny][nx] and not seen[ny][nx]:
+                        seen[ny][nx] = 1
+                        stack.append((ny, nx))
+            if len(comp) >= min_px:
+                for y, x in comp:
+                    out[y][x] = 1
+    return out
 
 
 def bits(rows):
@@ -42,15 +84,17 @@ def bits(rows):
 def main():
     im = Image.open(REF / "band.jpeg").convert("L").crop(BOX).resize((W, H), Image.BOX)
     p = im.load()
-    face = [[1 if p[x, y] > CUT else 0 for x in range(W)] for y in range(H)]
-    dark = [[1 if p[x, y] < DARK else 0 for x in range(W)] for y in range(H)]
+    face = drop_specks([[1 if p[x, y] > thr_at(x, CUT) else 0 for x in range(W)]
+                        for y in range(H)], MIN_PX)
+    dark = [[1 if p[x, y] < thr_at(x, DARK) else 0 for x in range(W)] for y in range(H)]
     skull = [[0] * W for _ in range(H)]
     for y in range(H):
         for x in range(W):
-            if p[x, y] <= CUT_HI:
+            if not face[y][x] or p[x, y] <= thr_at(x, CUT_HI):
                 continue
+            k = int(thr_at(x, HOLLOW) + 0.5)
             hole = any(dark[y + dy][x + dx]
-                       for dy in range(-HOLLOW, HOLLOW + 1) for dx in range(-HOLLOW, HOLLOW + 1)
+                       for dy in range(-k, k + 1) for dx in range(-k, k + 1)
                        if 0 <= y + dy < H and 0 <= x + dx < W)
             if not hole:
                 skull[y][x] = 1

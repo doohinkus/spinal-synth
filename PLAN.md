@@ -75,8 +75,11 @@ Page 7 stops being the grid's picture: the 64-step scroller, its cursor, the kit
 KIT/DRUMS/TEMPO/BAR column are gone. The body is now the band as one 1-bit halftone portrait
 (`docs/img/references/band.jpeg` → `art/jpg2band.py` → `band.h`, 240 × 196, face and skull bitmaps on
 one grid). K1–K3 dissolve the left/middle/right figure face → skull by 4×4 ordered dither (K1 uses the
-exact clock, 40..245 bpm); K4 darkens the room and sets a slow pulse moving through its dots, with the
-page repainting ~8 times a second only while K4 > 0. The header's far right carries the transport
+exact clock, 40..245 bpm); K4 hangs 47 fixed sparkles over the band, four-point stars twinkling on
+their own phases with count and arm length from the knob, the page repainting ~11 times a second only
+while K4 > 0. The dot-gradient paper is dropped (components under 3 px filtered) and the three thirds
+carry their own ink cuts, feathered at the seams (the left figure's nose and right eye wash out at the
+middle's cut). The header's far right carries the transport
 (play triangle stopped, pause bars running); the status strip stays. The four knobs keep their page-5
 functions (TEMPO/CHORUS/DELAY/REVERB) — the picture is a second reading of them, not new controls.
 Host 587 assertions green, screens 27 shots, `riff_test` 60; the skull is derived from the portrait
