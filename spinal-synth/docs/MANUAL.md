@@ -179,21 +179,17 @@ The whole bank lives on the FM-1 as the `patches` file a computer can read, repl
 
 ### THE RIFF — page seven
 
-![THE RIFF, page seven: the boot bar as sixty-four columns at their notes' heights over the kit and its tombstone, KIT, DRUMS and TEMPO at their right, and the bar's foot ticking](img/screen-riff.png "THE RIFF")
+![THE RIFF, page seven: the band as a one-bit halftone portrait filling the screen, the header's right corner carrying the play triangle](img/screen-riff.png "THE RIFF")
 
-SEQ's tap (or the dial's seventh stop) brings the grid up as its own picture: sixty-four columns,
-each note at its own height in a thirty-semitone window, the articulations as shapes — a tie is a
-carried dash, a mute reads short, an accent fills its cell and reaches a pixel wider, and ratchets
-tick in a lane of their own under the rolls. The kit and its tombstone sit below, with the two
-names, the tempo and the bar count at their right. While the grid runs the beat is the cursor: a
-stripe through the column now sounding, the bar's columns standing in grey and the beat's in
-white, the foot ticking under them.
-
-This screen's knobs are the sequencer's own family: **K1–K4 wear TEMPO, CHORUS, DELAY, REVERB**
-(the same four as RIFF & FX — turn the clock under the grid), and **SELECT walks the drum
-pattern**, the one name that answers by ear whatever the kit's face. The screen is the band's
-page like any other: the record keeps it through SAVE. Writing the bar is the recorder's (REC,
-see above) or the computer's.
+SEQ's tap (or the dial's seventh stop) brings up the band's portrait: the three figures in
+halftone, filling the screen. Its four knobs are the sequencer's family, and the picture follows
+them: **K1, K2 and K3** (tempo, chorus, delay) dissolve the left, middle and right figure from
+face to skull as they climb, and **K4** (reverb) darkens the room behind them, a slow pulse
+moving through the dots. **SELECT walks the drum pattern**, the one name that answers by ear
+whatever the kit's face. The header's right corner shows the transport: a play triangle while
+the grid is stopped, two bars while it runs. The screen is the band's page like any other: the
+record keeps it through SAVE. Writing the bar is the recorder's (REC, see above) or the
+computer's.
 
 ---
 

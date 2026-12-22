@@ -32,8 +32,9 @@ wait 200
 shot screen-patch.png
 tap GLO
 wait 60
-# R5 the grid's own screen, now page 7: SEQ jumps to it — the bar over the boot riff, kit and
-# tombstone under. The band's page keeps its ALGO (SETTINGS is the dial's one exception).
+# R5 the grid's own screen, now page 7: SEQ jumps to it. The band's page keeps its ALGO
+# (SETTINGS is the dial's one exception). 2026-12-21: the page is the band's portrait now
+# (band.h): K1-K3 face-to-skull, K4 the pulsing room, transport in the header's corner.
 tap SEQ
 wait 200
 shot screen-riff.png

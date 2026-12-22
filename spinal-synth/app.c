@@ -23,7 +23,7 @@
 #include "splash.h"
 #include "candle.h"
 #include "past11.h"
-#include "kit.h"
+#include "band.h"
 
 #define SET_MAGIC 0x53504E36u            /* "SPN6": the clock joined the record (2026-12-20) — bpm is
                                          * the row's fine tempo and the boot's truth, the patch's TEMPO
@@ -2209,87 +2209,52 @@ static int32_t past_frame(uint32_t t)
     return PAST_FRAMES - 1;
 }
 
-/* UI slice A: THE RIFF, page 7 — what was the lens ALGO opens is the screen SEQ names. The bar as
- * the hand reads it: sixty-four columns three pixels wide, a note at its own height in the bar's
- * window, the grammar's four marks as shapes (tie a dash, mute a choke, accent a reach into the
- * gap, ratchet its own lane of ticks under the rolls) — over the kit and its tombstone (kit.h, the
- * drums-tombstone reference cut to its native pixel grid and drawn 1:1). The cursor is the beat: a
- * stripe through the column now sounding, and the bar's foot ticking under it; it moves with the
- * clock, hand or no hand. */
-#define RIFF_ROWS 30                             /* the window: semitones the roll shows, three panel pixels each */
+/* THE RIFF, page 7 (re-faced 2026-12-21): the band as a 1-bit portrait. The step grid, its
+ * cursor and the kit's tombstone are gone; the three figures dissolve face to skull by K1-K3
+ * (tempo, chorus, delay) and K4 (reverb) darkens the room with a slow dither pulse. band.h
+ * holds both bitmaps on one grid, so the dissolve is an ordered dither between them: any knob
+ * value is a continuous blend, and every pixel is pure fg or dim (the glove inverts it whole).
+ * The header carries the transport at its far right; the strip keeps the rest. */
+static const uint8_t BAYER[4][4] = {
+    {0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}
+};
 static void riff_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16_t hi)
 {
-    char v[24];
-    int32_t i, b, top = 2, lane = 99;           /* the rows end at 92, the ratchet ticks under them, the kit below */
-    uint16_t col;
-    /* found on the unit 2026-12-14 (slice D5): the run-state ink at C_DIM — two gray pixels, one of
-     * them tall — reads as nothing on the panel, though it photographs fine into a host PNG.
-     * The bar's columns go label-gray while the clock runs, the beat's column keeps the extreme:
-     * three reads, now / then / never, and gray-on-black inverts to gray-on-white for the glove. */
-    uint16_t ink = C_GRAY;
-    uint32_t cur = seq_run ? seq_bar & (RIFF_STEPS - 1u) : 0u;
-    if (seq_run) {                               /* the stripe first: the ink punches through it */
-        i = 6 + (int32_t)cur * 3 + (int32_t)(cur / 16u);
-        cv_rect(i - 1 + dx, top + dy, 1, lane - top, ink);
+    uint8_t rf[BAND_W / 8], rd[BAND_W / 8];
+    int32_t x, y, b, mix[3];
+    uint32_t now = plat_ms(), off_a = now / 90u, off_b = now / 70u;
+    (void)hi;
+    mix[0] = (int32_t)((bpm > 40u ? bpm - 40u : 0u) * 255u / 205u);   /* tempo's exact clock */
+    for (b = 0; b < 3; b++) {
+        int32_t m = mp[4][b + 1];
+        mix[b + 1] = (m < 0 ? 0 : m > 11 ? 11 : m) * 255 / 11;        /* chorus, delay, reverb */
     }
-    {
-        int32_t hi_n = -1, lo_n = 128;
-        for (i = 0; i < RIFF_STEPS; i++) {       /* the window: what the bar reaches, kept inside the rolls */
-            int32_t n = seq_note_of(riff[i].pit);
-            if (n < 0)
-                continue;
-            if (n > hi_n)
-                hi_n = n;
-            if (n < lo_n)
-                lo_n = n;
+    for (y = 0; y < BAND_H; y++) {
+        for (b = 0; b < BAND_W / 8; b++)
+            rf[b] = rd[b] = 0;
+        for (x = 0; x < BAND_W; x++) {
+            int32_t th = BAYER[y & 3][x & 3] * 17;
+            int32_t f = (BAND_FACE[y][x >> 3] >> (7 - (x & 7))) & 1u;
+            int32_t s = (BAND_SKULL[y][x >> 3] >> (7 - (x & 7))) & 1u;
+            int32_t r = x / (BAND_W / 3);
+            int32_t on = f && s ? 1 : f ? th >= mix[r] : s ? th < mix[r] : 0;
+            if (on)
+                rf[x >> 3] |= (uint8_t)(0x80u >> (x & 7));
+            else if (mp[4][3] > 0) {              /* the room: a slow dither pulse, its density K4's */
+                int32_t ph = (int32_t)((now / 24u + (uint32_t)x * 3u + (uint32_t)y * 5u) & 255u);
+                int32_t tri = ph < 128 ? ph : 255 - ph;                  /* 0..127, no sin needed */
+                int32_t d = (int32_t)mp[4][3] * (20 + tri * 50 / 127) / 11;
+                if (BAYER[(y + (int32_t)off_a) & 3][(x + (int32_t)off_b) & 3] * 17 < d)
+                    rd[x >> 3] |= (uint8_t)(0x80u >> (x & 7));
+            }
         }
-        if (hi_n < lo_n)
-            hi_n = lo_n = 60 + 12 * (int32_t)set.octave + (int32_t)set.tonic;   /* an empty bar: no window to fit */
-        if (hi_n - lo_n > RIFF_ROWS - 1)
-            lo_n = hi_n - (RIFF_ROWS - 1);
-        for (i = 0; i < RIFF_STEPS; i++) {
-            const riff_step *s = &riff[i];
-            int32_t x, y, n = seq_note_of(s->pit), r;
-            if (n < 0)
-                continue;
-            x = 6 + i * 3 + i / 16;
-            y = top + 3 * (hi_n - n);
-            col = !seq_run ? fg : (uint32_t)i == cur ? hi : ink;   /* stopped: the bar is all ink; running: the beat's column is */
-            if (s->art & R_TIE)
-                cv_rect(x + dx, y + 1 + dy, 3, 2, col);            /* a tie is a dash carried over, not a strike */
-            else if (s->art & R_MUTE)
-                cv_rect(x + dx, y + dy, 2, 2, col);                /* the choke reads short */
-            else if (s->art & R_ACC)
-                cv_rect(x + dx, y + dy, 3, 3, col);                /* the accent reaches into the gap */
-            else
-                cv_rect(x + dx, y + dy, 2, 3, col);
-            r = riff_ratchet(s);
-            if (r > 1)
-                cv_rect(x + 1 + dx, lane - r + dy, 1, r, col); /* the cut hits, in a lane of their own */
+        for (b = 0; b < BAND_W / 8; b++) {
+            if (rf[b])
+                bits_row(dx + 8 * b, y + dy, rf[b], fg);
+            if (rd[b])
+                bits_row(dx + 8 * b, y + dy, rd[b], dim);
         }
     }
-    for (i = 0; i < KIT_H; i++)                  /* the kit and its tombstone, 1:1 under the taller bar */
-        for (b = 0; b < KIT_W / 8; b++)
-            if (KIT_BITS[i][b])
-                bits_row(4 + dx + 8 * b, 104 + dy + i, KIT_BITS[i][b], fg);
-    cv_text(138 + dx, 104 + dy, &FONT_XS, "KIT", dim);
-    cv_text(164 + dx, 104 + dy, &FONT_XS, KIT_NAME[seq_kit_sel < KIT_N ? seq_kit_sel : 0], fg);
-    cv_text(138 + dx, 118 + dy, &FONT_XS, "DRUMS", dim);
-    cv_text(174 + dx, 118 + dy, &FONT_XS, DRUMS_NAME[seq_pat < DRUMS_N ? seq_pat : 0], fg);
-    cv_text(138 + dx, 132 + dy, &FONT_XS, "TEMPO", dim);
-    int_text((int32_t)bpm, v);
-    cv_text(174 + dx, 132 + dy, &FONT_XS, v, fg);
-    if (rec_run)
-        cv_text(138 + dx, 146 + dy, &FONT_XS, "REC IN", hi);
-    else if (seq_run) {
-        v[0] = 0;
-        text_cat(v, "BAR ");
-        int_text((int32_t)(cur / 16u) + 1, v + 4);
-        text_cat(v, "/4");
-        cv_text(138 + dx, 146 + dy, &FONT_XS, v, dim);
-    }
-    for (i = 0; i < 16; i++)                     /* and the bar's foot, ticking as every page's does */
-        cv_rect(6 + i * 8, 187, 6, 5, seq_run && (cur & 15u) == (uint32_t)i ? hi : ink);
 }
 
 /* the keys band retired with R6: no key_cell, no mirror of the keyboard — the header's note and the
@@ -2532,9 +2497,18 @@ static void draw(void)
             }
             cv_text(6 + dx, 13 + dy, &FONT_XS, WAVE_NAME[set.wave], dim);
         }
+        if (set.page == NPAGE_RIFF) {              /* the transport, at the header's far right */
+            if (seq_run) {
+                cv_rect(229 + dx, 8 + dy, 2, 10, hi);
+                cv_rect(234 + dx, 8 + dy, 2, 10, hi);
+            } else {
+                for (i = 0; i < 5; i++)
+                    cv_rect(229 + dx + (int32_t)i, 8 + dy + (int32_t)i, 1, 10 - 2 * (int32_t)i, hi);
+            }
+        }
         if (note >= 0) {
             note_name(note, t);
-            i = 234 - text_w(&FONT_B, t);
+            i = (set.page == NPAGE_RIFF ? 223 : 234) - text_w(&FONT_B, t);
             cv_text((int32_t)i + dx, 6 + dy, &FONT_B, t, hi);
         }
     }
@@ -2797,6 +2771,16 @@ void app_frame(void)
         if (seq_bar != last_bar && now - tick_t >= 250u) {
             last_bar = seq_bar;
             tick_t = now;
+            ui.redraw = 1;
+        }
+    }
+    if (set.page == NPAGE_RIFF && mp[4][3] > 0 && !ui.modal_until) {   /* the room breathes: the
+                                        * riff page's dither pulse moves at ~8 a second, and only
+                                        * while K4 (reverb) asks for it. The same panel-starvation
+                                        * rule as the beat's cursor: a slow paint, never a frame's. */
+        static uint32_t pulse_t;
+        if (now - pulse_t >= 120u) {
+            pulse_t = now;
             ui.redraw = 1;
         }
     }

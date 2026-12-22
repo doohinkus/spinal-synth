@@ -69,6 +69,19 @@ The clock had two homes and only one wrote both. The live `bpm` drives the seque
 - Tests: row tempo survives SAVE + `reboot`; the TEMPO byte rides a user-bank face out and back; PLAY starts the grid on the TEMPO row; an SPN5 record is refused at the magic gate.
 - **On hardware 2026-12-20 (build `A71889D9`, installed with the user's word):** clean boot (`no crash recorded`, `sound back: ready`), the reader said `SPINAL SYNTH. OCTAVE +0. WAVE RIFF` (the SPN6 reset once, as paid for), and the hand's panel pass on the tempo row came back **"pass"**.
 
+## THE RIFF page re-faced (2026-12-21, after 1.0)
+
+Page 7 stops being the grid's picture: the 64-step scroller, its cursor, the kit's tombstone and the
+KIT/DRUMS/TEMPO/BAR column are gone. The body is now the band as one 1-bit halftone portrait
+(`docs/img/references/band.jpeg` → `art/jpg2band.py` → `band.h`, 240 × 196, face and skull bitmaps on
+one grid). K1–K3 dissolve the left/middle/right figure face → skull by 4×4 ordered dither (K1 uses the
+exact clock, 40..245 bpm); K4 darkens the room and sets a slow pulse moving through its dots, with the
+page repainting ~8 times a second only while K4 > 0. The header's far right carries the transport
+(play triangle stopped, pause bars running); the status strip stays. The four knobs keep their page-5
+functions (TEMPO/CHORUS/DELAY/REVERB) — the picture is a second reading of them, not new controls.
+Host 587 assertions green, screens 27 shots, `riff_test` 60; the skull is derived from the portrait
+(the image model had no balance to generate one) and swaps by replacing the source in `jpg2band.py`.
+
 ## Core concept
 
 - **Sound**: massive dual-oscillator analog growl, tube-amp saturation, shredded FM leads, stadium bass, arena reverb. 6-voice polyphony + a 3-voice "BIG BOTTOM" Super-Unison mono/legato path with glide.
