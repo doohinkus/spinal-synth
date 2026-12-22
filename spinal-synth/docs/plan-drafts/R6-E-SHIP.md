@@ -28,6 +28,11 @@ that turn.**
 > the user's explicit word. The premise "the instrument is finished by slice D" also moved: D3
 > (dead fallbacks), D4 (CPU cut 3) and D7 (kit audition) are open debts, and the arpeggiator
 > stays deferred by decision — E ships what exists, or waits for the debts, at the user's call.
+>
+> **Superseded 2026-12-20:** slice B landed the user bank (PATCH/PRESET are 72 stops, the page is
+> thirteen rows), and D3, D4 (the unit read 34–52 %, mostly the 30s) and D7 (passed on the panel)
+> are all closed. What E still owes is unchanged: the ship table from the unit, the release
+> build, the hardware checklist, and publish on the user's word.
 
 ## E1 — `docs/MANUAL.md`, rewritten whole (not patched)
 
@@ -59,7 +64,7 @@ Fixed sections (evidence line numbers current as of slice C's commits):
    true, and both must land before E1 starts).
 6. **The settings page** — all rows in panel order, the BLUETOOTH row's scan (which now walks off
    when the hand leaves — slice D1; delete the warning about it, or better: never wrote one), the
-   tap-TEMPO row, CLEAR RIFF's HOLD REC.
+   TEMPO row (the tap is gone, 2026-12-20: the knob is the clock's editor), CLEAR RIFF's HOLD REC.
 7. **MIDI and audio** — CC 20..39 page-major **in** (omni, the channel decision slice C's open
    question closes before E writes), ch. 1 **out** for everything the hand or the grid plays, ch.
    10 **out** for the kit's GM numbers (all eight, table verbatim from `R6-C-MIDI.md`), no

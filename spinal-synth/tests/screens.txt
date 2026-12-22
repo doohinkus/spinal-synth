@@ -43,10 +43,13 @@ shot screen-riff-run.png
 seq stop
 tap HOME
 wait 40
-# the redesign's two dedicated modulation pages
+# the redesign's two dedicated modulation pages, both LFO halves (1/2, then 2/2)
 tap LFO
-wait 120
+wait 1400                      # past the PAGE LFO message, so the header shows LFO 1/2
 shot screen-lfo.png
+tap LFO
+wait 1400
+shot screen-lfo2.png
 tap ENV
-wait 120
+wait 1400
 shot screen-env.png

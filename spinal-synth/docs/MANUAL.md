@@ -1,7 +1,8 @@
 # Spinal Synth
 
 Spinal Synth is a metal riff machine for the M-VAVE FM-1, built on Charles Vestal's fm1-base.
-Seven screens, one big analog voice with two faces, sixty-four patches, a sixty-four-step riff
+Seven screens, one big analog voice with two faces, seventy-two patches (sixty-four factory,
+eight of your own), a sixty-four-step riff
 grid with a synthesized drum kit under it, a scale lock that makes every key in tune, and a
 volume that goes to eleven. As you use a control, its name shows on the screen — and a screen
 reader can have the whole picture, spoken (see The screen reader).
@@ -45,35 +46,41 @@ firmware back. You can recover an FM-1 that doesn't start, too. For details, see
 | Part | What it shows |
 | --- | --- |
 | Header | The screen you're on, and the wave (RIFF, BOTTOM or LEAD) under it. While a key is held, its note shows on the right; after every change a short message rides here for a moment. Past ten on MASTER, the 11 comes up in red. |
-| The four bars | On the five macro screens: four rows, each with its name and its value 0–11. A dial that reaches eleven turns red and shakes the screen — one louder. K1–K4 are those four; EDIT walks the five screens and HOME returns. |
+| The four bars | On the five macro screens: four rows, each with its name and its value 0–11. A dial that reaches eleven turns red and shakes the screen — one louder. K1–K4 are those four; EDIT walks the five screens and HOME returns. The LFO page shows two rows at a time (1/2: RATE and SHAPE; 2/2: AMOUNT and the three-way DEST); the ENV page draws its four as framed block meters. |
 | The candle | The house meter on the right: ten stones of wax with their scale, and a flame above the nine when the volume runs hot. |
 | The strip | One thin line along the foot: the octave (OCT), the key and scale when the lock is binding (like `E4 PENTA`) or FREE, MUTE and PINCH while they're on, the last cable's message (the port, and its bytes while there's room), and the volume as a number. The keys themselves aren't drawn — the panel has the real twenty-seven, and the header names the note you're holding. |
 
 The seven screens: five of macros — **AMP STACK, OSCILLATORS, LFO, ENV, RIFF & FX** — then the
 band's own page, **SETTINGS**, and the sequencer's picture, **THE RIFF**. The ALGO knob is the dial
-between them: one detent, one screen, wrapping. The buttons jump where their labels point: **SEQ**
-goes to THE RIFF, **LFO** to LFO, **ENV** to ENV, **GLO** to SETTINGS, **HOME** back to AMP STACK,
-and **EDIT** walks only the five macro screens.
+between them: one detent, one screen, wrapping. The buttons go where their labels point: **SEQ**
+to THE RIFF, **LFO** through its two pages and back, **ENV** in and out, **GLO** to SETTINGS,
+**HOME** back to AMP STACK, and **EDIT** walks only the five macro screens.
 
 ### The two modulation pages
 
-![LFO: RATE at 1, DEPTH at 4, SHAPE at sine, DEST at filter — the half-note wah sweep](img/screen-lfo.png "The LFO page")
+![LFO 1/2: RATE at 1, SHAPE at sine, the wave above the meter](img/screen-lfo.png "The LFO's first page")
+![LFO 2/2: AMOUNT at 4, DEST at filter, the three destinations and their meters](img/screen-lfo2.png "The LFO's second page")
 
-**LFO** (page 3) is one oscillator, not three old tricks. **RATE**'s first four stops are tied to the
-clock — a whole bar, a half note, a beat, an eighth; stop 1 is the old wah-on-the-beat sweep. Above
-that it runs free, from about 2 Hz up to 400 Hz. **DEPTH** is how much it moves. **SHAPE** has five
-stops — sine, triangle, saw, square, sample-and-hold — and says its name when you turn it; sample-
-and-hold takes a new value at each tempo edge when the rate is synced. **DEST** picks what it moves:
-the **filter** (the old wah), the **pitch** (vibrato low, growl high), or the **amp** — a tremolo
-that multiplies the whole mix after the voices and kit are summed, not one voice at a time.
+**LFO** (page 3) is one oscillator, not three old tricks, and it sits on two pages: the **LFO**
+button walks **1/2** (RATE, SHAPE) → **2/2** (AMOUNT, DEST) → back to where you came from, and only
+the knobs on the page that's up do anything. **RATE**'s first four stops are tied to the clock — a
+whole bar, a half note, a beat, an eighth; stop 1 is the old wah-on-the-beat sweep. Above that it
+runs free, from about 2 Hz up to 400 Hz. **SHAPE** has five stops — sine, triangle, saw, square,
+sample-and-hold — and says its name when you turn it; sample-and-hold takes a new value at each
+tempo edge when the rate is synced. On 2/2, **AMOUNT** is how far the selected destination moves,
+and **DEST** picks which of the three you're editing: the **filter** (the old wah), the **pitch**
+(vibrato low, growl high), or the **amp** (a per-voice tremolo). All three run at once, each with its
+own amount, so DEST never switches one off — the icon frame and the three meters under them say
+which amount the knob has. The wave on 1/2 is the shape, drawn tighter as RATE climbs.
 
 ![ENV: ATTACK 0, DECAY 3, SUSTAIN 9, RELEASE 1 — the instrument's snappy default](img/screen-env.png "The ENV page")
 
-**ENV** (page 4) is the amp's real ADSR: **ATTACK** (1 ms to about 1.5 s), **DECAY** (5 ms to
-3 s), **SUSTAIN** (how loud the note holds) and **RELEASE** (5 ms to 600 ms). Page 1's **REZO**
-still sets resonance and the pluck that bends the filter; a note plays at one level however hard
-you strike it. The envelope is live: a knob you turn is heard on a held note, not only on the next
-strike.
+**ENV** (page 4) opens and closes with its button — press **ENV** again to leave — and shows its
+four stages as framed block meters. It is the amp's real ADSR: **ATTACK** (1 ms to about 1.5 s),
+**DECAY** (5 ms to 3 s), **SUSTAIN** (how loud the note holds) and **RELEASE** (5 ms to 600 ms).
+Page 1's **REZO** still sets resonance and the pluck that bends the filter; a note plays at one
+level however hard you strike it. The envelope is live: a knob you turn is heard on a held note,
+not only on the next strike.
 
 ---
 
@@ -88,22 +95,22 @@ all you did was the tap.**
 | --- | --- |
 | Keys | Play the voice at one level, however hard they land. Each key also sends its note over USB and Bluetooth, on channel 1: the twenty lowest with the velocity they landed at, the top seven at one velocity. Press a held key harder to send aftertouch. The last key you pressed is the one that sounds. |
 | OCT− · OCT+ | Set the octave, from −2 to +2. |
-| PRESET | Walks the setlist: sixty-four patches, one a detent, wrapping, each loaded whole — the macros, the wave, the filter, the kit and the pattern it was written with. The row PATCH on the settings page is the same number. |
+| PRESET | Walks the setlist: seventy-two stops, one a detent, wrapping, each loaded whole — the sixty-four factory patches, then the eight user slots, with a slot's own name once you've saved one there. The macros, the wave, the filter, the kit and the pattern all come with it. The row PATCH on the settings page is the same number. |
 | MASTER | Sets the volume. Past ten the stones come down — the ONE LOUDER collapse plays once over the screen, and the one red the instrument keeps rides the meter. |
 | ALGO | The screen dial: seven stops, one detent a screen, wrapping, each one named as you land. On SETTINGS the knob belongs to the rows instead, so you can work the page without falling off it. |
 | SAVE | Keeps everything the record holds (see Saving). Its light shows while there's something to save. |
 | REC | Punches the hand into the riff grid: press to start recording over the rolling bar — every key you play replaces only the step it lands in — and press again to stop with the bar playing on. **Held a second, it clears the bar first** (the release does not also punch). Its light means the grid is taking punches. On SETTINGS's BLUETOOTH row a tap instead looks for devices (see MIDI and audio). |
-| GLO | Opens and shuts the band's page (SETTINGS): twelve rows of the band's own switches, in a window you walk. Its light shows while the page is up. |
+| GLO | Opens and shuts the band's page (SETTINGS): thirteen rows of the band's own switches, in a window you walk. Its light shows while the page is up. |
 | SEL | Taps the scale lock on and off (lit while locked, and the strip names the key it's binding to). **Held, it asks and then fires SPONTANEOUS COMBUSTION**: while your thumb sits, the header says `COMBUSTION?`, and a moment later every dial in the band goes somewhere random — volume never below seven, the screen shakes, it's Spinal Tap. The fire lands while the thumb is still down, and letting go after it says nothing further; let go before it and the release is simply the lock's tap. |
-| LFO | Jump to the LFO page — one oscillator with RATE, DEPTH, SHAPE and DEST. Its destinations are the filter (the old wah), the pitch (vibrato and growl), and the amp — a global tremolo on the whole mix. The low synced RATE stops keep the wah-on-the-beat feel; the high ones run free up to 400 Hz. (LFO threw combustion once; that deed moved to held SEL.) |
-| ENV | Jump to the ENV page: a real ATTACK / DECAY / SUSTAIN / RELEASE for the amp, instead of a fixed snap. |
+| LFO | Walks the LFO page: 1/2 for RATE and SHAPE, 2/2 for AMOUNT and DEST, then back where you came from. One oscillator with three destinations running at once — the filter (the old wah), the pitch (vibrato and growl), and the amp (a per-voice tremolo) — each keeping its own amount; DEST picks which amount AMOUNT edits. The low synced RATE stops keep the wah-on-the-beat feel; the high ones run free up to 400 Hz. (LFO threw combustion once; that deed moved to held SEL.) |
+| ENV | Opens and closes the ENV page: a real ATTACK / DECAY / SUSTAIN / RELEASE for the amp, instead of a fixed snap, drawn as four framed block meters. |
 | SEQ | Jumps to THE RIFF, the sequencer's own screen, from anywhere. |
 | EDIT · HOME | EDIT walks the five macro screens, never the other two; HOME returns to AMP STACK from any screen. |
 | SEL · SELECT · the wheels | The scale: SEL is the lock, SELECT picks the key (twelve stops — `KEY C` … `KEY B`), and the six modes ride **held HOME + SELECT** — PENTA, NAT MINOR, PHRYG DOM, HARM MIN, DORIAN, BLUES — with the MODE row as the same wheel from the band's page. With the lock on, no key can play a wrong note. |
 | FX | Taps the palm mute (lit while on): the note is the pick's, not the finger's. **Held with PRESET it cycles the wave**: RIFF, BIG BOTTOM, LEAD, either direction. |
 | ARP | The pinch harmonic: lit while armed, the next strike squeals. |
 | SEQ held + SELECT | The filter: three stops under the same knob — LADDER, BAND, HIGH — with the FILTER row as its second home. |
-| PLAY | Starts and stops the riff grid (on SETTINGS's TEMPO row, PLAY taps time instead). |
+| PLAY | Starts and stops the riff grid. |
 
 ---
 
@@ -111,9 +118,13 @@ all you did was the tap.**
 
 Press SAVE to keep what the band remembers: the riff grid itself, the patch worn (and with it the
 wave it wears), the scale lock with its key and mode, the octave, the screen you were on (all
-seven count), the drum kit and pattern, the two feels (swing and gate), the screen colour, and
-whether Bluetooth is on.
+seven count), the drum kit and pattern, the two feels (swing and gate), the LFO's three amounts and
+which destination it points at, the screen colour, and whether Bluetooth is on.
 They come back the next time the FM-1 starts. SAVE stays lit while there are changes to save.
+The patch bank is separate: on the band's page, the SAVE TO row writes the face you're wearing into
+one of the eight user slots the moment you press SAVE there (a patch save, not a settings save) —
+so the bank keeps your patches even if you never save the record afterwards, and the record only
+remembers which number was worn.
 
 ![PRESET walked from THE RIFF to BIG BOTTOM: the patch says its name, the four bars land on the unison's own numbers, OCT +1, and the strip reads FREE — the BOTTOM glides one line, so there's no scale to name](img/screen-settings.png "BIG BOTTOM, worn by the knob")
 
@@ -129,10 +140,11 @@ cursor holds; **PRESET** walks the patches, as everywhere; GLO again, or HOME, l
 | --- | --- |
 | COLOUR | The screen, black on white or white on black — NONE MORE BLACK or NONE MORE BRIGHT. |
 | BLUETOOTH | ON or OFF. With it on, the row is also where you connect a Bluetooth MIDI device — see MIDI and audio. |
-| TEMPO | The clock, 40 to 240 bpm. Here PLAY is not the needle: tap it in time and the row sets the tempo to your taps. |
-| KIT | What the sticks wear: ANALOG, PUNK, BLAST, DISCO, or a machine face — 666.8, 666.9, 666.6, 666.7. |
+| TEMPO | The clock, 40 to 245 bpm. |
+| KIT | What the sticks wear: ANALOG, PUNK, BLAST, DISCO, or a machine face — 666.8, 666.9, 666.6, 666.7. Turning the row plays a short demo of the face you landed on, grid or no grid. |
 | DRUMS | The pattern the kit plays under the bar: NONE, PUNK, GALLOP, D-BEAT, BOOM or HALF. |
-| PATCH | Which of the sixty-four patches the band is wearing — the same walk PRESET gives the knob. |
+| PATCH | Which patch the band is wearing, of seventy-two — the same walk PRESET gives the knob. Past the sixty-four factory faces come the eight user slots, USER 1 to USER 8 (or the name you sent them). |
+| SAVE TO | Picks one of the eight user slots. Press SAVE while this row is up and the face you're wearing is written into it, name and all. |
 | WAVE | The voice's face, three of them: RIFF (six independent voices), BIG BOTTOM (a three-voice unison gliding as one line) and LEAD (one voice, the longest glide). The patch wears its own; this row is yours to override, and so is the held-FX combo, until the next patch loads. |
 | MODE | The six scales — the row under held HOME's wheel. |
 | FILTER | The three filter faces — LADDER, BAND, HIGH. (This one lives in the moment: patches wear theirs, the knob overrides, and SAVE doesn't keep it.) |
@@ -154,6 +166,13 @@ The first two patches are THE RIFF and BIG BOTTOM, the faces the instrument came
 LFO and ENV numbers were re-set when those pages were redesigned. An older saved record still
 loads; its old page-3 bytes are now read as LFO settings and its old page-4 bytes as the envelope,
 so walk the knobs again on a patch you know before you trust its modulation.
+
+Eight more slots are yours. Wear a face you like, walk the band's page to SAVE TO, pick USER 1–8
+and press SAVE: the patch, its name and a checksum of it go into flash, and the walk wears it from
+then on. An empty slot still shows on the row (USER 1, USER 2, …) but plays the RIFF face until you
+save something there; a slot whose bytes are damaged loads nothing rather than something wrong.
+The whole bank lives on the FM-1 as the `patches` file a computer can read, replace or delete
+(names included, since the panel has no letter keys) through the companion tools.
 
 ### THE RIFF — page seven
 
@@ -181,6 +200,11 @@ MIDI comes in over USB, Bluetooth and the TRS jack. A note on any channel plays 
 note off releases it — except channel 10, which is percussion: its notes strike the drum kit on
 the General MIDI map (kick 36, snare 38, clap 39, tom 45, closed hat 42, open hat 46, ride 51,
 crash 49) and never play a keyboard note.
+The twenty knobs can be turned from a controller too: they listen on CC 20 to 39, in screen order
+(page 1's four are 20–23, and on to page 5's 36–39), on any channel but 10. In the other
+direction, turning a knob sends its CC out on channel 1, loading a patch sends all twenty, and the
+drum grid sends its hits on channel 10 with their GM numbers — so a DAW or a module follows the
+band.
 The keys send notes, and poly aftertouch, out over USB and Bluetooth. The twenty lowest send the velocity they landed at; the top seven send one velocity. Neither changes how loud the voice is.
 
 Over Bluetooth, Spinal Synth shows up as "FM-1". On a Mac, open Audio MIDI Setup, choose Window >

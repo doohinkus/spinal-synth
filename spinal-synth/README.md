@@ -2,15 +2,16 @@
 
 The metal riff machine for the FM-1: a big analog voice with two faces (the RIFF and the gliding
 BIG BOTTOM unison), one-finger power chords, palm-mute and pinch-harmonic toggles, a synthesized
-eight-lane kit with eight faces and six patterns, sixty-four patches, a key-and-mode lock so no note is wrong, and
+eight-lane kit with eight faces and six patterns, seventy-two patches (sixty-four factory, eight of your own), a key-and-mode lock so no note is wrong, and
 a master volume that goes up to 11.
 Strict 1-bit black-and-white pixel art — the thrash logo splash, the candle meter that goes to 11, the drum kit and its tombstones
 (see `docs/img/references/`) — with a *SMELL THE GLOVE* inverted mode and one red flash past ten.
 See the repo-root [PLAN.md](../PLAN.md) for the engine and milestones.
 
 Started from fm1-base's `template/`; R1–R5 landed the engine, the arena FX, the candle UI and the
-riff grid with its recorder and its own screen (page 7), and R6 is landing the Setlist, persistence
-and ship work (see PLAN.md). The control grammar (docs/UI.md §2–§4): a tap jumps or toggles, a held
+riff grid with its recorder and its own screen (page 7), and R6 has landed the Setlist and the
+eight-slot user patch bank, with the MIDI maps and the ship pass next (see PLAN.md). The control
+grammar (docs/UI.md §2–§4): a tap jumps or toggles, a held
 button plus a turned knob is a live effect, and nothing destructive rides a bare tap.
 
 | File | What |
@@ -21,7 +22,7 @@ button plus a turned knob is a live effect, and nothing destructive rides a bare
 | `riff.h` | The grid's text grammar, shared by firmware, `tools/track.py` and the tests |
 | `fm1.toml` | Build and site settings: name, package identity, USB names, tagline, source, licence, and firmware.json's |
 | `words.tsv` | The screen reader's words (fm1-reader) |
-| `tests/basic.txt` | Host simulator checks (414 assertions) |
+| `tests/basic.txt` | Host simulator checks (580 assertions) |
 | `tests/companion.txt` | Host simulator checks: the companion services |
 | `tests/screens.txt` | The manual's screenshots |
 | `docs/MANUAL.md` | The manual |

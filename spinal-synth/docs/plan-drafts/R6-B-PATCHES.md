@@ -4,6 +4,20 @@ Working paper, 2026-12-14. Parent: `PLAN.md` R6. Builds on slice A
 (`R6-A-SETLIST.md`): the user bank rows have **the same 24-byte shape** as the factory table, so
 `patch_load` doesn't care which half the number falls in.
 
+## Landed 2026-12-20 (annotations against the paper as written)
+
+- **The home moved: `0xDA000`, not `0xFA000`.** The paper's pair sits in update staging
+  (`0xE0000..0xFC000`): `tools/build.py store_errors` refuses it (the store keeps to the data area,
+  `0xFC000..0xFEFFF` or `0xE5000..0xE6FFF`), and the updater overwrites it on every install. The
+  data area above the app is preserved; OBJ_PATCH took the free pair at `0xDA000`.
+- **Open questions answered:** eight slots (the walk stays bearable; the format grows later for
+  free), and the plain 8–17 ms erase window for SAVE TO — no `FM1B_ERASE_SLICED` trial: an amp swap
+  may honestly go quiet.
+- **`patch_t` is 39 bytes, not 24:** SPN5's `lfo_amt[3]` joined it (2026-12-19). The bank object is
+  360 bytes (`PBAN`, n, eight 44-byte slots).
+- The record stayed SPN4/SPN5: only the patch byte's load gate widened (to 72).
+
+
 ## What this slice is
 
 Eight writeable patch slots beside the 64 factory ones: the hand saves what it's wearing, the unit

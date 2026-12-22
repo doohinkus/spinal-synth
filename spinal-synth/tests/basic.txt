@@ -235,9 +235,66 @@ tap REC
 wait 100
 expect ble_dev 0
 expect room_ble_dev 0
+# ------------------------------------------------------ R6 slice C: MIDI maps ---
+# The twenty macros as CCs, page-major (CC 20..23 page 1 ... 36..39 page 5), the same numbers the
+# companion page will show. A CC in lands exactly as a detent: same door (apply_macro), same range.
+tap HOME
+wait 40
+expect page 1
+midi USB B0 14 00
+wait 40
+expect mac0 0
+midi USB B0 14 7F
+wait 40
+expect mac0 11
+midi TRS B1 15 40                 # any channel but 10; the jack arrives like USB
+wait 40
+expect mac1 6
+midi USB B9 14 00                # channel 10 is percussion: its CCs turn nothing
+wait 40
+expect mac0 11
+midi USB B0 24 7F                # TEMPO rides the knob's own 80 + 15p line
+wait 40
+expect tempo 245
+midi USB B0 24 3A                # and back to 155 for the sections after this one
+wait 40
+expect tempo 155
+midi USB B0 14 68                # CRUNCH 9, REZO 2: the record's numbers again
+midi USB B0 15 17
+wait 40
+expect mac0 9
+expect mac1 2
+# A hand turn sends its own CC at once, channel 1, the macro's own number and value
+out
+spin K1 1
+wait 60
+expect mac0 10
+expect_out USB B0 14 73
+spin K1 -1
+wait 60
+expect mac0 9
+expect_out USB B0 14 68
+# A patch load sweeps all twenty through the ring, two a frame: none dropped, the values the face's
+out
+turn PRESET 1
+wait 500
+expect patch 1
+expect_out USB B0 14 45          # CRUNCH 6
+expect_out USB B0 15 2E          # REZO 4
+expect_out USB B0 27 51          # REVERB 7
+patch 0
+wait 60
+# The kit goes out too: channel 10, the GM numbers, the velocities the voices play
+drums GALLOP
+out
+seq start
+wait 20
+seq stop
+expect_out USB 99 24 78          # kick, GM 36, full strike
+expect_out USB 99 2A 5A          # closed hat, GM 42, the eighth's strike
 # the redesign: page 3 is LFO now, reached by walking EDIT from HOME — and the walk stays
 # inside the five macro pages (slice E: EDIT never lands on the band's own page, GLO owns that).
-# K1..K4 there are RATE / DEPTH / SHAPE / DEST; CRUNCH / REZO on page 1 are the sole homes
+# K1..K4 there are RATE / AMOUNT / SHAPE / DEST; CRUNCH / REZO on page 1 are the sole homes
 # of cutoff, drive and resonance, so turning these must leave those three numbers alone.
 tap HOME
 wait 40
@@ -251,16 +308,10 @@ spin K1 -6
 wait 60
 expect mac8 0
 expect cut 9
-spin K4 5
-wait 60
-expect mac11 5
-expect drv 9
+# 1/2 is RATE and SHAPE: K2/K4 wait for their page, and a hidden knob does nothing
 spin K2 9
 wait 60
-expect mac9 11
-expect reso 2
-# SHAPE and DEST speak their stop names, not a bare number — five and three stops. Put them
-# back to sine/filter and zero the depth before the level tests below.
+expect mac9 4                  # unchanged: AMOUNT is not on this page
 spin K3 6
 wait 60
 said SHAPE SAW
@@ -268,24 +319,43 @@ expect mac10 6
 spin K3 5
 wait 60
 said SHAPE S&H
-spin K4 -5
+# the LFO button turns to 2/2: AMOUNT and the three-way DEST
+tap LFO
 wait 60
-said DEST FILTER
-spin K4 5
+spin K2 9
+wait 60
+expect mac9 11                 # FILTER's amount
+expect reso 2
+spin K4 1
 wait 60
 said DEST PITCH
-spin K4 6
+expect mac9 0                  # PITCH keeps its own amount, still zero
+spin K2 5
+wait 60
+expect mac9 5
+spin K4 1
 wait 60
 said DEST AMP
-spin K4 -11
+expect mac9 0
+spin K2 3
+wait 60
+expect mac9 3
+spin K4 -2
 wait 60
 said DEST FILTER
+expect mac9 11                 # FILTER remembered its 11
+expect drv 9
+spin K2 -11                    # zero FILTER's amount: the level tests below want no sweep
+wait 60
+expect mac9 0
+# back to 1/2 for a clean sine: the walk goes out to page 2 and in again
+tap LFO
+wait 40
+tap LFO
+wait 40
 spin K3 -11
 wait 60
 said SHAPE SINE
-spin K2 -11
-wait 60
-expect mac9 0
 # UI slice A: SEQ goes where its label points — the sequencer's screen, page 7 — and the knob
 # it left behind is the screen dial now: seven stops, wrapping, SETTINGS the one exception (there
 # ALGO turns rows and never the page). The filter mode waits for slice B's held-SEQ combo;
@@ -1045,7 +1115,7 @@ wait 400
 tap SAVE
 wait 30
 expect dirty 0
-expect setsize 148
+expect setsize 152
 kit DISCO
 drums D-BEAT
 riff 1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2 1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2 1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2 1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2
@@ -1081,27 +1151,28 @@ expect page 6
 spin SELECT 2
 wait 60
 expect row 2
-# TEMPO's row: PLAY is not the needle here, it is the hand keeping time. Two taps a third of a
-# second apart set the beat between them — near 170, since a tap costs about 40 ms of its own, and
-# the clock did not start.
+# PLAY is the needle on every screen (the tap-tempo detour is gone, 2026-12-20): on the TEMPO row
+# it starts the grid like anywhere, and the second press stops it. Panic clears the kit's tails so
+# the audition counts below start from silence.
 tap PLAY
 wait 300
+expect seq 1
 tap PLAY
 wait 60
-expect tempo >140
-expect tempo <200
 expect seq 0
-# and a knob turns the same row by ones, to the ends: the clamps are arithmetic even when the tap
-# is not, and a walked number comes back in the voice
+panic
+wait 400
+# and a knob turns the same row by ones, to the ends: the clamps are arithmetic, and a walked
+# number comes back in the voice
 spin K1 -300
 wait 60
 expect tempo 40
 spin K1 300
 wait 60
-expect tempo 240
+expect tempo 245
 spin K1 -195
 wait 60
-said TEMPO 45
+said TEMPO 50
 # the two names: slice D left DISCO on the sticks and D-BEAT under the hand; each walks one step.
 # The machine faces sit after DISCO, so one step lands on 666.8 and the walk wraps back to ANALOG.
 spin SELECT 1
@@ -1128,6 +1199,16 @@ spin K1 1
 wait 60
 said KIT ANALOG
 expect kit 0
+# D7: a KIT turn answers by ear — a backbeat figure played from the render — and writes nothing:
+# no grid step, no recorder, no MIDI out. Its envelopes open on the turn and fall silent after.
+out
+spin K1 1
+wait 120
+expect seqdrums >0
+expect rec 0
+wait 3500
+expect seqdrums 0
+expect_no_out USB 99 24 78
 spin SELECT 1
 wait 60
 expect row 4
@@ -1169,10 +1250,13 @@ wait 60
 expect row 5
 said PATCH THE RIFF
 # UI slice C: the rows the grammar displaced — each combo's second home, turning from the band's
-# own page
+# own page. Slice B put SAVE TO after PATCH, so WAVE down is one row lower than before.
 spin SELECT 1
 wait 60
-expect row 6
+expect row 6                    # SAVE TO
+spin SELECT 1
+wait 60
+expect row 7
 spin K1 1
 wait 60
 said WAVE BOTTOM
@@ -1187,7 +1271,7 @@ said WAVE RIFF
 expect wave 0
 spin SELECT 1
 wait 60
-expect row 7
+expect row 8
 spin K1 1
 wait 60
 said MODE PHRYG DOM
@@ -1197,7 +1281,7 @@ wait 60
 expect mode 1
 spin SELECT 1
 wait 60
-expect row 8
+expect row 9
 spin K1 1
 wait 60
 said FILTER BAND
@@ -1209,7 +1293,7 @@ expect fmode 0
 # D2 at last: the two feels are rows, clamped walks of eleven — gate keeps the clock's floor of 1
 spin SELECT 1
 wait 60
-expect row 9
+expect row 10
 spin K1 5
 wait 60
 said SWING 5
@@ -1223,7 +1307,7 @@ wait 60
 expect swing 0
 spin SELECT 1
 wait 60
-expect row 10
+expect row 11
 spin K1 -30
 wait 60
 said GATE 1
@@ -1232,11 +1316,11 @@ spin K1 5
 wait 60
 said GATE 6
 expect gate 6
-# the undo row keeps the last word — row 11, and it still teaches and never turns; the walk
-# wraps mod twelve off its tail back to the head
+# the undo row keeps the last word — row 12, and it still teaches and never turns; the walk
+# wraps mod thirteen off its tail back to the head
 spin SELECT 1
 wait 60
-expect row 11
+expect row 12
 spin K1 1
 wait 60
 said CLEAR RIFF HOLD REC
@@ -1315,7 +1399,10 @@ spin SELECT -1
 wait 60
 expect seqpat 2
 # K1..K4 wear page 5's four: the same slots, so THE RIFF and RIFF & FX always agree. TEMPO is
-# the macro at 5 (bpm 155 after the row's tap-tempo detour); a detent here moves the clock.
+# the macro at 5; a detent here moves the clock. Patch 0 first: the row's fine number above
+# quantized the patch byte, and this section wants the known face.
+patch 0
+wait 60
 spin K1 1
 wait 60
 said TEMPO 6
@@ -1392,9 +1479,9 @@ tap SAVE
 wait 60
 expect dirty 0
 # ------------------------------------------------------ R6 slice A: the Setlist ---
-# 64 patches worn whole from the PATCH row: ±1 detents that wrap, the drum face coming with the
-# sound, the rows staying live overrides, the record keeping the number — and an old SPN3 record
-# (144 bytes, old magic) refused at the gate so the paid reset is proven, not asserted.
+# 72 patches worn whole from the PATCH row (64 factory, 8 user): ±1 detents that wrap, the drum face coming with the
+# sound, the rows staying live overrides, the record keeping the number — and an old SPN5 record
+# (the same 152 bytes, old magic) refused at the gate so the paid reset is proven, not asserted.
 # patch 0 was worn at the boot above; the row says its name. HOME first: page 1 is the starting
 # point of this section no matter what the record wore.
 tap HOME
@@ -1439,7 +1526,7 @@ expect kit 0
 expect seqpat 1
 expect dirty 0
 expect page 6                        # the record was saved with the band's page up: it came back, as slice E taught
-# the row walks the whole 64 the short way round: slot 63 wraps to THE RIFF, and back
+# the row walks the whole 72 now: slot 63 hands over to the user bank (slice B), and back
 patch 63
 wait 60
 spin SELECT 5
@@ -1447,7 +1534,8 @@ wait 60
 said PATCH ENCORE
 spin K1 1
 wait 60
-expect patch 0
+expect patch 64
+said PATCH USER 1
 spin K1 -1
 wait 60
 expect patch 63
@@ -1464,8 +1552,8 @@ expect mac9 4
 expect mac12 2
 expect mac13 4
 # UI slice B: PRESET is the Setlist walk itself — every face in table order, the number agreeing
-# with the row throughout, and wrapping at both ends (72 stops when the user bank lands).
-patch 63
+# with the row throughout, and wrapping at both ends (72 stops since slice B's user bank).
+patch 71
 wait 60
 turn PRESET 1
 wait 60
@@ -1474,8 +1562,8 @@ expect wave 0
 said PATCH THE RIFF
 turn PRESET -1
 wait 60
-expect patch 63
-said PATCH ENCORE
+expect patch 71
+said PATCH USER 8
 patch 0
 wait 60
 turn PRESET 1
@@ -1500,7 +1588,7 @@ wait 60
 expect seqpat 2                  # SMELL GLOVE: even the invert pad keeps the gallop rolling
 # the table answers for itself: named, in range, unique, and never silent (NONE counts now)
 expect patchbad 0
-# the old record is refused: SPN3's 144 bytes fail the size gate, and the defaults come back whole
+# the old record is refused: SPN5's 152 bytes fail the magic gate, and the defaults come back whole
 patch 55
 wait 60
 oldrec
@@ -1512,22 +1600,30 @@ expect seqpat 2
 expect dirty 0
 expect swing 0                   # D2: the defaults boot the feels at their as-always values
 expect gate 6
-# D2's record wiring: the feels ride SPN4 like the rest — set, SAVE, reboot, come back. This is
+# D2's record wiring: the feels ride the record like the rest — set, SAVE, reboot, come back. This is
 # the proof settings_apply loads them and SAVE copies them (before slice C the bytes rode unused).
 tap GLO
 wait 60
-spin SELECT 9
+spin SELECT 10
 wait 60
-expect row 9                     # SWING
+expect row 10                    # SWING
 spin K1 4
 wait 60
 expect swing 4
 spin SELECT 1
 wait 60
-expect row 10                    # GATE
+expect row 11                    # GATE
 spin K1 3
 wait 60
 expect gate 9
+# the clock rides it too (SPN6, 2026-12-20): the TEMPO row is its fine editor, and before this byte
+# existed the row's number had no home at all — power forgot it
+spin SELECT -9
+wait 60
+expect row 2                     # TEMPO
+spin K1 -300
+wait 60
+expect tempo 40
 tap GLO
 wait 60
 tap SAVE
@@ -1537,7 +1633,98 @@ reboot
 wait 600
 expect swing 4                   # the record's feels, loaded whole at the boot
 expect gate 9
+expect tempo 40                  # ... and the clock with them
 expect dirty 0
+# ------------------------------------------------------ R6 slice B: the user bank ---
+# Eight writeable rows beside the Setlist: the SAVE TO row writes the worn face into the
+# chosen slot, the number walks with the PATCH row and PRESET, power brings the face
+# back out of flash, and a slot whose CRC no longer answers loads nothing (never a brick).
+tap GLO
+wait 60
+expect page 6
+spin SELECT 6
+wait 60
+expect row 6                     # SAVE TO, right after PATCH
+said SAVE TO USER 1
+spin K1 -1
+wait 60
+said SAVE TO USER 8
+spin K1 1
+wait 60
+said SAVE TO USER 1
+# a face with known numbers: RABBIT (55), CRUNCH at eleven
+patch 55
+wait 60
+expect patch 55
+spin K1 2
+wait 60
+said SAVE TO USER 3
+tap SAVE
+wait 120
+said SAVED USER 3
+expect patch 66                 # 64 + 2: the worn slot is USER 3
+expect mac0 11                  # and the face is the one saved
+expect dirty 1                  # a patch save, not a settings save: the record has yet to learn it
+# leaving the page and SAVING the record keeps the number across power
+tap GLO
+wait 60
+expect page 1
+tap SAVE
+wait 60
+expect dirty 0
+reboot
+wait 600
+expect patch 66
+expect mac0 11                  # out of the bank in flash, not the RAM mirror
+# an empty slot still answers: the row says where the walk is, the sound is the RIFF seed
+tap GLO
+wait 60
+spin SELECT 5
+wait 60
+# the TEMPO byte rides the face in and out of the bank (2026-12-20): RABBIT saved at USER 3
+spin K1 -1
+wait 60
+said PATCH USER 2
+expect patch 65
+expect tempo 155                # the empty slot's seed face, THE RIFF's clock
+spin K1 1
+wait 60
+said PATCH RABBIT
+expect tempo 245               # ... and the saved face brings its TEMPO stop back with it
+spin K1 1
+wait 60
+said PATCH USER 4
+expect patch 67
+expect mac0 9                   # THE RIFF's CRUNCH
+# corrupt USER 3's stored bytes: the CRC no longer answers, so the slot loads nothing
+bank_bad 2
+reboot
+wait 600
+expect patch 66
+expect mac0 9
+tap GLO
+wait 60
+spin SELECT 5
+wait 60
+spin K1 1
+wait 60
+said PATCH USER 4
+spin K1 -1
+wait 60
+said PATCH USER 3
+expect patch 66
+expect mac0 9
+# the companion file: the handler reloads the bank, and a worn user slot follows it
+patch 64
+wait 60
+expect mac0 9
+bank_file
+wait 60
+expect mac0 6                   # BIG BOTTOM's CRUNCH, written into USER 1 as a file would
+patch 0
+wait 60
+tap GLO
+wait 60
 # a tap plays at one level however it lands. The burst and the arena are shut, and MASTER
 # is named, so the peak is the voice's own: 40, 80 and 127 must land in one window.
 # The envelope is flattened first (fast decay to full sustain, quick release) and the LFO
@@ -1561,7 +1748,9 @@ expect mac15 0
 tap LFO
 wait 40
 expect page 3
-spin K2 -11                      # LFO DEPTH 0: no filter sweep to skew the peak
+tap LFO                          # 2/2: AMOUNT
+wait 40
+spin K2 -11                      # FILTER's amount 0: no filter sweep to skew the peak
 wait 40
 expect mac9 0
 tap EDIT

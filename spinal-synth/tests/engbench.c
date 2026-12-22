@@ -1,5 +1,5 @@
 /* R5 the CPU gate's bench (host, -O2 like the device unit): where eng_render's time goes.
- * cc -O2 -Wall -I include -I spinal-synth -o /tmp/engbench spinal-synth/tests/engbench.c spinal-synth/dsp/engine.c && /tmp/engbench */
+ * cc -O2 -DPLAT_HOST -Wall -I include -I spinal-synth -o /tmp/engbench spinal-synth/tests/engbench.c spinal-synth/dsp/engine.c && /tmp/engbench */
 #include <stdio.h>
 #include <time.h>
 #include "dsp/engine.h"
@@ -38,9 +38,15 @@ static double bench(const char *name, int kit_mode)
     return dt;
 }
 
+static void six_notes(void)
+{
+    eng_note_on(64, 100); eng_note_on(67, 100); eng_note_on(69, 100);
+    eng_note_on(71, 100); eng_note_on(74, 100); eng_note_on(76, 100);
+}
+
 int main(void)
 {
-    double idle, idle_arena, v1, v6, kit, band;
+    double idle, idle_arena, v1, v6, kit, band, chor, del, rev, all;
     int i;
 
     /* the panel's idle: no voices, arena zeroed (the page 5 dials down) */
@@ -58,9 +64,31 @@ int main(void)
     eng_note_on(64, 100);
     v1 = bench("one voice, arena zeroed", 0);
 
-    /* six: the gate's full polyphony */
+    /* six: the gate's full polyphony (64 is already held from the one-voice case) */
     eng_note_on(67, 100); eng_note_on(69, 100); eng_note_on(71, 100); eng_note_on(74, 100); eng_note_on(76, 100);
     v6 = bench("six voices, arena zeroed", 0);
+
+    /* D4: the gate open (six voices held) and one stage at a time at its boot dial, then all
+     * three at 11 — the dial-zero skip is what separates these from v6 above */
+    eng_init();
+    eng_param(P_CHOR, 0.2f); eng_param(P_DEL, 0.0f); eng_param(P_REV, 0.0f);
+    six_notes();
+    chor = bench("six voices, chorus only", 0);
+
+    eng_init();
+    eng_param(P_CHOR, 0.0f); eng_param(P_DEL, 0.15f); eng_param(P_REV, 0.0f);
+    six_notes();
+    del = bench("six voices, delay only", 0);
+
+    eng_init();
+    eng_param(P_CHOR, 0.0f); eng_param(P_DEL, 0.0f); eng_param(P_REV, 0.25f);
+    six_notes();
+    rev = bench("six voices, reverb only", 0);
+
+    eng_init();
+    eng_param(P_CHOR, 0.2f); eng_param(P_DEL, 0.15f); eng_param(P_REV, 0.25f);
+    six_notes();
+    all = bench("six voices, arena at boot dials", 0);
 
     /* R5 slice C's two kit states: the worst the eight lanes can do, and the band on top */
     eng_init();
@@ -77,6 +105,10 @@ int main(void)
     printf("each further voice:   %6.1f ns/sample\n", (v6 - v1) / 5.0);
     printf("the eight lanes, always struck: %6.1f ns/sample\n", kit - idle);
     printf("gallop kit beside six voices:   %6.1f ns/sample\n", band - v6);
+    printf("chorus beside six voices:       %6.1f ns/sample\n", chor - v6);
+    printf("delay beside six voices:        %6.1f ns/sample\n", del - v6);
+    printf("stones beside six voices:       %6.1f ns/sample\n", rev - v6);
+    printf("whole arena beside six voices:  %6.1f ns/sample\n", all - v6);
     (void)i;
     return 0;
 }

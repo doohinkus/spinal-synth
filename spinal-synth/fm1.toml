@@ -18,7 +18,7 @@ licence = "MPL-2.0"
 credits = "Built on Charles Vestal's fm1-base."   # a sentence for the installer's footer: what your firmware is built from
 # firmware.json, for firmware hubs (docs/FIRMWARE-JSON.md): the build writes it from these and the keys above
 author = "w33tSnx"             # who made it
-description = "Spinal Synth is a metal riff machine for the FM-1: a big analog voice with two faces, one-finger power chords, palm-mute and pinch-harmonic toggles, sixty-four patches, and a drum kit with gallop patterns that follow you. Lock a key and mode and no note is wrong. The volume goes up to 11."
+description = "Spinal Synth is a metal riff machine for the FM-1: a big analog voice with two faces, one-finger power chords, palm-mute and pinch-harmonic toggles, seventy-two patches (sixty-four factory, eight of your own), and a drum kit with gallop patterns that follow you. Lock a key and mode and no note is wrong. The volume goes up to 11."
 tags = ["synth", "drum-machine"]   # from the list in docs/FIRMWARE-JSON.md; the build refuses another
 install = "https://doohinkus.github.io/spinal-synth/install/"   # the page that installs it
 site = "https://doohinkus.github.io/spinal-synth/"

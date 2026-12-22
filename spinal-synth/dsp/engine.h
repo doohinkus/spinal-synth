@@ -34,9 +34,10 @@ enum {
     P_E2,                                /* R2: env 2's depth on the cutoff, in octaves either way */
     P_FMODE,                           /* R2: 0 the 4-pole ladder LP, 1 the 2-pole band, 2 the 2-pole high */
     P_LRATE,                           /* LFO rate: 0..3 tempo-synced (bar/half/beat/eighth), 4..11 free 2..400 Hz */
-    P_LDEPTH,                          /* LFO depth: cents / cutoff / tremolo, by DEST */
+    P_LFAMT,                           /* LFO amount, FILTER destination: cutoff swing */
+    P_LPAMT,                           /* LFO amount, PITCH destination: cents */
+    P_LAAMT,                           /* LFO amount, AMP destination: per-voice tremolo */
     P_LSHAPE,                          /* LFO shape: sine, triangle, saw, square, sample-and-hold */
-    P_LDEST,                           /* LFO destination: 0 filter, 1 pitch, 2 amp (post-mix tremolo) */
     P_ATT,                             /* amp ADSR: attack time, ~1 ms .. ~1.5 s */
     P_DEC,                             /* amp ADSR: decay time constant, ~5 ms .. ~3 s */
     P_SUS,                             /* amp ADSR: sustain level */
@@ -69,6 +70,7 @@ enum { DR_KICK, DR_SNARE, DR_CLAP, DR_TOM, DR_CHAT, DR_OHAT, DR_RIDE, DR_CRASH, 
 enum { KIT_ANALOG, KIT_PUNK, KIT_BLAST, KIT_DISCO, KIT_808, KIT_909, KIT_606, KIT_707, KIT_N };
 void eng_drum(int which, uint32_t vel);          /* struck: velocity 0..127 decides how hard */
 int eng_drum_gm(uint32_t note);                  /* a GM percussion note's lane, -1 if unmapped */
+int eng_drum_note(int lane);                     /* and back: the GM note a lane sends, -1 if none */
 void eng_kit(int which);                         /* the character the next strikes wear */
 int eng_kit_now(void);
 void eng_drum_level(float on);                   /* the kit in the mix: 0 is a dry grid */

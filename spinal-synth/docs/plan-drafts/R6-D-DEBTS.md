@@ -15,7 +15,7 @@ One hardware readout closes the slice (D4's numbers, and D7's audition on real s
 
 > **Update 2026-12-16:** **D1 and D2 landed with UI slice C** (commits `c7bb0d5`/`338e02e`, panel-
 > verified on `1E8C0D83`) — the sections below keep their 2026-12-14 findings as written, each with
-> its landing note. Remaining in this paper: **D3** (dead fallbacks), **D4** (CPU cut 3), **D7**
+> its landing note. Remaining in this paper: **D7**
 > (kit audition — partly answered by the Setlist re-arm and the pattern-on-SELECT call; the KIT-row
 > one-shot is still unbuilt). The scan-fact paragraphs also speak of "THE RIFF lens", retired the
 > same day by slice A of the same grammar pass.)
@@ -61,7 +61,7 @@ the window (eight visible, cursor-centred, tick column for position; ink for the
 The record wiring went in as decided below: `settings_apply` loads the two SPN4 bytes, `SAVE`
 copies them back, the `swing`/`gate` script words now dirty the record like `kit`/`drums` do, and
 a set→save→reboot→read round-trip proves it (plus the defaults boot `0/6` through the paid reset).
-Host 370→414 with these lines. What remains of this paper: D3, D4, D7.
+Host 370→414 with these lines. What remains of this paper: D7.
 
 PLAN's "Still in R5" line: both live in the clock (`seq_swung`, `seq_gated`), both are script
 words, neither has a hand. The manual currently tells the truth ("test rig only") — D makes it
@@ -103,6 +103,10 @@ all 7 encoders have explicit branches (UI.md §8, verified 2026-12-13). Drop the
 `plat_log` lines — decided at build: dropped, since every reachable path says something already).
 Nothing tests them because nothing can reach them; the host suite staying green *is* the proof.
 
+**Landed 2026-12-20:** both `else` branches and the now-unused `BTN_NAME` / `ENC_NAME` tables are
+gone. Host suite 576 green, screens green, device `D6F844ED`: image 286556 B (−256), RAM and pool
+unchanged.
+
 ## D4 — CPU cut 3: the arena's per-stage param-zero skips
 
 PLAN's Top risk names this cut and its shape: chorus/delay/reverb do idle work while their mix is
@@ -118,9 +122,19 @@ today; the skip must not touch that proof).
 
 **Tests/measurements:** `tests/engbench.c` gains the dial-zero rows; the host null + passthrough
 assertions untouched (they guard this change directly); on the unit, the EDIT-held header gives
-the before/after at the ship worst case (six voices + gallop + arena at 11), which writes PLAN's
+the before/after at the ship worst case (six voice + gallop + arena at 11), which writes PLAN's
 Top-risk bullet and closes the gate's story. No behavior tests needed — the skip is invisible or it
 breaks the null, and the null is scripted.
+
+**Landed 2026-12-20.** The skip is the write's, not just the read's: while a stage is shut it touches
+no ring and does not advance its pointer (chorus and delay; the stones already idled), and the wet
+sum adds each stage only when it is open. The "rings correct" clause is met by leaving them alone:
+the gate's flush zeroed them and nothing writes while shut, so opening a dial reads new audio and
+the wet swells in over one ring. Host null/passthrough green (576 assertions); `engbench` has the
+six-voice per-stage rows (its deltas are noise on a Mac). Device `66EAE39B`: image 286812 B,
+`.ram_text` 16552, `.data+.bss` 81204 unchanged, pool unchanged. **The unit's readout (installed
+`66EAE39B`, the hand on the panel): 34–52 %, mostly in the 30s** at the ship worst case — the gate's
+<65 % target met with room, and the gate's story closed.
 
 ## D5 — LENS INK CONTRAST — landed early, 2026-12-14, straight off the unit
 
@@ -165,6 +179,9 @@ one that answers the question as asked. One second of sticks, on any screen, gri
 **Tests:** host `expect` on the strike count after a KIT turn with the clock stopped (`seqbeats`
 +3-ish, exact number decided with the one-shot's shape); the audition must NOT write a grid step or
 arm the recorder; glove, settings page, and the lens all survive it (it's a sound, not a paint).
+
+**Landed 2026-12-20 (second attempt).** The first try (2026-12-19, from play) fired three lanes at once, then all eight from the render, and was pulled the same day: on the unit it sounded like mush. The figure is now **about a second of backbeat, one hit at a time, 140 ms apart** (kick, hat, snare, hat ×2) through `eng_drum`; the UI leaves one word (`aud_req`), the render owns the position, and a turn while it plays queues one replay at the end so the face you settle on is heard whole. No grid step, no recorder, no MIDI out. **DRUMS gets no audition** (decided at build): the kit strike is the one that answers the question, and a pattern turn already plays nothing until PLAY.
+Host **580 assertions green** (the envelopes open on the turn, close after, no recorder, no ch10 out); screens green; device `A870575D`: image 286844 B, `.ram_text` 16552, `.data+.bss` 81220, pool unchanged. **Installed with the user's word and passed by the hand** ("pass") on the 140 ms figure.
 
 ## Verification (whole slice)
 

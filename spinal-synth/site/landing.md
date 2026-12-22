@@ -2,7 +2,8 @@
 
 Spinal Synth is a metal riff machine for the M-VAVE FM-1: a big analog voice with two faces — the
 RIFF and the gliding BIG BOTTOM unison — under tube drive, a switchable filter that screams, and
-arena FX that put the band in a stadium. Sixty-four patches ship with it, each the whole face:
+arena FX that put the band in a stadium. Seventy-two patches ship with it — sixty-four factory
+faces and eight slots of your own, each the whole face:
 twenty macros, the wave, the filter, the drum kit and the pattern. Sixty-four steps of grid
 sequencer with power chords, palm mute and pinch squeal in the hand, and a kit of eight synthesized
 drums with eight faces and six patterns that follow the lock. A key-and-mode scale lock means no

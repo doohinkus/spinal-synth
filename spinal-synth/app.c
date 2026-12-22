@@ -25,10 +25,12 @@
 #include "past11.h"
 #include "kit.h"
 
-#define SET_MAGIC 0x53504E34u            /* "SPN4": the settings record — R6 slice A took it 144 bytes to 148
-                                         * so the patch number rides it (and slice D's swing/gate fit the pad).
-                                         * Another magic (or size) loads defaults: the decisions say nothing
-                                         * migrates, one reset is paid knowingly */
+#define SET_MAGIC 0x53504E36u            /* "SPN6": the clock joined the record (2026-12-20) — bpm is
+                                         * the row's fine tempo and the boot's truth, the patch's TEMPO
+                                         * byte its mirror. The new byte filled the old padding (still
+                                         * 152), and the magic moved anyway. Another magic (or size)
+                                         * loads defaults: the decisions say nothing migrates, one
+                                         * reset is paid knowingly */
 typedef struct {
     uint32_t magic;
     int8_t octave;                       /* -2 .. +2 */
@@ -45,11 +47,17 @@ typedef struct {
                                           * SPN4 itself unchanged — an old unit resets once on such a record) */
     uint8_t kit;                         /* R5 slice D: the kit's face (KIT_*, dsp/engine.h) ... */
     uint8_t pat;                         /* R5 slice D: ... and the drum pattern's name (DRUMS_*) */
-    uint8_t patch;                       /* R6 slice A: the patch worn, 0 .. NPATCH-1 (0 THE RIFF, 1 BIG BOTTOM) */
+    uint8_t patch;                       /* R6 slice A: the patch worn, 0 .. NPATCH_ALL-1 (0 THE RIFF, 1 BIG
+                                          * BOTTOM; 64..71 the user bank, slice B) */
     uint8_t swing, gate;                 /* R6 slice A (amended with D): the two feels, in steps of eleven —
                                           * fields land now so SPN4 is the milestone's one and only reset;
                                           * D gives them rows and wires them into the clock */
-    uint8_t rsv;                         /* pad: 4 + 16 + 128 = 148 exactly (written 0, never read) */
+    uint8_t lfo_amt[3];                  /* 2026-12-19 (SPN5): the LFO's amount per destination,
+                                          * filter / pitch / amp, 0 .. 11 each */
+    uint8_t lfo_sel;                     /* ... and which destination DEST pointed at (0..2) */
+    uint8_t bpm;                         /* 2026-12-20 (SPN6): the clock, 40 .. 245. The TEMPO row is
+                                         * its fine editor; the patch's TEMPO byte mirrors the nearest
+                                         * knob stop. This byte was the pad: sizeof stays 152 */
     riff_step riff[RIFF_STEPS];          /* R5 slice D: the grid itself, the same 128 bytes the text
                                           * grammar writes (riff.h). */
 } settings_t;
@@ -63,9 +71,6 @@ enum { DRUMS_NONE, DRUMS_PUNK, DRUMS_GALLOP, DRUMS_DBEAT, DRUMS_BOOM, DRUMS_HALF
 #define NWAVE 3
 static const char *const WAVE_NAME[NWAVE] = {"RIFF", "BOTTOM", "LEAD"};   /* the voice's three faces */
 /* the controls by their names in plat.h, in its order */
-static const char *const BTN_NAME[NB] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ",
-                                         "PLAY", "REC", "OCT-", "OCT+"};
-static const char *const ENC_NAME[NE] = {"SELECT", "ALGO", "PRESET", "K1", "K2", "K3", "K4"};
 
 /* R4 the scales: nothing can sound wrong. Six of them, and the lock snaps every key down to the
  * nearest tone of the chosen one from the chosen root. */
@@ -117,16 +122,50 @@ static const char *const PAGE_NAME[NPAGE_RIFF] = {"AMP STACK", "OSCILLATORS", "L
 static const char *const MAC_NAME[NPAGES][4] = {
     {"CRUNCH", "REZO", "SHRED", "VOLUME"},
     {"SHAPE", "DETUNE", "XMOD", "BIG BOTTOM"},
-    {"RATE", "DEPTH", "SHAPE", "DEST"},
+    {"RATE", "AMOUNT", "SHAPE", "DEST"},
     {"ATTACK", "DECAY", "SUSTAIN", "RELEASE"},
     {"TEMPO", "CHORUS", "DELAY", "REVERB"},
 };
 static int8_t mp[NPAGES][4] = { {9, 2, 3, 9}, {2, 4, 3, 3}, {1, 4, 0, 0}, {0, 3, 9, 1}, {5, 3, 2, 2} };
 static const char *const LSHAPE_NAME[5] = {"SINE", "TRIANGLE", "SAW", "SQUARE", "S&H"};
 static const char *const LDEST_NAME[3] = {"FILTER", "PITCH", "AMP"};
+/* SHAPE and DEST are switches wearing a dial: the knob is still 0..11 (the record says so),
+ * but the stop is what it means. One rounding for the screen and the voice. */
+static int lfo_shape_stop(int p) { return clamp((int)((float)p * 4.0f / 11.0f + 0.5f), 0, 4); }
+static int lfo_dest_stop(int p)  { return clamp((int)((float)p * 2.0f / 11.0f + 0.5f), 0, 2); }
+static uint8_t lfo_amt[3] = {4, 0, 0};   /* the LFO's amount per destination: filter, pitch, amp */
+static uint8_t lfo_dest;                 /* which one the DEST selector points at (0..2) */
+static void lfo_apply(void)              /* all three to the engine; the AMOUNT slot mirrors the selected */
+{
+    eng_param(P_LFAMT, (float)lfo_amt[0] / 11.0f);
+    eng_param(P_LPAMT, (float)lfo_amt[1] / 11.0f);
+    eng_param(P_LAAMT, (float)lfo_amt[2] / 11.0f);
+    mp[2][1] = (int8_t)lfo_amt[lfo_dest];
+}
 static uint8_t fmode;                    /* 0 ladder, 1 band, 2 high: worn by patches; the panel
                                           * speaks it on held SEQ + SELECT and the FILTER row */
 static uint32_t bpm = 155;               /* TEMPO's, until R5's sequencer shares it */
+
+/* One tempo truth (2026-12-20): every editor of the clock (the TEMPO row, page 5/7's K1, MIDI CC 36)
+ * goes through tempo_set, so the live clock and the patch's TEMPO byte never disagree. The byte has
+ * eleven stops (80 + 15p); the row's finer numbers quantize to the nearest one when a patch stores
+ * them, and the record (SPN6) keeps the exact bpm. */
+static int tempo_stop(uint32_t v)
+{
+    int p = ((int)v - 80 + 7) / 15;
+    return p < 0 ? 0 : p > 11 ? 11 : p;
+}
+static void tempo_set(uint32_t v)
+{
+    if (v < 40u)
+        v = 40u;
+    if (v > 245u)
+        v = 245u;
+    bpm = v;
+    eng_tempo((float)bpm);
+    mp[4][0] = (int8_t)tempo_stop(bpm);
+    set_dirty = 1;
+}
 
 /* the palm mute's duck: the cutoff comes down from whatever CRUNCH/CUTOFF asks */
 static float eff_cut(int32_t pos)
@@ -150,14 +189,16 @@ static void apply_macro(int32_t pg, int32_t slot)
     case 6:  eng_param(P_XMOD, 0.8f * v); eng_param(P_SYNC, p >= 9 ? 1.0f : 0.0f); break;
     case 7:  eng_param(P_SUB, v); break;
     case 8:  eng_param(P_LRATE, v); break;                 /* page 3: one LFO — RATE */
-    case 9:  eng_param(P_LDEPTH, v); break;                /* DEPTH */
+    case 9:  lfo_amt[lfo_dest] = (uint8_t)clamp(p, 0, 11);  /* AMOUNT: the selected destination ... */
+             lfo_apply(); break;                           /* ... and all three stay live in the engine */
     case 10: eng_param(P_LSHAPE, v); break;                /* SHAPE */
-    case 11: eng_param(P_LDEST, v); break;                 /* DEST */
+    case 11: lfo_dest = (uint8_t)clamp(p, 0, 2);            /* DEST: a three-way selector, no engine change */
+             mp[2][1] = (int8_t)lfo_amt[lfo_dest]; break;
     case 12: eng_param(P_ATT, v); break;                   /* page 4: a real amp ADSR */
     case 13: eng_param(P_DEC, v); break;
     case 14: eng_param(P_SUS, v); break;
     case 15: eng_param(P_REL, v); break;
-    case 16: bpm = 80u + (uint32_t)p * 15u; eng_tempo((float)bpm); break;
+    case 16: tempo_set(80u + (uint32_t)p * 15u); break;
     case 17: eng_param(P_CHOR, v); break;
     case 18: eng_param(P_DEL, v); break;
     case 19: eng_param(P_REV, v); break;
@@ -182,7 +223,9 @@ static volatile uint32_t voice_vel = 127;    /* its velocity: shown on the key *
  * are the two seeds the instrument came with, verbatim, so PRESET's world is untouched; 2..17 are
  * riffs, 18..33 leads, 34..45 basses, 46..63 the pads and oddities. The numbers are hand-set from
  * the engine — COMBUSTION is the random one. name[12] speaks itself: eleven characters and a NUL. */
-#define NPATCH 64
+#define NPATCH 64                            /* the factory Setlist */
+#define NPATCH_SLOT 8                        /* R6 slice B: the user bank's writeable rows */
+#define NPATCH_ALL (NPATCH + NPATCH_SLOT)     /* what the PATCH row and PRESET walk: 72 stops */
 typedef struct {
     char name[12];
     uint8_t mp[NPAGES][4];               /* {CRUNCH REZO SHRED VOLUME, SHAPE DETUNE XMOD BOTTOM,
@@ -192,79 +235,140 @@ typedef struct {
     uint8_t fmode;                       /* 0 ladder, 1 band, 2 high (SEQ's, worn from here) */
     uint8_t kit;                         /* the kit's face (KIT_*): the patch owns the drum face */
     uint8_t pat;                         /* ... and the pattern's name (DRUMS_*); rows stay live overrides */
+    uint8_t lfo_amt[3];                 /* 2026-12-19: the LFO's amount per destination, filter / pitch /
+                                         * amp. Old rows leave these zero and patch_load seeds the
+                                         * selected one from the DEPTH slot, so their sound is kept */
 } patch_t;
 static const patch_t SETLIST[NPATCH] = {
     /* ---- the two faces the instrument came with: pages 1/2/5 verbatim; pages 3/4 re-set for
             the LFO and ENV redesign (the page-3/4 bytes of old records are re-read as these) ---- */
-    {"THE RIFF",   {{9,2,3,9},{2,4,3,3}, {1,4,0,0}, {0,3,9,1}, {5,3,2,2}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"BIG BOTTOM", {{6,4,4,9},{7,5,2,8}, {0,3,3,5}, {1,4,9,2}, {5,6,4,7}},  1, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"THE RIFF",   {{9,2,3,9},{2,4,3,3}, {1,4,0,0}, {0,3,9,1}, {5,3,2,2}},  0, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"BIG BOTTOM", {{6,4,4,9},{7,5,2,8}, {0,3,3,5}, {1,4,9,2}, {5,6,4,7}},  1, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
     /* ---- 2..17: riffs — the chugs, the charges, the anthems ---- */
-    {"GOES TO 11", {{11,9,11,11},{9,9,11,6}, {1,6,0,0}, {0,3,10,1}, {11,9,9,9}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"NONE MORE",  {{2,2,1,7},{1,3,1,4}, {1,3,0,0}, {0,2,8,1}, {7,3,4,6}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"STONEHENGE", {{8,4,4,9},{3,4,2,5}, {0,4,3,0}, {1,4,9,2}, {5,9,9,11}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"HOLY HAND",  {{10,3,5,10},{5,6,4,4}, {1,4,0,0}, {0,3,9,1}, {9,6,5,4}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"LOURD",      {{9,2,3,9},{2,4,3,3}, {1,3,0,0}, {0,2,9,1}, {6,4,3,3}},  0, 0, KIT_ANALOG, DRUMS_PUNK},
-    {"SPAM GUT",   {{7,5,6,8},{6,2,3,2}, {2,4,0,0}, {0,3,9,1}, {4,2,3,4}},  0, 0, KIT_PUNK, DRUMS_PUNK},
-    {"RUNAWAY",    {{10,4,9,10},{8,7,9,3}, {1,5,0,0}, {0,3,9,2}, {11,4,5,5}}, 0, 0, KIT_BLAST, DRUMS_GALLOP},
-    {"BLACKDOG",   {{8,2,2,8},{2,3,1,7}, {1,3,0,0}, {0,2,9,1}, {3,4,5,6}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"DAWN RAID",  {{9,3,7,9},{5,5,6,2}, {1,4,6,0}, {0,3,9,1}, {10,5,5,4}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"THE GRAIL",  {{4,6,4,8},{3,2,2,6}, {0,4,3,0}, {1,4,9,2}, {4,8,9,10}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"CAMELOT",    {{7,4,3,9},{4,3,4,5}, {1,3,0,0}, {0,3,9,1}, {6,5,4,5}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"WELLINGTON", {{7,3,5,8},{5,4,4,4}, {1,4,0,0}, {0,3,9,1}, {7,3,7,5}},  0, 0, KIT_DISCO, DRUMS_DBEAT},
-    {"FLESH WOUND",{{9,1,4,9},{3,5,2,3}, {2,5,8,0}, {0,2,8,1}, {8,1,1,2}},  0, 0, KIT_PUNK, DRUMS_PUNK},
-    {"TIRE IRON",  {{10,2,6,9},{6,8,8,4}, {1,4,0,0}, {0,3,9,1}, {9,2,4,4}}, 0, 0, KIT_BLAST, DRUMS_DBEAT},
-    {"GREEN PASTY",{{6,4,3,8},{3,3,2,4}, {1,3,0,0}, {0,2,9,1}, {5,5,4,6}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"VIKING",     {{7,5,5,9},{4,4,3,6}, {2,4,0,0}, {0,3,9,2}, {5,9,7,8}},  0, 0, KIT_DISCO, DRUMS_GALLOP},
+    {"GOES TO 11", {{11,9,11,11},{9,9,11,6}, {1,6,0,0}, {0,3,10,1}, {11,9,9,9}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"NONE MORE",  {{2,2,1,7},{1,3,1,4}, {1,3,0,0}, {0,2,8,1}, {7,3,4,6}},  0, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"STONEHENGE", {{8,4,4,9},{3,4,2,5}, {0,4,3,0}, {1,4,9,2}, {5,9,9,11}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"HOLY HAND",  {{10,3,5,10},{5,6,4,4}, {1,4,0,0}, {0,3,9,1}, {9,6,5,4}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"LOURD",      {{9,2,3,9},{2,4,3,3}, {1,3,0,0}, {0,2,9,1}, {6,4,3,3}},  0, 0, KIT_ANALOG, DRUMS_PUNK, {0, 0, 0}},
+    {"SPAM GUT",   {{7,5,6,8},{6,2,3,2}, {2,4,0,0}, {0,3,9,1}, {4,2,3,4}},  0, 0, KIT_PUNK, DRUMS_PUNK, {0, 0, 0}},
+    {"RUNAWAY",    {{10,4,9,10},{8,7,9,3}, {1,5,0,0}, {0,3,9,2}, {11,4,5,5}}, 0, 0, KIT_BLAST, DRUMS_GALLOP, {0, 0, 0}},
+    {"BLACKDOG",   {{8,2,2,8},{2,3,1,7}, {1,3,0,0}, {0,2,9,1}, {3,4,5,6}},  0, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"DAWN RAID",  {{9,3,7,9},{5,5,6,2}, {1,4,6,0}, {0,3,9,1}, {10,5,5,4}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"THE GRAIL",  {{4,6,4,8},{3,2,2,6}, {0,4,3,0}, {1,4,9,2}, {4,8,9,10}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"CAMELOT",    {{7,4,3,9},{4,3,4,5}, {1,3,0,0}, {0,3,9,1}, {6,5,4,5}},  0, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"WELLINGTON", {{7,3,5,8},{5,4,4,4}, {1,4,0,0}, {0,3,9,1}, {7,3,7,5}},  0, 0, KIT_DISCO, DRUMS_DBEAT, {0, 0, 0}},
+    {"FLESH WOUND",{{9,1,4,9},{3,5,2,3}, {2,5,8,0}, {0,2,8,1}, {8,1,1,2}},  0, 0, KIT_PUNK, DRUMS_PUNK, {0, 0, 0}},
+    {"TIRE IRON",  {{10,2,6,9},{6,8,8,4}, {1,4,0,0}, {0,3,9,1}, {9,2,4,4}}, 0, 0, KIT_BLAST, DRUMS_DBEAT, {0, 0, 0}},
+    {"GREEN PASTY",{{6,4,3,8},{3,3,2,4}, {1,3,0,0}, {0,2,9,1}, {5,5,4,6}},  0, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"VIKING",     {{7,5,5,9},{4,4,3,6}, {2,4,0,0}, {0,3,9,2}, {5,9,7,8}},  0, 0, KIT_DISCO, DRUMS_GALLOP, {0, 0, 0}},
     /* ---- 18..33: leads — the ones that scream over the top ---- */
-    {"SHREDDER",   {{11,3,11,9},{9,9,11,5}, {3,3,0,5}, {1,4,9,2}, {10,4,6,5}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"SQUEALER",   {{10,4,11,8},{10,8,11,2}, {2,4,0,5}, {1,3,9,2}, {9,3,5,4}}, 0, 1, KIT_ANALOG, DRUMS_PUNK},
-    {"NI",         {{9,6,9,9},{8,6,10,3}, {3,3,3,5}, {2,4,9,3}, {7,4,6,4}},  0, 1, KIT_ANALOG, DRUMS_PUNK},
-    {"ARMS OFF",   {{9,5,10,9},{9,7,10,4}, {2,3,0,5}, {1,4,9,2}, {8,4,5,5}}, 0, 0, KIT_PUNK, DRUMS_PUNK},
-    {"LIGHTNING",  {{11,3,11,10},{10,7,11,4}, {3,4,0,5}, {1,3,9,2}, {11,5,7,5}}, 0, 0, KIT_BLAST, DRUMS_DBEAT},
-    {"WITCH LEAD", {{10,4,11,9},{10,6,11,3}, {2,4,6,5}, {2,5,9,3}, {9,4,6,6}}, 0, 2, KIT_ANALOG, DRUMS_PUNK},
-    {"SPAM LEAD",  {{9,5,10,8},{9,6,10,4}, {3,3,0,5}, {1,4,9,2}, {7,4,5,5}}, 0, 1, KIT_DISCO, DRUMS_PUNK},
-    {"FATTY",      {{8,6,9,8},{8,5,9,3}, {2,3,0,5}, {1,4,10,2}, {6,5,5,6}},   0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"LUMBER",     {{9,4,8,9},{6,5,7,4}, {2,4,3,5}, {2,4,9,3}, {6,7,5,6}},   0, 0, KIT_DISCO, DRUMS_GALLOP},
-    {"COCONUT",    {{7,7,10,8},{9,4,10,2}, {3,5,11,5}, {1,3,9,2}, {5,7,7,8}}, 0, 2, KIT_ANALOG, DRUMS_PUNK},
-    {"SHRIMP",     {{8,6,9,8},{8,4,9,3}, {2,3,0,5}, {1,4,9,2}, {6,6,6,7}},   0, 1, KIT_ANALOG, DRUMS_GALLOP},
-    {"MINSTREL",   {{9,4,9,9},{8,6,9,4}, {3,3,0,5}, {2,4,9,3}, {8,4,6,5}},   0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"GALAHAD",    {{10,3,10,9},{9,7,10,3}, {2,4,0,5}, {1,4,9,2}, {9,5,6,5}}, 0, 0, KIT_BLAST, DRUMS_GALLOP},
-    {"ZOOT",       {{7,8,10,7},{10,3,10,2}, {3,5,6,5}, {2,5,9,3}, {4,8,8,9}}, 0, 2, KIT_ANALOG, DRUMS_PUNK},
-    {"SWALLOW",    {{9,5,11,9},{9,8,11,3}, {2,3,0,5}, {1,4,10,2}, {8,5,6,6}}, 0, 1, KIT_ANALOG, DRUMS_GALLOP},
-    {"CUSTARD",    {{6,8,9,8},{9,4,9,2}, {3,4,3,5}, {2,4,9,3}, {4,9,9,10}},  0, 2, KIT_DISCO, DRUMS_DBEAT},
+    {"SHREDDER",   {{11,3,11,9},{9,9,11,5}, {3,3,0,5}, {1,4,9,2}, {10,4,6,5}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"SQUEALER",   {{10,4,11,8},{10,8,11,2}, {2,4,0,5}, {1,3,9,2}, {9,3,5,4}}, 0, 1, KIT_ANALOG, DRUMS_PUNK, {0, 0, 0}},
+    {"NI",         {{9,6,9,9},{8,6,10,3}, {3,3,3,5}, {2,4,9,3}, {7,4,6,4}},  0, 1, KIT_ANALOG, DRUMS_PUNK, {0, 0, 0}},
+    {"ARMS OFF",   {{9,5,10,9},{9,7,10,4}, {2,3,0,5}, {1,4,9,2}, {8,4,5,5}}, 0, 0, KIT_PUNK, DRUMS_PUNK, {0, 0, 0}},
+    {"LIGHTNING",  {{11,3,11,10},{10,7,11,4}, {3,4,0,5}, {1,3,9,2}, {11,5,7,5}}, 0, 0, KIT_BLAST, DRUMS_DBEAT, {0, 0, 0}},
+    {"WITCH LEAD", {{10,4,11,9},{10,6,11,3}, {2,4,6,5}, {2,5,9,3}, {9,4,6,6}}, 0, 2, KIT_ANALOG, DRUMS_PUNK, {0, 0, 0}},
+    {"SPAM LEAD",  {{9,5,10,8},{9,6,10,4}, {3,3,0,5}, {1,4,9,2}, {7,4,5,5}}, 0, 1, KIT_DISCO, DRUMS_PUNK, {0, 0, 0}},
+    {"FATTY",      {{8,6,9,8},{8,5,9,3}, {2,3,0,5}, {1,4,10,2}, {6,5,5,6}},   0, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"LUMBER",     {{9,4,8,9},{6,5,7,4}, {2,4,3,5}, {2,4,9,3}, {6,7,5,6}},   0, 0, KIT_DISCO, DRUMS_GALLOP, {0, 0, 0}},
+    {"COCONUT",    {{7,7,10,8},{9,4,10,2}, {3,5,11,5}, {1,3,9,2}, {5,7,7,8}}, 0, 2, KIT_ANALOG, DRUMS_PUNK, {0, 0, 0}},
+    {"SHRIMP",     {{8,6,9,8},{8,4,9,3}, {2,3,0,5}, {1,4,9,2}, {6,6,6,7}},   0, 1, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"MINSTREL",   {{9,4,9,9},{8,6,9,4}, {3,3,0,5}, {2,4,9,3}, {8,4,6,5}},   0, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"GALAHAD",    {{10,3,10,9},{9,7,10,3}, {2,4,0,5}, {1,4,9,2}, {9,5,6,5}}, 0, 0, KIT_BLAST, DRUMS_GALLOP, {0, 0, 0}},
+    {"ZOOT",       {{7,8,10,7},{10,3,10,2}, {3,5,6,5}, {2,5,9,3}, {4,8,8,9}}, 0, 2, KIT_ANALOG, DRUMS_PUNK, {0, 0, 0}},
+    {"SWALLOW",    {{9,5,11,9},{9,8,11,3}, {2,3,0,5}, {1,4,10,2}, {8,5,6,6}}, 0, 1, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"CUSTARD",    {{6,8,9,8},{9,4,9,2}, {3,4,3,5}, {2,4,9,3}, {4,9,9,10}},  0, 2, KIT_DISCO, DRUMS_DBEAT, {0, 0, 0}},
     /* ---- 34..45: basses — the low half of the arena ---- */
-    {"STADIUM",    {{4,2,1,8},{2,3,1,11}, {1,2,0,0}, {0,2,10,1}, {5,3,4,7}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"DEREK",      {{3,1,1,8},{2,2,1,11}, {1,2,0,0}, {0,2,10,1}, {5,4,5,8}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"DOOMBOOM",   {{2,1,1,7},{1,2,1,11}, {0,3,0,0}, {0,3,10,1}, {2,5,6,9}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"MOZZARELLA", {{5,3,2,8},{3,4,2,11}, {1,2,0,0}, {0,2,10,1}, {6,4,4,6}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"SEX FARM",   {{6,4,4,9},{4,6,3,10}, {2,3,0,0}, {0,3,10,1}, {6,5,4,5}},  0, 0, KIT_DISCO, DRUMS_GALLOP},
-    {"SLAP DANCE", {{7,3,5,9},{5,7,4,10}, {2,3,8,0}, {0,2,9,1}, {7,4,4,5}},  0, 0, KIT_DISCO, DRUMS_PUNK},
-    {"DREGS",      {{3,2,1,7},{2,3,1,11}, {1,2,0,0}, {0,2,10,1}, {4,4,5,7}},  0, 0, KIT_PUNK, DRUMS_PUNK},
-    {"ARENA",      {{5,3,2,9},{3,4,2,11}, {1,2,0,0}, {0,2,10,1}, {6,5,6,8}},  0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"TARMAC",     {{4,1,2,8},{2,2,1,11}, {1,3,0,0}, {0,3,10,1}, {6,2,3,4}},  0, 0, KIT_BLAST, DRUMS_DBEAT},
-    {"SLIME",      {{2,2,1,7},{1,3,2,11}, {2,3,0,0}, {0,2,10,1}, {3,5,6,8}},  0, 1, KIT_ANALOG, DRUMS_PUNK},
-    {"CRUST",      {{7,2,4,8},{4,5,3,9}, {1,3,6,0}, {0,3,10,1}, {7,2,2,3}},   0, 0, KIT_PUNK, DRUMS_PUNK},
-    {"GUTBUST",    {{8,1,3,8},{3,6,2,9}, {2,4,8,0}, {0,2,9,1}, {8,2,3,3}},   0, 0, KIT_BLAST, DRUMS_DBEAT},
+    {"STADIUM",    {{4,2,1,8},{2,3,1,11}, {1,2,0,0}, {0,2,10,1}, {5,3,4,7}},  0, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"DEREK",      {{3,1,1,8},{2,2,1,11}, {1,2,0,0}, {0,2,10,1}, {5,4,5,8}},  0, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"DOOMBOOM",   {{2,1,1,7},{1,2,1,11}, {0,3,0,0}, {0,3,10,1}, {2,5,6,9}},  0, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"MOZZARELLA", {{5,3,2,8},{3,4,2,11}, {1,2,0,0}, {0,2,10,1}, {6,4,4,6}},  0, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"SEX FARM",   {{6,4,4,9},{4,6,3,10}, {2,3,0,0}, {0,3,10,1}, {6,5,4,5}},  0, 0, KIT_DISCO, DRUMS_GALLOP, {0, 0, 0}},
+    {"SLAP DANCE", {{7,3,5,9},{5,7,4,10}, {2,3,8,0}, {0,2,9,1}, {7,4,4,5}},  0, 0, KIT_DISCO, DRUMS_PUNK, {0, 0, 0}},
+    {"DREGS",      {{3,2,1,7},{2,3,1,11}, {1,2,0,0}, {0,2,10,1}, {4,4,5,7}},  0, 0, KIT_PUNK, DRUMS_PUNK, {0, 0, 0}},
+    {"ARENA",      {{5,3,2,9},{3,4,2,11}, {1,2,0,0}, {0,2,10,1}, {6,5,6,8}},  0, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"TARMAC",     {{4,1,2,8},{2,2,1,11}, {1,3,0,0}, {0,3,10,1}, {6,2,3,4}},  0, 0, KIT_BLAST, DRUMS_DBEAT, {0, 0, 0}},
+    {"SLIME",      {{2,2,1,7},{1,3,2,11}, {2,3,0,0}, {0,2,10,1}, {3,5,6,8}},  0, 1, KIT_ANALOG, DRUMS_PUNK, {0, 0, 0}},
+    {"CRUST",      {{7,2,4,8},{4,5,3,9}, {1,3,6,0}, {0,3,10,1}, {7,2,2,3}},   0, 0, KIT_PUNK, DRUMS_PUNK, {0, 0, 0}},
+    {"GUTBUST",    {{8,1,3,8},{3,6,2,9}, {2,4,8,0}, {0,2,9,1}, {8,2,3,3}},   0, 0, KIT_BLAST, DRUMS_DBEAT, {0, 0, 0}},
     /* ---- 46..63: the pads, the oddities, the signature gestures ---- */
-    {"SMELL GLOVE",{{1,9,2,6},{2,1,1,3}, {0,4,3,0}, {7,6,10,6}, {2,10,9,11}}, 1, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"COMBUSTION", {{10,10,10,10},{10,10,10,10}, {10,10,10,10}, {10,10,10,10}, {10,10,10,10}}, 0, 0, KIT_BLAST, DRUMS_DBEAT},
-    {"EXPLODER",   {{8,7,6,9},{6,5,5,6}, {11,9,11,11}, {9,6,8,6}, {7,4,6,6}},  0, 0, KIT_PUNK, DRUMS_PUNK},
-    {"CLEVELAND",  {{6,8,5,8},{4,3,3,7}, {0,3,3,0}, {6,5,10,5}, {4,9,10,11}}, 1, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"LOVE PUMP",  {{7,6,7,9},{6,6,5,8}, {1,4,0,11}, {5,5,10,5}, {7,6,6,7}},   1, 0, KIT_DISCO, DRUMS_GALLOP},
-    {"MEGALITH",   {{2,3,1,7},{2,2,1,10}, {0,3,3,0}, {9,6,10,8}, {3,5,6,9}},   1, 0, KIT_ANALOG, DRUMS_DBEAT},
-    {"DUSTY",      {{5,4,3,8},{4,4,2,7}, {0,3,0,0}, {5,5,10,5}, {5,5,5,6}},   0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"CARTWRIGHT", {{7,5,5,8},{5,5,4,6}, {0,3,3,0}, {5,5,10,5}, {7,5,5,6}},   0, 0, KIT_ANALOG, DRUMS_GALLOP},
-    {"SHRUBBERY",  {{1,8,2,6},{2,2,1,4}, {0,5,11,0}, {8,6,10,7}, {2,11,10,11}}, 1, 1, KIT_ANALOG, DRUMS_DBEAT},
-    {"RABBIT",     {{11,5,11,9},{11,9,11,2}, {3,4,6,5}, {2,4,9,3}, {11,3,4,4}}, 0, 2, KIT_BLAST, DRUMS_DBEAT},
-    {"BRIDGE",     {{1,7,1,5},{1,2,1,2}, {0,3,3,0}, {9,6,10,8}, {1,9,10,11}}, 1, 1, KIT_ANALOG, DRUMS_DBEAT},
-    {"CASTRATO",   {{8,7,9,8},{9,5,9,3}, {3,4,0,5}, {2,4,9,3}, {6,7,8,9}},  0, 1, KIT_ANALOG, DRUMS_PUNK},
-    {"ENERVATION", {{2,6,2,6},{3,3,2,4}, {0,4,11,0}, {8,6,10,7}, {2,10,9,11}}, 1, 2, KIT_ANALOG, DRUMS_DBEAT},
-    {"ALBATROSS",  {{4,6,3,7},{3,4,2,5}, {0,3,3,0}, {8,6,10,7}, {4,8,8,9}},   1, 0, KIT_ANALOG, DRUMS_DBEAT},
-    {"FRUIT BOOST",{{6,5,4,8},{4,5,3,6}, {1,3,0,0}, {3,5,10,3}, {6,5,5,6}},   0, 0, KIT_DISCO, DRUMS_GALLOP},
-    {"CUPID",      {{5,7,5,7},{5,4,4,5}, {1,3,3,5}, {5,5,10,5}, {5,8,8,9}},   1, 1, KIT_ANALOG, DRUMS_PUNK},
-    {"ANIMOTO",    {{3,9,6,6},{7,2,8,3}, {0,5,11,11}, {8,6,10,7}, {2,11,11,11}}, 1, 2, KIT_ANALOG, DRUMS_DBEAT},
-    {"ENCORE",     {{8,6,7,10},{6,6,5,8}, {1,4,0,0}, {2,4,10,3}, {8,8,9,10}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP},
+    {"SMELL GLOVE",{{1,9,2,6},{2,1,1,3}, {0,4,3,0}, {7,6,10,6}, {2,10,9,11}}, 1, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"COMBUSTION", {{10,10,10,10},{10,10,10,10}, {10,10,10,10}, {10,10,10,10}, {10,10,10,10}}, 0, 0, KIT_BLAST, DRUMS_DBEAT, {0, 0, 0}},
+    {"EXPLODER",   {{8,7,6,9},{6,5,5,6}, {11,9,11,11}, {9,6,8,6}, {7,4,6,6}},  0, 0, KIT_PUNK, DRUMS_PUNK, {0, 0, 0}},
+    {"CLEVELAND",  {{6,8,5,8},{4,3,3,7}, {0,3,3,0}, {6,5,10,5}, {4,9,10,11}}, 1, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"LOVE PUMP",  {{7,6,7,9},{6,6,5,8}, {1,4,0,11}, {5,5,10,5}, {7,6,6,7}},   1, 0, KIT_DISCO, DRUMS_GALLOP, {0, 0, 0}},
+    {"MEGALITH",   {{2,3,1,7},{2,2,1,10}, {0,3,3,0}, {9,6,10,8}, {3,5,6,9}},   1, 0, KIT_ANALOG, DRUMS_DBEAT, {0, 0, 0}},
+    {"DUSTY",      {{5,4,3,8},{4,4,2,7}, {0,3,0,0}, {5,5,10,5}, {5,5,5,6}},   0, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"CARTWRIGHT", {{7,5,5,8},{5,5,4,6}, {0,3,3,0}, {5,5,10,5}, {7,5,5,6}},   0, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
+    {"SHRUBBERY",  {{1,8,2,6},{2,2,1,4}, {0,5,11,0}, {8,6,10,7}, {2,11,10,11}}, 1, 1, KIT_ANALOG, DRUMS_DBEAT, {0, 0, 0}},
+    {"RABBIT",     {{11,5,11,9},{11,9,11,2}, {3,4,6,5}, {2,4,9,3}, {11,3,4,4}}, 0, 2, KIT_BLAST, DRUMS_DBEAT, {0, 0, 0}},
+    {"BRIDGE",     {{1,7,1,5},{1,2,1,2}, {0,3,3,0}, {9,6,10,8}, {1,9,10,11}}, 1, 1, KIT_ANALOG, DRUMS_DBEAT, {0, 0, 0}},
+    {"CASTRATO",   {{8,7,9,8},{9,5,9,3}, {3,4,0,5}, {2,4,9,3}, {6,7,8,9}},  0, 1, KIT_ANALOG, DRUMS_PUNK, {0, 0, 0}},
+    {"ENERVATION", {{2,6,2,6},{3,3,2,4}, {0,4,11,0}, {8,6,10,7}, {2,10,9,11}}, 1, 2, KIT_ANALOG, DRUMS_DBEAT, {0, 0, 0}},
+    {"ALBATROSS",  {{4,6,3,7},{3,4,2,5}, {0,3,3,0}, {8,6,10,7}, {4,8,8,9}},   1, 0, KIT_ANALOG, DRUMS_DBEAT, {0, 0, 0}},
+    {"FRUIT BOOST",{{6,5,4,8},{4,5,3,6}, {1,3,0,0}, {3,5,10,3}, {6,5,5,6}},   0, 0, KIT_DISCO, DRUMS_GALLOP, {0, 0, 0}},
+    {"CUPID",      {{5,7,5,7},{5,4,4,5}, {1,3,3,5}, {5,5,10,5}, {5,8,8,9}},   1, 1, KIT_ANALOG, DRUMS_PUNK, {0, 0, 0}},
+    {"ANIMOTO",    {{3,9,6,6},{7,2,8,3}, {0,5,11,11}, {8,6,10,7}, {2,11,11,11}}, 1, 2, KIT_ANALOG, DRUMS_DBEAT, {0, 0, 0}},
+    {"ENCORE",     {{8,6,7,10},{6,6,5,8}, {1,4,0,0}, {2,4,10,3}, {8,8,9,10}}, 0, 0, KIT_ANALOG, DRUMS_GALLOP, {0, 0, 0}},
 };
+
+/* R6 slice B: the user bank (docs/plan-drafts/R6-B-PATCHES.md) — eight writeable rows beside the
+ * 64 factory ones, the same patch_t shape, each with its own CRC-32 so a torn or empty slot loads
+ * nothing and never bricks the walk. OBJ_PATCH is the store's object (app.h); the format's ceiling
+ * is the store's 3840 bytes, far past eight, so growing later costs no format change. */
+#define BANK_MAGIC 0x4E414250u              /* "PBAN" little-endian, like every record on this flash */
+typedef struct {
+    patch_t p;
+    uint32_t crc;                           /* zlib's CRC-32 over the patch's bytes */
+} patch_slot_t;
+typedef struct {
+    uint32_t magic;
+    uint32_t n;                             /* slots present; the walk is fixed at NPATCH_SLOT */
+    patch_slot_t slot[NPATCH_SLOT];
+} patch_bank_t;
+static patch_bank_t bank;
+static uint8_t save_slot;                    /* the SAVE TO row's target: USER 1 .. USER 8 */
+
+static uint32_t bank_crc(const void *p, uint32_t n)   /* zlib's CRC-32: the same check the platform makes of a file */
+{
+    const uint8_t *b = p;
+    uint32_t c = 0xFFFFFFFFu, i;
+    while (n--) {
+        c ^= *b++;
+        for (i = 0; i < 8; i++)
+            c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+    }
+    return ~c;
+}
+
+static void bank_clear(void)
+{
+    memset(&bank, 0, sizeof bank);
+    bank.magic = BANK_MAGIC;
+    bank.n = NPATCH_SLOT;
+}
+
+static int bank_slot_ok(int i)               /* a slot whose CRC still answers for its patch */
+{
+    return i >= 0 && i < NPATCH_SLOT && bank.magic == BANK_MAGIC
+        && bank.slot[i].crc == bank_crc(&bank.slot[i].p, sizeof(patch_t));
+}
+
+static void bank_load(void)                  /* the saved bank, or an empty one: a bad file loads nothing */
+{
+    int i;
+    bank_clear();
+    if (plat_store_size(OBJ_PATCH) != (int)sizeof bank)
+        return;
+    if (plat_store_load(OBJ_PATCH, &bank, sizeof bank) != (int)sizeof bank
+        || bank.magic != BANK_MAGIC || bank.n > NPATCH_SLOT) {
+        bank_clear();
+        return;
+    }
+    for (i = 0; i < NPATCH_SLOT; i++)
+        if (bank_slot_ok(i))
+            bank.slot[i].p.name[sizeof bank.slot[i].p.name - 1] = 0;   /* a file's name is never trusted to end */
+}
 static const char *const FMODE_NAME[3] = {"LADDER", "BAND", "HIGH"};   /* slice B: back on the panel,
                                                                         * on held SEQ + SELECT */
 static uint32_t mut_rng = 0x5EED11u;         /* SPONTANEOUS COMBUSTION's state */
@@ -284,6 +388,9 @@ static int patch_violations(void)            /* the table answers for itself: na
             for (slot = 0; slot < 4; slot++)
                 if (p->mp[pg][slot] > 11u)
                     bad++;
+        for (slot = 0; slot < 3; slot++)
+            if (p->lfo_amt[slot] > 11u)
+                bad++;
         if (p->wave >= NWAVE || p->fmode > 2u || p->kit >= KIT_N || p->pat >= DRUMS_N)
             bad++;
         if (p->pat == DRUMS_NONE)
@@ -329,6 +436,57 @@ static void note_off(int32_t note)
 
 static volatile uint32_t midi_last, midi_last_port, midi_count;   /* the last message in (shown), and how many */
 
+/* R6 slice C (docs/plan-drafts/R6-C-MIDI.md): the twenty macros as MIDI CCs, page-major like the
+ * screen — page 1's four are 20..23, page 5's 36..39. In: a CC lands as the knob's detent would
+ * (apply_macro is the single door for both hands). Out: a hand turn sends its own CC at once,
+ * a patch load or combustion sweeps all twenty through a small ring, two a frame, so the 8-slot
+ * out queue never overflows and the render is never touched. */
+#define CC_MACRO 20
+static int cc_macro_of(uint32_t cc, int *pg, int *slot)   /* CC -> page and slot, 0 if not one of the twenty */
+{
+    if (cc < CC_MACRO || cc >= CC_MACRO + NPAGES * 4)
+        return 0;
+    *pg = (int)(cc - CC_MACRO) / 4;
+    *slot = (int)(cc - CC_MACRO) % 4;
+    return 1;
+}
+static uint32_t cc_value(int p) { return (uint32_t)(p * 127 + 5) / 11u; }   /* 0..11 -> 0..127 */
+static int cc_pos(uint32_t v) { return (int)((v * 11u + 63u) / 127u); }      /* and back */
+#define CCQ_N 24                            /* a sweep is 20; one ring slot stays empty, head vs tail */
+static uint8_t ccq[CCQ_N][2];                /* cc, value: the sweep's ring */
+static uint8_t ccq_head, ccq_tail;
+static void cc_push(int cc, int val)
+{
+    uint8_t next = (uint8_t)((ccq_head + 1u) % CCQ_N);
+    if (next == ccq_tail)
+        return;                             /* full: the newest word is dropped, the oldest still goes */
+    ccq[ccq_head][0] = (uint8_t)cc;
+    ccq[ccq_head][1] = (uint8_t)val;
+    ccq_head = next;
+}
+static void cc_sweep(void)                   /* all twenty, in screen order */
+{
+    int pg, slot;
+    for (pg = 0; pg < NPAGES; pg++)
+        for (slot = 0; slot < 4; slot++)
+            cc_push(CC_MACRO + pg * 4 + slot, (int)cc_value(mp[pg][slot]));
+}
+static void cc_service(void)                 /* the ring drains in the UI context: two a frame */
+{
+    int i;
+    for (i = 0; i < 2 && ccq_tail != ccq_head; i++) {
+        uint32_t to = 0;
+        if (plat_midi_out_room(TO_USB))
+            to |= TO_USB;
+        if (plat_midi_out_room(TO_BLE))
+            to |= TO_BLE;
+        /* to = 0: nobody listens (or both queues are full) — the word is let go rather than
+         * replayed stale when a cable arrives; a later turn or sweep carries the truth */
+        plat_midi_send(0xB0u << 8 | (uint32_t)ccq[ccq_tail][0] << 16 | (uint32_t)ccq[ccq_tail][1] << 24, to);
+        ccq_tail = (uint8_t)((ccq_tail + 1u) % CCQ_N);
+    }
+}
+
 /* R5 the recorder (slice B, docs/plan-drafts/R5-B-RECORDER.md): REC in, the grid rolls, and the
  * hand writes steps. The state sits up here because midi_in, just below, strikes through the same
  * writer the keys do — an external controller records for free. The functions come with the
@@ -350,7 +508,7 @@ static void midi_in(void)                    /* audio interrupt: the packets tha
     uint32_t pkt;
     int port;
     while (plat_midi_in(&pkt, &port)) {
-        uint32_t st = (pkt >> 8) & 0xFFu, d1 = (pkt >> 16) & 0x7Fu, d2 = pkt >> 24;
+        uint32_t st = (pkt >> 8) & 0xFFu, d1 = (pkt >> 16) & 0x7Fu, d2 = (pkt >> 24) & 0x7Fu;
         if (st != 0xF8u && st != 0xFEu) {    /* (clock and active sensing would flood the screen) */
             midi_last = pkt;
             midi_last_port = (uint32_t)port;
@@ -374,6 +532,16 @@ static void midi_in(void)                    /* audio interrupt: the packets tha
             note_off((int32_t)d1);
             if (rec_run)
                 rec_release((int32_t)d1, plat_ms());
+        } else if ((st & 0xF0u) == 0xB0u && (st & 0x0Fu) != 9u) {   /* slice C: a CC turns a macro;
+                                                 * channel 10 stays percussion and nothing else */
+            int pg, slot;
+            if (cc_macro_of(d1, &pg, &slot)) {
+                mp[pg][slot] = (int8_t)(pg == 2 && slot == 3 ? clamp(cc_pos(d2), 0, 2)   /* DEST: a switch */
+                                                          : clamp(cc_pos(d2), 0, 11));
+                apply_macro(pg, slot);
+                if (pg == 3)
+                    eng_env_refresh();          /* the envelope is live, as after a knob turn */
+            }
         }
     }
 }
@@ -394,6 +562,52 @@ static const char RIFF_DEFAULT[] =
     " 1 1 2 2 3 3 4 4 1 1 2 2 3 3 4 4"
     " 5r2 5r2 5 5 4r2 4r2 4 4 3 3 2 2 1^ . . .";
 
+/* D7 (R6-D, docs/plan-drafts/R6-D-DEBTS.md): a KIT turn answers by ear. The figure is about a
+ * second of backbeat, one hit at a time, 140 ms apart (each sound heard before the next; the first
+ * attempt fired three lanes at once, then all eight, and sounded like mush on the unit), played
+ * through eng_drum's slot path from the render. The UI leaves one word (aud_req) and the render
+ * owns the rest, so no half-written plan is ever read; a turn while the figure plays queues one
+ * replay at its end, so the face you settle on is the one you hear whole. No grid step is written
+ * and the recorder is not armed. */
+#define AUD_GAP 6175u                        /* 140 ms at 44.1 kHz */
+static const struct { uint32_t at; uint8_t lane, vel; } AUD_EV[] = {
+    {0u * AUD_GAP, DR_KICK,  120u}, {1u * AUD_GAP, DR_CHAT,  80u},
+    {2u * AUD_GAP, DR_SNARE, 112u}, {3u * AUD_GAP, DR_CHAT,  80u},
+    {4u * AUD_GAP, DR_KICK,  120u}, {5u * AUD_GAP, DR_CHAT,  80u},
+    {6u * AUD_GAP, DR_SNARE, 112u}, {7u * AUD_GAP, DR_CHAT,  80u},
+};
+#define AUD_LEN 50000u                       /* ~1.1 s: the last hat and the kick under it ring out */
+static volatile uint32_t aud_req;            /* the UI's one word: one more request each turn */
+static uint32_t aud_seen, aud_left, aud_next, aud_pending;   /* the render's own */
+static void audition_start(void)
+{
+    aud_seen = aud_req;
+    aud_left = AUD_LEN;
+    aud_next = 0;
+    aud_pending = 0;
+}
+static void audition_run(uint32_t n)
+{
+    if (aud_req != aud_seen) {               /* a turn asked */
+        if (!aud_left)
+            audition_start();               /* nothing playing: start now */
+        else
+            aud_pending = 1;                /* let this one finish; replay once, in the last face */
+    }
+    if (!aud_left)
+        return;
+    {
+        uint32_t played = AUD_LEN - aud_left;
+        while (aud_next < sizeof AUD_EV / sizeof AUD_EV[0] && AUD_EV[aud_next].at < played + n) {
+            eng_drum(AUD_EV[aud_next].lane, AUD_EV[aud_next].vel);
+            aud_next++;
+        }
+    }
+    aud_left = aud_left > n ? aud_left - n : 0u;
+    if (!aud_left && aud_pending)
+        audition_start();
+}
+
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     float f = 0.45f + 0.85f * (float)mp[0][3] / 11.0f;
@@ -402,6 +616,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         f = 1.0f;                          /* VOLUME: eleven is the pot's own word, and only below it does it trim */
     g = (uint32_t)((float)master_q12 * f);
     midi_in();
+    audition_run(n);                       /* D7: the KIT row's figure, if one is playing */
     if (seq_run)
         seq_walk(lr, n, g);                /* R5: the grid, rendered up to each edge */
     else
@@ -436,7 +651,11 @@ static void settings_defaults(void)
     set.patch = 0;                       /* R6: THE RIFF — the face the instrument came with */
     set.swing = 0;
     set.gate = 6;                        /* the feels, as the clock has always run them (D gives them rows) */
-    set.rsv = 0;                         /* the pad: always zero, and never read back */
+    set.lfo_amt[0] = 4;                   /* the LFO's default: the old DEPTH 4 on the filter, others still */
+    set.lfo_amt[1] = 0;
+    set.lfo_amt[2] = 0;
+    set.lfo_sel = 0;                     /* the LFO's selector: filter first */
+    set.bpm = 155;                       /* the clock (SPN6), as it has always booted */
     riff_parse(RIFF_DEFAULT, set.riff, 0, 0, 0);   /* an empty record carries the boot riff, so a
                                                     * unit with nothing saved shows the boot grid */
 }
@@ -448,7 +667,10 @@ static void settings_load(void)          /* the saved settings, or the defaults 
         || set.mode >= NMODES || set.tonic >= 12u || set.locked > 1u || set.mute > 1u
         || set.pinch > 1u || set.glove > 1u || set.page < 1u || set.page > NPAGE_RIFF
         || set.kit >= KIT_N || set.pat >= DRUMS_N
-        || set.patch >= NPATCH || set.swing > 11u || set.gate > 11u)   /* R6: SPN4's three new bytes */
+        || set.patch >= NPATCH_ALL || set.swing > 11u || set.gate > 11u    /* R6: SPN4's three new bytes */
+        || set.lfo_amt[0] > 11u || set.lfo_amt[1] > 11u || set.lfo_amt[2] > 11u
+        || set.lfo_sel > 2u                       /* SPN5's three amounts and the selector */
+        || set.bpm < 40u || set.bpm > 245u)       /* SPN6's clock */
         settings_defaults();
     /* the grid needs no gate: bytes the sixteenths cannot make of, seq_note_of clamps anyway
      * (degrees past the scale's last fold down to it, and nothing indexes off a step raw) */
@@ -458,6 +680,7 @@ void app_init(void)
 {
     int32_t i;
     settings_load();
+    bank_load();                         /* R6 slice B: the user bank before the patch that may live in it */
     eng_init();
     patch_load(set.patch);               /* R6: the patch worn comes first — every macro, the wave, the
                                           * filter, and its drum face... */
@@ -485,7 +708,6 @@ static struct {
     uint32_t hold_acted;                 /* bit per button: the hold did something (combustion fired,
                                           * a combo turned a knob) — its release swallows the tap */
     uint32_t hold_asked;                 /* bit per button: the hold's prompt went up (COMBUSTION?) */
-    uint32_t tap_t;                      /* R5 slice E: when TEMPO was last tapped (0: no run going) */
     int32_t turns[NE];                   /* detents since boot, per encoder */
     uint32_t turned_at[NE];              /* when each was last turned: it shows lit for a moment */
     uint32_t down_t[NKEYS];              /* R4 when each key fell: the palm mute's gate starts there */
@@ -496,6 +718,8 @@ static struct {
     uint8_t modal_hot;                   /* it has fired at eleven: only the pot coming back off the top rearms it */
     uint32_t splash_until;               /* R7 the Stonehenge splash holds the screen until this ms (0: gone) */
     uint8_t redraw;
+    uint8_t lfo_sub;                     /* the LFO page's half: 0 = 1/2 (RATE/DEPTH), 1 = 2/2 (SHAPE/DEST) */
+    uint8_t last_page, prev_page;         /* one step of history: the LFO/ENV walk returns where it came from */
 } ui;
 #define SPLASH_MS 2000u
 
@@ -768,25 +992,92 @@ static void settings_apply(void)
     seq_swung = set.swing;                 /* D2 (slice C): the feels ride the record too — the SPN4
                                             * bytes the patch grew have waited for this wiring */
     seq_gated = set.gate ? set.gate : 1u;  /* the clock's own floor: a closed gate chokes every step */
+    lfo_amt[0] = set.lfo_amt[0];           /* SPN5: the LFO's three amounts, SAVE's truth over the patch's */
+    lfo_amt[1] = set.lfo_amt[1];
+    lfo_amt[2] = set.lfo_amt[2];
+    lfo_dest = (uint8_t)clamp(set.lfo_sel, 0, 2);
+    mp[2][3] = (int8_t)lfo_dest;
+    lfo_apply();
+    bpm = set.bpm;                        /* SPN6: the clock, the record's truth over the patch's byte */
+    eng_tempo((float)bpm);
+    mp[4][0] = (int8_t)tempo_stop(bpm);    /* the page's TEMPO macro shows the stop the clock is near */
+}
+
+/* SAVE's settings half (the record): the live rows and grid into `set`, then the write. Slice B's
+ * SAVE TO row takes the button instead (save_to_slot), so the two never both fire. */
+static void settings_save(void)
+{
+    RIFF_COPY(set.riff, riff, sizeof riff);  /* slice D: the record takes what the hand left —
+                                              * the grid moves here, not with every strike */
+    set.pat = seq_pat;
+    set.kit = seq_kit_sel;
+    set.swing = (uint8_t)seq_swung;          /* D2 (slice C): and the feels come too */
+    set.gate = (uint8_t)seq_gated;
+    set.lfo_amt[0] = lfo_amt[0];             /* and the LFO's three amounts (SPN5) */
+    set.lfo_amt[1] = lfo_amt[1];
+    set.lfo_amt[2] = lfo_amt[2];
+    set.lfo_sel = lfo_dest;
+    set.bpm = (uint8_t)bpm;                  /* SPN6: and the clock */
+    if (plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0) {
+        set_dirty = 0;
+        app_say("SAVED", "");
+    } else {
+        app_say("SAVE", "FAILED");
+    }
 }
 
 /* R6: the full load — twenty macros, the wave, the filter mode, the kit and its pattern. The PATCH
  * row turns through it and the boot wears it; the record's own kit/pat come back over the top at
  * settings_apply (which runs after this at boot), so what the hand last saved is what power
- * restores — the patch is the starting face, the rows are live from there. */
+ * restores — the patch is the starting face, the rows are live from there. Slice B: n past the
+ * factory table is a user slot; an empty one (its CRC says nothing is there) loads the RIFF seed
+ * face but keeps its number worn, so the row still says where the walk is and SAVE TO can fill it. */
+/* "USER n" into t (n = 0..7 for USER 1..8): the bank's rows have no names of their own until saved */
+static char *user_name(char *t, int i)
+{
+    t[0] = 'U'; t[1] = 'S'; t[2] = 'E'; t[3] = 'R'; t[4] = ' ';
+    t[5] = (char)('1' + i);
+    t[6] = 0;
+    return t;
+}
+
+static const char *patch_name(int n)          /* the row's and the voice's name for patch n */
+{
+    static char empty[8];
+    if (n >= NPATCH && n < NPATCH_ALL) {
+        int i = n - NPATCH;
+        if (bank_slot_ok(i) && bank.slot[i].p.name[0])
+            return bank.slot[i].p.name;
+        return user_name(empty, i);
+    }
+    return SETLIST[n >= 0 && n < NPATCH ? n : 0].name;
+}
+
 static void patch_load(int n)
 {
     const patch_t *p;
-    int32_t pg, slot;
-    if (n < 0 || n >= NPATCH)
+    int32_t pg, slot, i;
+    if (n < 0 || n >= NPATCH_ALL)
         n = 0;
-    p = &SETLIST[n];
+    if (n < NPATCH)
+        p = &SETLIST[n];
+    else if (bank_slot_ok(n - NPATCH))
+        p = &bank.slot[n - NPATCH].p;
+    else
+        p = &SETLIST[0];
     set.patch = (uint8_t)n;
     for (pg = 0; pg < NPAGES; pg++)
         for (slot = 0; slot < 4; slot++)
-            mp[pg][slot] = (int8_t)p->mp[pg][slot];
-    set.wave = p->wave;
-    fmode = p->fmode;
+            mp[pg][slot] = (int8_t)clamp((int)p->mp[pg][slot], 0, 11);   /* a file's numbers are clamped */
+    lfo_dest = (uint8_t)clamp(lfo_dest_stop(mp[2][3]), 0, 2);
+    for (i = 0; i < 3; i++)
+        lfo_amt[i] = (uint8_t)clamp((int)p->lfo_amt[i], 0, 11);
+    if (!lfo_amt[0] && !lfo_amt[1] && !lfo_amt[2])
+        lfo_amt[lfo_dest] = (uint8_t)mp[2][1];   /* an old row: its one DEPTH becomes the selected amount */
+    mp[2][3] = (int8_t)lfo_dest;
+    mp[2][1] = (int8_t)lfo_amt[lfo_dest];
+    set.wave = p->wave < NWAVE ? p->wave : 0;
+    fmode = p->fmode < 3u ? p->fmode : 0;
     if (p->kit < KIT_N) {
         seq_kit_sel = p->kit;
         eng_kit(p->kit);
@@ -796,6 +1087,33 @@ static void patch_load(int n)
     patch_face();
 }
 
+/* R6 slice B: SAVE on the SAVE TO row writes the worn face into the chosen slot, then wears it. A
+ * patch save, not a settings save: the bank writes on the spot, and the record learns the number at
+ * the next SAVE (the dirty lamp says so). The name is the one the face came in with. */
+static void save_to_slot(void)
+{
+    patch_slot_t *s = &bank.slot[save_slot];
+    const char *nm = patch_name(set.patch);
+    char t[8];
+    int j = 0;
+    memset(s, 0, sizeof *s);
+    while (j < (int)sizeof s->p.name - 1 && nm[j])
+        s->p.name[j] = nm[j], j++;
+    memcpy(s->p.mp, mp, sizeof s->p.mp);
+    s->p.wave = set.wave;
+    s->p.fmode = fmode;
+    s->p.kit = seq_kit_sel;
+    s->p.pat = seq_pat;
+    memcpy(s->p.lfo_amt, lfo_amt, sizeof s->p.lfo_amt);
+    s->crc = bank_crc(&s->p, sizeof s->p);
+    if (plat_store_save(OBJ_PATCH, &bank, sizeof bank) == 0) {
+        patch_load(NPATCH + save_slot);
+        set_dirty = 1;
+        app_say("SAVED", user_name(t, save_slot));
+    } else
+        app_say("SAVE", "FAILED");
+}
+
 /* R5 slice E: the band's page — the band's own switches, now twelve deep (slice C): the screen's
  * colour, Bluetooth, the clock, the kit's two names, the patch worn, the three faces the grammar
  * displaced (wave, scale mode, filter — each the row-half of a combo's two homes), the two feels
@@ -803,10 +1121,10 @@ static void patch_load(int n)
  * it costs no new control). SELECT walks the rows, ALGO and K1..K4 turn the one under the cursor,
  * PRESET walks the patches, and on TEMPO, PLAY keeps time. Thirteen lines, eight to a screen: the
  * list windows under its cursor. */
-enum { SET_COLOUR, SET_BT, SET_TEMPO, SET_KIT, SET_DRUMS, SET_PATCH, SET_WAVE, SET_MODE,
+enum { SET_COLOUR, SET_BT, SET_TEMPO, SET_KIT, SET_DRUMS, SET_PATCH, SET_SAVE_TO, SET_WAVE, SET_MODE,
        SET_FILTER, SET_SWING, SET_GATE, SET_CLEAR, NSET };
 static const char *const SET_NAME[NSET] = {"COLOUR", "BLUETOOTH", "TEMPO", "KIT", "DRUMS", "PATCH",
-                                           "WAVE", "MODE", "FILTER", "SWING", "GATE", "CLEAR RIFF"};
+                                           "SAVE TO", "WAVE", "MODE", "FILTER", "SWING", "GATE", "CLEAR RIFF"};
 
 static const char *settings_value(char *t, int row)   /* what the row shows, on the screen and in the voice */
 {
@@ -825,7 +1143,9 @@ static const char *settings_value(char *t, int row)   /* what the row shows, on 
     case SET_DRUMS:
         return DRUMS_NAME[seq_pat < DRUMS_N ? seq_pat : 0];
     case SET_PATCH:
-        return SETLIST[set.patch < NPATCH ? set.patch : 0].name;
+        return patch_name(set.patch);
+    case SET_SAVE_TO:
+        return user_name(t, save_slot);
     case SET_WAVE:
         return WAVE_NAME[set.wave < NWAVE ? set.wave : 0u];
     case SET_MODE:
@@ -863,13 +1183,7 @@ static void settings_turn(int e)
         ble_toggle();
         break;
     case SET_TEMPO: {
-        int32_t b = (int32_t)bpm + e;
-        if (b < 40)
-            b = 40;
-        if (b > 240)
-            b = 240;
-        bpm = (uint32_t)b;
-        eng_tempo((float)bpm);
+        tempo_set((uint32_t)clamp((int32_t)bpm + e, 40, 245));
         int_text((int32_t)bpm, t);
         app_say("TEMPO", t);
         break; }
@@ -879,6 +1193,7 @@ static void settings_turn(int e)
             i += KIT_N;
         eng_kit(i);
         seq_kit_sel = (uint8_t)i;
+        aud_req++;                           /* D7: the row answers by ear (the figure from the render) */
         set_dirty = 1;                       /* the face rides in the record (slice D) */
         app_say("KIT", KIT_NAME[i]);
         break; }
@@ -890,13 +1205,21 @@ static void settings_turn(int e)
         set_dirty = 1;
         app_say("DRUMS", DRUMS_NAME[i]);
         break; }
-    case SET_PATCH: {                       /* R6: sixty-four stops, wrapping, each one the whole face */
-        int i = ((int)set.patch + e) % NPATCH;
+    case SET_PATCH: {                       /* R6: seventy-two stops now, wrapping, each one the whole face */
+        int i = ((int)set.patch + e) % NPATCH_ALL;
         if (i < 0)
-            i += NPATCH;
+            i += NPATCH_ALL;
         patch_load(i);
         set_dirty = 1;
-        app_say("PATCH", SETLIST[i].name);
+        cc_sweep();                         /* slice C: a patch load tells the controller all twenty */
+        app_say("PATCH", patch_name(i));
+        break; }
+    case SET_SAVE_TO: {                     /* slice B: the target only; the press (SAVE) does the write */
+        int i = ((int)save_slot + e) % NPATCH_SLOT;
+        if (i < 0)
+            i += NPATCH_SLOT;
+        save_slot = (uint8_t)i;
+        app_say("SAVE TO", user_name(t, save_slot));
         break; }
     case SET_WAVE: {                        /* the row's half of the wave's two homes: three faces,
                                               * cycling, exactly as held FX + PRESET does it */
@@ -950,24 +1273,6 @@ static void settings_turn(int e)
         app_say("CLEAR RIFF", "HOLD REC");   /* the row explains its own undo; held REC does the deed */
         break;
     }
-    ui.redraw = 1;
-}
-
-/* R5 slice E: on the TEMPO row, PLAY is not the needle — it is the hand keeping time.
- * Two taps set the beat between them; a gap of over 2.5 s starts the count again. */
-static void tempo_tap(void)
-{
-    uint32_t now = plat_ms(), gap = now - ui.tap_t;
-    char t[12];
-    if (ui.tap_t && gap < 2500u) {
-        if (gap < 250u)
-            gap = 250u;                      /* the double-tap's floor: 240 is the ceiling anyway */
-        bpm = 60000u / gap;
-        eng_tempo((float)bpm);
-    }
-    ui.tap_t = now;
-    int_text((int32_t)bpm, t);
-    app_say("TEMPO", t);
     ui.redraw = 1;
 }
 
@@ -1038,6 +1343,7 @@ static void seq_kit(void)
         return;
     for (i = 0; i < DR_N; i++) {
         uint32_t v = DRUM_V[i];
+        int gm;
         if (!(DRUM_L[seq_pat][i] >> b & 1u))
             continue;
         any = 1;
@@ -1046,6 +1352,10 @@ static void seq_kit(void)
         else if (i == DR_CHAT)
             v = (b & 1u) ? 64u : 90u;           /* a tap off the eighth, a strike on it */
         eng_drum((int)i, v);
+        gm = eng_drum_note((int)i);             /* slice C: and the kit goes out on channel 10, the
+                                                 * GM map's own numbers, so a DAW hears the grid */
+        if (gm >= 0 && v)
+            plat_midi_send(0x09u | 0x99u << 8 | (uint32_t)gm << 16 | v << 24, TO_USB | TO_BLE);
     }
     seq_beat += any;
 }
@@ -1314,6 +1624,7 @@ static void mutate(void)
         mp[0][3] = 7;
     for (pg = 0; pg < NPAGES; pg++)
         apply_page(pg);
+    cc_sweep();                            /* slice C: the fire's new face goes out too */
     ui.shake_until = plat_ms() + 250u;
     app_say("COMBUSTION", "");
 }
@@ -1364,26 +1675,19 @@ static void input(void)
         else if (k == B_REC)
             ui.rec_t = plat_ms();                /* slice E: the tap or the hold acts on release, below */
         else if (k == B_SAVE) {
-            RIFF_COPY(set.riff, riff, sizeof riff);  /* slice D: the record takes what the hand left —
-                                                      * the grid moves here, not with every strike */
-            set.pat = seq_pat;
-            set.kit = seq_kit_sel;
-            set.swing = (uint8_t)seq_swung;          /* D2 (slice C): and the feels come too */
-            set.gate = (uint8_t)seq_gated;
-            if (plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0) {
-                set_dirty = 0;
-                app_say("SAVED", "");
-            } else {
-                app_say("SAVE", "FAILED");
-            }
+            if (set.page == NPAGE_SET && ui.set_row == SET_SAVE_TO)
+                save_to_slot();                 /* slice B: the row states the target, the press writes it */
+            else
+                settings_save();
         } else if (k == B_SEL || k == B_HOME || k == B_FX || k == B_SEQ) {
             ui.hold_t[k] = plat_ms();            /* UI slice B: these four act on release (below) —
                                                   * held, each does one more thing; a hold that acted
                                                   * swallows its tap. REC's rule, generalized */
-        } else if (k == B_ENV) {                   /* the envelope screen, on the press like GLO/EDIT */
-            set.page = 4;
+        } else if (k == B_ENV) {                   /* the envelope screen, a toggle now: press in, press out */
+            set.page = set.page == 4 ? (ui.prev_page ? ui.prev_page : 1u) : 4u;
+            ui.lfo_sub = 0;
             set_dirty = 1;
-            app_say("PAGE", PAGE_NAME[3]);
+            app_say("PAGE", PAGE_NAME[set.page - 1]);
         } else if (k == B_ARP) {
             set.pinch ^= 1u;
             set_dirty = 1;
@@ -1399,18 +1703,21 @@ static void input(void)
             set.page = (uint8_t)(set.page >= NPAGES ? 1 : set.page + 1);
             set_dirty = 1;
             app_say("PAGE", PAGE_NAME[set.page - 1]);
-        } else if (k == B_LFO) {                  /* its name points at the oscillator page now;
-                                                  * combustion waits in held SEL */
-            set.page = 3;
+        } else if (k == B_LFO) {                  /* the LFO walks its two pages and back out: 1/2, 2/2,
+                                                  * where you came from (combustion waits in held SEL) */
+            if (set.page != 3) {
+                ui.lfo_sub = 0;
+                set.page = 3;
+            } else if (!ui.lfo_sub) {
+                ui.lfo_sub = 1;
+            } else {
+                set.page = ui.prev_page ? ui.prev_page : 1u;
+                ui.lfo_sub = 0;
+            }
             set_dirty = 1;
-            app_say("PAGE", PAGE_NAME[2]);
+            app_say("PAGE", PAGE_NAME[set.page - 1]);
         } else if (k == B_PLAY) {
-            if (set.page == NPAGE_SET && ui.set_row == SET_TEMPO)
-                tempo_tap();                 /* slice E: on that row, PLAY keeps time; elsewhere it's the needle */
-            else
-                seq_toggle();                /* R5: the needle down, the needle up */
-        } else {
-            app_say("BUTTON", BTN_NAME[k]);
+            seq_toggle();                /* R5: the needle down, the needle up */
         }
     }
     if (ui.rec_t) {                          /* R5 slice E: held a second, REC clears the bar first — the whole
@@ -1552,12 +1859,13 @@ static void input(void)
                                            * wrapping, each one the whole face (macros, wave, filter, the
                                            * drum pair). The same number the PATCH row wears and the record
                                            * keeps; the wave toggle this knob used to do rides held FX now */
-            int i = ((int)set.patch + e) % NPATCH;
+            int i = ((int)set.patch + e) % NPATCH_ALL;
             if (i < 0)
-                i += NPATCH;
+                i += NPATCH_ALL;
             patch_load(i);
             set_dirty = 1;
-            app_say("PATCH", SETLIST[i].name);
+            cc_sweep();                     /* slice C: the whole face goes out, paced */
+            app_say("PATCH", patch_name(i));
         } else if (set.page == NPAGE_RIFF && k == EN_SELECT) {   /* slice A: on the sequencer's own screen
                                            * SELECT walks the pattern — the live name here (D7's lesson: the
                                            * kit's face is silent without a pattern, so the groove keeps the
@@ -1577,24 +1885,26 @@ static void input(void)
             /* UI slice A: THE RIFF page wears page 5's four — TEMPO, CHORUS, DELAY, REVERB: the
              * sequencer's own family, the same slots, so the two screens always agree */
             int32_t pg = set.page == NPAGE_RIFF ? NPAGES - 1 : (int32_t)set.page - 1, slot = (int32_t)k - EN_K1;
-            mp[pg][slot] = (int8_t)clamp(mp[pg][slot] + e, 0, 11);
-            apply_macro(pg, slot);
-            if (pg == 3)
-                eng_env_refresh();        /* the envelope is live: a held note hears the turn */
-            int_text(mp[pg][slot], t);
-            if (pg == 2 && slot == 2) {        /* LFO SHAPE: the stop has a name, not just a number */
-                int s = (int)((float)mp[pg][slot] * 4.0f / 11.0f + 0.5f);
-                app_say("SHAPE", LSHAPE_NAME[clamp(s, 0, 4)]);
-            } else if (pg == 2 && slot == 3) { /* LFO DEST: same, so the destination is never a guess */
-                int d = (int)((float)mp[pg][slot] * 2.0f / 11.0f + 0.5f);
-                app_say("DEST", LDEST_NAME[clamp(d, 0, 2)]);
-            } else
-                app_say(MAC_NAME[pg][slot], t);
-            if (mp[pg][slot] >= 11)
-                ui.shake_until = plat_ms() + 160u;   /* ONE LOUDER: the screen admits it */
-        } else {
-            int_text(ui.turns[k], t);
-            app_say(ENC_NAME[k], t);
+            if (pg == 2 && (slot & 1) != (int32_t)ui.lfo_sub) {
+                /* the LFO's other half is not on screen: its knobs wait for their page */
+            } else {
+                mp[pg][slot] = pg == 2 && slot == 3
+                    ? (int8_t)clamp(mp[pg][slot] + e, 0, 2)     /* DEST: three stops, not a dial */
+                    : (int8_t)clamp(mp[pg][slot] + e, 0, 11);
+                apply_macro(pg, slot);
+                if (pg == 3)
+                    eng_env_refresh();    /* the envelope is live: a held note hears the turn */
+                cc_push(CC_MACRO + (int)pg * 4 + (int)slot, (int)cc_value(mp[pg][slot]));   /* slice C: the controller hears the turn */
+                int_text(mp[pg][slot], t);
+                if (pg == 2 && slot == 2)      /* LFO SHAPE: the stop has a name, not just a number */
+                    app_say("SHAPE", LSHAPE_NAME[lfo_shape_stop(mp[pg][slot])]);
+                else if (pg == 2 && slot == 3) /* LFO DEST: three stops, named */
+                    app_say("DEST", LDEST_NAME[clamp(mp[pg][slot], 0, 2)]);
+                else
+                    app_say(MAC_NAME[pg][slot], t);
+                if (mp[pg][slot] >= 11 && !(pg == 2 && (slot == 2 || slot == 3)))
+                    ui.shake_until = plat_ms() + 160u;   /* ONE LOUDER: the screen admits it (a switch has no louder) */
+            }
         }
     }
     /* D1 (slice C): the scan is the BLUETOOTH row's own. Leave the row, leave the page — the frame
@@ -1602,6 +1912,13 @@ static void input(void)
      * (btdev keeps its own link; only the scanning is the row's). */
     if (ui.looking && (set.page != NPAGE_SET || ui.set_row != SET_BT))
         ui.looking = 0;
+    if (set.page != ui.last_page) {          /* one step of history: LFO/ENV's walk returns where it came from */
+        if (ui.last_page)
+            ui.prev_page = ui.last_page;
+        ui.last_page = set.page;
+    }
+    if (set.page != 3)
+        ui.lfo_sub = 0;                     /* the LFO's half belongs to the LFO page alone */
     if (keys != ui.keys || btn != ui.btn)
         ui.redraw = 1;
     if (btn >> B_EDIT & 1u) {                /* EDIT held: the load meter ticks over (the gate PLAN.md owes) */
@@ -1740,18 +2057,42 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         }
         return 1;
     }
-    if (!strcmp(cmd, "patch")) {                     /* R6: a Setlist row, loaded whole (the row's own turn) */
+    if (!strcmp(cmd, "patch")) {                     /* R6: a Setlist row, loaded whole (the row's own turn);
+                                                      * slice B: the user slots are rows too */
         int n = atoi(host_arg());
-        if (n >= 0 && n < NPATCH) {
+        if (n >= 0 && n < NPATCH_ALL) {
             patch_load(n);
             set_dirty = 1;                           /* the number rides the record at SAVE (slice A) */
         }
         return 1;
     }
-    if (!strcmp(cmd, "oldrec")) {                    /* R6: forge the old SPN3 record — 144 bytes, old magic —
-                                                     * so the boot's size/magic gate is proven, not asserted */
-        uint8_t buf[144];
-        uint32_t old = 0x53504E33u;                  /* "SPN3", the R5 slice D record as the flash knew it */
+    if (!strcmp(cmd, "bank_bad")) {                  /* slice B: corrupt a saved slot's bytes, its CRC left
+                                                      * as it was — the torn/empty slot the loader must refuse */
+        int i = atoi(host_arg());
+        if (i >= 0 && i < NPATCH_SLOT && bank_slot_ok(i)) {
+            bank.slot[i].p.name[0] ^= 0x01;
+            plat_store_save(OBJ_PATCH, &bank, sizeof bank);
+        }
+        return 1;
+    }
+    if (!strcmp(cmd, "bank_file")) {                 /* slice B: the computer wrote the bank file (the platform's
+                                                      * part is tested in the template's companion test; this is
+                                                      * the app's handler, app_file_changed, and its reload) */
+        patch_bank_t b;
+        memset(&b, 0, sizeof b);
+        b.magic = BANK_MAGIC;
+        b.n = NPATCH_SLOT;
+        b.slot[0].p = SETLIST[1];                    /* BIG BOTTOM: a face the tests can recognise */
+        b.slot[0].crc = bank_crc(&b.slot[0].p, sizeof b.slot[0].p);
+        plat_store_save(OBJ_PATCH, &b, sizeof b);
+        app_file_changed(OBJ_PATCH);
+        return 1;
+    }
+    if (!strcmp(cmd, "oldrec")) {                    /* the old SPN5 record (2026-12-20: the clock's byte):
+                                                      * same 152 bytes, old magic, so the boot's magic gate
+                                                      * is proven, not asserted */
+        uint8_t buf[sizeof set];
+        uint32_t old = 0x53504E35u;                  /* "SPN5", the record before the clock's byte */
         memcpy(buf, &set, sizeof buf);
         memcpy(buf, &old, 4);
         plat_store_save(OBJ_SETTINGS, buf, sizeof buf);
@@ -1814,8 +2155,7 @@ void app_host_reboot(void)
     rec_last_s = -1;
     rec_last_e = 0;
     rec_instep = 0;
-    ui.set_row = 0;                      /* slice E: the page's cursor, and a half-kept beat, are RAM's too */
-    ui.tap_t = 0;
+    ui.set_row = 0;                      /* slice E: the page's cursor is RAM's too */
     ui.rec_t = 0;
     for (i = 0; i < NB; i++)             /* slice B: a thumb that died with the power owes no release */
         ui.hold_t[i] = 0;
@@ -1824,6 +2164,9 @@ void app_host_reboot(void)
     ui.looking = 0;
     seq_pat = DRUMS_NONE;                  /* zeroed RAM: no pattern, the ANALOG face */
     eng_kit(KIT_ANALOG);
+    bank_clear();                         /* slice B: the bank's RAM mirror dies with power; the flash copy
+                                           * (if the test saved one) is what the boot reads back */
+    save_slot = 0;
 }
 #endif
 #endif
@@ -1952,6 +2295,185 @@ static void riff_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint1
 /* the keys band retired with R6: no key_cell, no mirror of the keyboard — the header's note and the
  * reader are the trace of what the hand holds. key_cell lives on nowhere; the cells lived nowhere else. */
 
+/* ------------------------------------------------- the LFO and ENV page graphics --- */
+/* the shape as the engine sees it (-1..1): stop 0..4, p any phase (wrapped) */
+static float lfo_shape_at(int stop, float p)
+{
+    p -= (float)(int32_t)p;
+    switch (stop) {
+    case 0: {                                  /* sine-ish: the two parabola halves */
+        float x = p < 0.5f ? p * 2.0f : (p - 0.5f) * 2.0f;
+        float s = 4.0f * x * (1.0f - x);
+        return p < 0.5f ? s : -s;
+    }
+    case 1:                                    /* triangle */
+        return 1.0f - 4.0f * (p < 0.5f ? 0.5f - p : p - 0.5f);
+    case 2:
+        return 2.0f * p - 1.0f;                 /* saw */
+    case 3:
+        return p < 0.5f ? 1.0f : -1.0f;         /* square */
+    default: {                                 /* S&H: a step an eighth, deterministic */
+        int32_t i = (int32_t)(p * 8.0f);
+        return (float)((i * 7 + 3) % 11) / 5.0f - 1.0f;
+    }
+    }
+}
+
+/* the preview: `cycles` of the shape at the depth, a solid column where the value jumps */
+static void lfo_preview(int32_t x, int32_t y, int32_t w, int32_t h, int32_t amp, float cycles,
+                        int stop, uint16_t ink, uint16_t dim)
+{
+    int32_t i, mid = y + h / 2, py = mid;
+    cv_rect(x, mid, w, 1, dim);                 /* the zero line */
+    for (i = 0; i < w; i++) {
+        float p = (float)i / (float)w * cycles;
+        float v = lfo_shape_at(stop, p - (float)(int32_t)p);
+        int32_t yy = mid - (int32_t)(v * (float)amp), a = yy < py ? yy : py, b = yy < py ? py : yy;
+        cv_rect(x + i, a, 1, b - a + 2, ink);   /* the jump between columns stays unbroken */
+        py = yy;
+    }
+}
+
+/* the three LFO destinations, 16 x 16 in ASCII ink, drawn at 2x: a gas mask, an ear with its
+ * spike, a speaker cab. Authored here because Aseprite was not attached; the shape is the point. */
+#define ICON_N 16
+static const char *const LFO_ICON[3][ICON_N] = {
+    {   /* FILTER: the gas mask (art/lfo-icons.aseprite, cell 1) */
+        "................",
+        "................",
+        "...##########...",
+        "..#..........#..",
+        "..#.##....##.#..",
+        "..#.##....##.#..",
+        "..#..........#..",
+        "..#....##....#..",
+        "..#...####...#..",
+        "...#..####..#...",
+        "...#..####..#...",
+        "....########....",
+        ".....######.....",
+        ".....#....#.....",
+        ".....######.....",
+        "................",
+    },
+    {   /* PITCH: the ear and its spike (cell 2) */
+        "................",
+        "................",
+        "....######......",
+        "...########.....",
+        "..####..####....",
+        "..###....###.##.",
+        "..##..##..##.##.",
+        "..##.####.###...",
+        "..##.#..#.##....",
+        "..###.##.###....",
+        "...##....##.....",
+        "....######......",
+        ".....####.......",
+        "................",
+        "................",
+        "................",
+    },
+    {   /* AMP: the speaker cab (cell 3) */
+        "................",
+        "................",
+        "..############..",
+        "..#..........#..",
+        "..#..######..#..",
+        "..#.#......#.#..",
+        "..#.#.####.#.#..",
+        "..#.#.#..#.#.#..",
+        "..#.#.#..#.#.#..",
+        "..#.#.####.#.#..",
+        "..#.#......#.#..",
+        "..#..######..#..",
+        "..#..........#..",
+        "..############..",
+        "................",
+        "................",
+    },
+};
+
+static void icon_draw(int32_t x, int32_t y, int which, int32_t s, uint16_t ink)
+{
+    int32_t r, c;
+    for (r = 0; r < ICON_N; r++)
+        for (c = 0; c < ICON_N && LFO_ICON[which][r][c]; c++)
+            if (LFO_ICON[which][r][c] == '#')
+                cv_rect(x + c * s, y + r * s, s, s, ink);
+}
+
+/* the LFO page in its two halves: 1/2 RATE + SHAPE over the wave, 2/2 AMOUNT + the three
+ * destination cells (the selected one framed, each with its own meter) */
+static void lfo_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16_t hi, uint16_t red)
+{
+    char t[8];
+    int32_t i, b, x, y, p;
+    if (!ui.lfo_sub) {
+        p = mp[2][0];                          /* K1 RATE */
+        y = 8 + dy;
+        cv_text(6 + dx, y, &FONT_XS, "K1 RATE", dim);
+        cv_rect(6 + dx, y + 14, 120, 12, dim);
+        if (p > 0)
+            cv_rect(6 + dx, y + 14, (120 * p + 5) / 11, 12, p >= 11 ? red : hi);
+        int_text(p, t);
+        cv_text(130 - text_w(&FONT_XS, t) + dx, y + 2, &FONT_XS, t, p >= 11 ? red : fg);
+        i = lfo_shape_stop(mp[2][2]);           /* K3 SHAPE: its label over the wave, no bar */
+        x = 6;
+        cv_text(x + dx, 68 + dy, &FONT_XS, "SHAPE", dim);
+        x += text_w(&FONT_XS, "SHAPE") + 5;
+        cv_text(x + dx, 68 + dy, &FONT_XS, "K3", hi);
+        x += text_w(&FONT_XS, "K3") + 5;
+        cv_text(x + dx, 68 + dy, &FONT_XS, LSHAPE_NAME[i], fg);
+        lfo_preview(6 + dx, 88 + dy, 164, 96, 36, 1.0f + (float)(mp[2][0] / 4), i, hi, dim);
+    } else {
+        p = mp[2][1];                          /* K2 AMOUNT: the selected destination's */
+        y = 8 + dy;
+        cv_text(6 + dx, y, &FONT_XS, "K2 AMOUNT", dim);
+        cv_rect(6 + dx, y + 14, 120, 12, dim);
+        if (p > 0)
+            cv_rect(6 + dx, y + 14, (120 * p + 5) / 11, 12, p >= 11 ? red : hi);
+        int_text(p, t);
+        cv_text(130 - text_w(&FONT_XS, t) + dx, y + 2, &FONT_XS, t, p >= 11 ? red : fg);
+        cv_text(6 + dx, 48 + dy, &FONT_XS, "K4 DEST", dim);
+        for (i = 0; i < 3; i++) {               /* the three destinations, all live, one edited */
+            int sel = i == (int32_t)lfo_dest;
+            x = 6 + i * 56 + dx;
+            if (sel) {                         /* the frame is the selector's ink */
+                cv_line(x, 64 + dy, x + 51, 64 + dy, hi);
+                cv_line(x, 142 + dy, x + 51, 142 + dy, hi);
+                cv_line(x, 64 + dy, x, 142 + dy, hi);
+                cv_line(x + 51, 64 + dy, x + 51, 142 + dy, hi);
+            }
+            icon_draw(x + 10, 70 + dy, i, 2, sel ? hi : dim);
+            cv_text(x + (52 - text_w(&FONT_XS, LDEST_NAME[i])) / 2, 108 + dy, &FONT_XS,
+                    LDEST_NAME[i], sel ? hi : dim);
+            for (b = 0; b < 11; b++)            /* its amount, a small meter */
+                cv_rect(x + 5 + b * 4, 126 + dy, 3, 6, b < lfo_amt[i] ? (sel ? hi : fg) : dim);
+        }
+    }
+}
+
+/* ENV: four frames in our ink, a block meter each: the stock layout, drawn Spinal Synth */
+static void env_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16_t hi, uint16_t red)
+{
+    int32_t i, b;
+    char t[8];
+    for (i = 0; i < 4; i++) {
+        int32_t x = 6 + (i & 1) * 84 + dx, y = 8 + (i >> 1) * 94 + dy;
+        int32_t p = mp[3][i];
+        cv_line(x, y, x + 79, y, dim);          /* the frame */
+        cv_line(x, y + 85, x + 79, y + 85, dim);
+        cv_line(x, y, x, y + 85, dim);
+        cv_line(x + 79, y, x + 79, y + 85, dim);
+        cv_text(x + 5, y + 5, &FONT_XS, MAC_NAME[3][i], fg);
+        int_text(p, t);
+        cv_text(x + 74 - text_w(&FONT_XS, t), y + 5, &FONT_XS, t, p >= 11 ? red : dim);
+        for (b = 0; b < 12; b++)                /* the meter: twelve blocks, six over six */
+            cv_rect(x + 7 + (b % 6) * 11, y + 34 + (b / 6) * 20, 9, 14, b < p ? hi : dim);
+    }
+}
+
 static void draw(void)
 {
     char t[24];
@@ -2000,6 +2522,14 @@ static void draw(void)
             cv_text(6 + dx, 4 + dy, &FONT_B, "ONE LOUDER", fg);      /* the caption; the meter keeps the red */
         } else {
             cv_text(6 + dx, 4 + dy, &FONT_XS, PAGE_NAME[set.page - 1], dim);
+            if (set.page == 3) {                /* the LFO's half, where the stock panel puts it: by the mode's name */
+                char sub[4];
+                sub[0] = (char)('1' + ui.lfo_sub);
+                sub[1] = '/';
+                sub[2] = '2';
+                sub[3] = 0;
+                cv_text(6 + dx + text_w(&FONT_XS, PAGE_NAME[2]) + 6, 4 + dy, &FONT_XS, sub, dim);
+            }
             cv_text(6 + dx, 13 + dy, &FONT_XS, WAVE_NAME[set.wave], dim);
         }
         if (note >= 0) {
@@ -2046,14 +2576,20 @@ static void draw(void)
     } else if (set.page == NPAGE_RIFF) {                   /* UI slice A: the lens grown up — page 7 */
         riff_screen(dx, dy, fg, dim, hi);
     } else {
-        for (i = 0; i < 4u; i++) {
-            int32_t y = 8 + (int32_t)i * 42 + dy, p = mp[set.page - 1][i];   /* forty-two apart now: the band grew */
-            cv_text(6 + dx, y, &FONT_XS, MAC_NAME[set.page - 1][i], dim);
-            cv_rect(6 + dx, y + 14, 120, 12, dim);
-            if (p > 0)
-                cv_rect(6 + dx, y + 14, (120 * p + 5) / 11, 12, p >= 11 ? red : hi);
-            int_text(p, t);
-            cv_text(130 - text_w(&FONT_XS, t) + dx, y + 2, &FONT_XS, t, p >= 11 ? red : fg);
+        if (set.page == 4) {                                /* ENV: the stock's four frames, our ink */
+            env_screen(dx, dy, fg, dim, hi, red);
+        } else if (set.page == 3) {                         /* LFO: its two halves, our ink */
+            lfo_screen(dx, dy, fg, dim, hi, red);
+        } else {
+            for (i = 0; i < 4u; i++) {
+                int32_t y = 8 + (int32_t)i * 42 + dy, p = mp[set.page - 1][i];   /* forty-two apart: the band grew */
+                cv_text(6 + dx, y, &FONT_XS, MAC_NAME[set.page - 1][i], dim);
+                cv_rect(6 + dx, y + 14, 120, 12, dim);
+                if (p > 0)
+                    cv_rect(6 + dx, y + 14, (120 * p + 5) / 11, 12, p >= 11 ? red : hi);
+                int_text(p, t);
+                cv_text(130 - text_w(&FONT_XS, t) + dx, y + 2, &FONT_XS, t, p >= 11 ? red : fg);
+            }
         }
         /* the candle: the house meter, stood on the band's new foot — ten stones of wax with their
          * scale, and the flame above the nine */
@@ -2190,6 +2726,7 @@ void app_frame(void)
         ui.redraw = 1;
     }
     input();
+    cc_service();                          /* slice C: the CC ring drains here, two a frame */
     /* R4 eleven: the pot crossing past ten brings the stones down, once. Only backing the pot off
      * the top rearms them, so riding eleven shakes the dust rather than replaying the gag. */
     {
@@ -2274,13 +2811,19 @@ void app_frame(void)
 /* the computer's side (fm1.toml companion = true: docs/COMPANION.md): the saved settings are a file a page can
  * download and send back (app.h APP_FILE_OBJS); the platform checks a file whole before it saves it */
 int app_file_busy(void) { return 0; }   /* (nothing plays on its own here: a file may come at any time) */
-void app_file_changed(uint32_t obj)      /* the computer replaced the settings: use them */
+void app_file_changed(uint32_t obj)      /* the computer replaced a file: use it */
 {
-    if (obj != OBJ_SETTINGS)
+    if (obj == OBJ_SETTINGS) {
+        settings_load();
+        settings_apply();                /* slice D: the sent record is the instrument now, grid and all */
+        set_dirty = 0;
+    } else if (obj == OBJ_PATCH) {        /* slice B: the user bank, names included (the panel has no keys) */
+        bank_load();
+        if (set.patch >= NPATCH)
+            patch_load(set.patch);       /* the worn slot may be the one the computer just rewrote */
+    } else {
         return;
-    settings_load();
-    settings_apply();                    /* slice D: the sent record is the instrument now, grid and all */
-    set_dirty = 0;
+    }
     ui.redraw = 1;
 }
 

@@ -273,9 +273,10 @@ void eng_init(void)
     par[P_E2] = 0.3f;
     par[P_FMODE] = 0.0f;                /* the ladder */
     par[P_LRATE] = 1.0f / 11.0f;        /* the half-note sweep: the old wah-on-the-beat feel */
-    par[P_LDEPTH] = 0.0f;
+    par[P_LFAMT] = 0.0f;                /* every destination starts still */
+    par[P_LPAMT] = 0.0f;
+    par[P_LAAMT] = 0.0f;
     par[P_LSHAPE] = 0.0f;               /* sine */
-    par[P_LDEST] = 0.0f;                /* filter */
     par[P_ATT] = 0.0f;                  /* the old snap: a 1 ms attack */
     par[P_DEC] = 3.0f / 11.0f;          /* a short decay */
     par[P_SUS] = 9.0f / 11.0f;          /* and the old 0.9 hold */
@@ -350,14 +351,18 @@ void eng_drum(int which, uint32_t vel)
 
 /* the GM percussion map, R5: 36 38 39 45 42 46 51 49 — the notes a pad sends, the notes R8's
  * MIDI out will. Unmapped notes are nobody's drum. */
+static const uint8_t gm_note[DR_N] = {36u, 38u, 39u, 45u, 42u, 46u, 51u, 49u};
 int eng_drum_gm(uint32_t note)
 {
-    static const uint8_t gm_note[DR_N] = {36u, 38u, 39u, 45u, 42u, 46u, 51u, 49u};
     int i;
     for (i = 0; i < DR_N; i++)
         if (gm_note[i] == (uint8_t)(note & 127u))
             return i;
     return -1;
+}
+int eng_drum_note(int lane)                     /* the map the other way: the note a lane sends */
+{
+    return lane >= 0 && lane < DR_N ? gm_note[lane] : -1;
 }
 
 void eng_kit(int which) { if (which >= 0 && which < KIT_N) kit_now = (uint8_t)which; }
@@ -718,8 +723,8 @@ PLAT_RAM_CODE void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     int32_t vi;
     float pp[NP];
     float gain = (float)master_q12 / 4096.0f * 8300000.0f;
-    float glide, e1a, lhz, linc, ldep, lfov, cutlfo, vib_c, vib_k, trem, dec_k, rel_k;
-    int lrate_i, lsh, ldst;
+    float glide, e1a, lhz, linc, lfamt, lpamt, laamt, lfov, cutlfo, vib_c, vib_k, trem, dec_k, rel_k;
+    int lrate_i, lsh;
     float vol11 = (float)master_q12 * (11.0f / 4096.0f);      /* the house scale: the pot at its end is 11 */
     float boost = fm_clampf(vol11 - 10.0f, 0.0f, 1.0f);       /* 10 to 11: one louder */
     uint32_t dtap = (uint32_t)fm_clampf(30.0f * SR / fm_maxf(bpm_now, 1.0f), 40.0f, (float)(DLN - 8));
@@ -728,25 +733,26 @@ PLAT_RAM_CODE void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         pp[vi] = par[vi];
     /* R5 the stage skips: a dial at zero shuts its stage's READS off the bus — the six-voice cost
      * measured dead to the clock and to code placement, which is the arena's 139 KB of rings
-     * cycling a 32 KB data cache, not maths. The chorus and the delay keep WRITING while shut: a
-     * dial coming up mid-song finds the room already listening (live history, first echo honest)
-     * instead of reading stale audio. The stones idle fully — they wake through one 45 ms pass of
-     * their own damping, which is what a huge room does when you finally talk to it. */
+     * cycling a 32 KB data cache, not maths. R6-D (D4) shut the WRITES too: a shut stage touches
+     * no ring at all, so a dry patch pays nothing for the room. The rings were zeroed by the
+     * gate's flush and stay so while shut; a dial opened later fills them with new audio and its
+     * wet swells in over one ring, never an echo from before the shut. The stones idle fully. */
     chor_on = pp[P_CHOR] > 0.0f; del_on = pp[P_DEL] > 0.0f; rev_on = pp[P_REV] > 0.0f;
     glide = 4.5e-3f - pp[P_GLIDE] * 4.1e-3f;          /* the per-sample approach: ~36 ms .. ~490 ms */
     e1a = 4.0e-5f;                                    /* env 2's decay: ~300 ms to the floor */
     /* page 3's one LFO: every stop lives in a 0..1 param, recovered here once a block */
     lrate_i = (int)(pp[P_LRATE] * 11.0f + 0.5f);      /* the dial, 0..11 */
     lsh = (int)(pp[P_LSHAPE] * 4.0f + 0.5f);          /* five shapes */
-    ldst = (int)(pp[P_LDEST] * 2.0f + 0.5f);          /* filter / pitch / amp */
-    ldep = pp[P_LDEPTH];
+    lfamt = pp[P_LFAMT];                             /* one amount per destination, all live at once */
+    lpamt = pp[P_LPAMT];
+    laamt = pp[P_LAAMT];
     if (lrate_i <= 0)      lhz = bpm_now / 240.0f;        /* whole bar */
     else if (lrate_i == 1) lhz = bpm_now / 120.0f;        /* half note — the old wah sweep */
     else if (lrate_i == 2) lhz = bpm_now / 60.0f;         /* beat */
     else if (lrate_i == 3) lhz = bpm_now / 30.0f;         /* eighth */
     else                   lhz = 2.0f * fm_powf(200.0f, (float)(lrate_i - 4) / 7.0f);  /* 2 .. 400 Hz */
     linc = lhz / SR;
-    vib_c = ldep * 100.0f;                            /* pitch depth, in cents */
+    vib_c = lpamt * 100.0f;                           /* pitch depth, in cents */
     /* page 4's amp ADSR, as per-sample approaches; sustain is read live below */
     dec_k = 1.0f / (0.005f * fm_powf(600.0f, pp[P_DEC]) * SR);
     rel_k = 1.0f / (0.005f * fm_powf(120.0f, pp[P_REL]) * SR);   /* 5 ms .. 600 ms: long, but a voice still frees */
@@ -765,9 +771,9 @@ PLAT_RAM_CODE void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         else if (lsh == 1) lfov = 1.0f - 4.0f * fm_fabsf(lph - 0.5f);
         else if (lsh == 2) lfov = 2.0f * lph - 1.0f;
         else               lfov = lph < 0.5f ? 1.0f : -1.0f;
-        cutlfo = ldst == 0 ? ldep * 3.0f * lfov : 0.0f;             /* the filter's share */
-        vib_k = (ldst == 1 && ldep > 0.0f) ? fm_exp2f(lfov * vib_c / 1200.0f) : 1.0f;  /* the pitch's */
-        trem  = ldst == 2 ? 1.0f - ldep * 0.5f * (1.0f - lfov) : 1.0f;  /* the amp's, post-mix */
+        cutlfo = lfamt * 3.0f * lfov;                              /* the filter's share */
+        vib_k = lpamt > 0.0f ? fm_exp2f(lfov * vib_c / 1200.0f) : 1.0f;   /* the pitch's */
+        trem  = 1.0f - laamt * 0.5f * (1.0f - lfov);               /* the amp's, per voice */
         for (vi = 0; vi < NK; vi++) {
             voice_t *v = &vs[vi];
             float dt, x;
@@ -825,21 +831,20 @@ PLAT_RAM_CODE void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             if (v->ps >= 1.0f)
                 v->ps -= 1.0f;
             x = voice_stack(v, voice_sample(v, pp), pp, cutlfo);
-            mix += x * v->env * STRIKE_LVL;   /* one level a tap: velocity never scales the note */
+            x *= v->env * STRIKE_LVL;      /* one level a tap: velocity never scales the note */
             if (v->pinch) {                /* R4 the pinch: the third partial, its own quick life, over the stack */
                 v->penv -= v->penv * 5.0e-4f + 3.0e-6f;
                 if (v->penv < 1.0f / 4096.0f)
                     v->pinch = 0;
                 else
-                    mix += fm_sin_turns(3.0f * v->p1) * v->penv * v->env * 0.45f;
+                    x += fm_sin_turns(3.0f * v->p1) * v->penv * v->env * 0.45f;
             }
+            mix += x * trem;              /* the LFO's AMP destination: per voice, like filter and pitch */
         }
         mix += drum_sample();             /* R5 the kit: it rides the stack into the arena, one room */
         mixbuf[i] = mix;                  /* R5: the stack waits while the gate decides */
         if (mix != 0.0f)
-            live = 1;                     /* before the tremolo: a silent LFO edge is not an idle bus */
-        if (trem != 1.0f)                 /* the LFO's AMP destination: one global post-mix multiply */
-            mixbuf[i] = mix * trem;
+            live = 1;
     }
     if (live)
         arena_tail = ARENA_FLUSH;                         /* the room has 2.5 s since the last signal */
@@ -854,9 +859,12 @@ PLAT_RAM_CODE void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             float dry = mix * 0.28f, cl, cr, ld, rd, rx, apx, rl, rr, L, R;
             uint32_t tp, s1, s2, s3;
             float m1, m2, apb;
-            /* STEREO CHORUS: the ensemble — three swept taps of one ring, the outer pairs to the ears */
-            ch_ring[ch_p & (CHN - 1)] = dry;            /* the history keeps writing even while shut */
+            /* STEREO CHORUS: the ensemble — three swept taps of one ring, the outer pairs to the ears.
+             * Shut, the ring is left alone: no write, no pointer. The gate's flush zeroed it, so the
+             * first thing a dial opened later reads back is new audio (the wet swells in over one
+             * ring) and never an echo from before the shut. */
             if (chor_on) {
+                ch_ring[ch_p & (CHN - 1)] = dry;
                 if (!ch_t) {                            /* R5: the 0.9 Hz ensemble, aimed at control rate */
                     ch_t = 16;
                     ch_lfo += 0.9f * 16.0f / SR;
@@ -877,10 +885,12 @@ PLAT_RAM_CODE void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     cl = (a + b) * 0.34f;
                     cr = (b + c) * 0.34f;
                 }
+                ch_p++;
             } else
                 cl = cr = 0.0f;
-            ch_p++;
-            /* ARENA DELAY: eighths ping to pong and back, the tape's wear as a high-cut feedback */
+            /* ARENA DELAY: eighths ping to pong and back, the tape's wear as a high-cut feedback.
+             * Shut, the lines are left alone too (the same zeroed-at-the-flush argument); the
+             * low-pass states come to rest so the wake starts clean. */
             if (del_on) {
                 tp = dl_p + DLN - dtap; if (tp >= DLN) tp -= DLN;
                 ld = dl_ring[tp]; rd = dr_ring[tp];
@@ -888,18 +898,15 @@ PLAT_RAM_CODE void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 dr_lp += (rd - dr_lp) * 0.18f;
                 dl_ring[dl_p] = dry + dr_lp * 0.42f;
                 dr_ring[dl_p] = dl_lp * 0.42f;
-            } else {                                /* shut: the feed-forward history keeps rolling,
-                                                     * the feedback is put to rest so the echoes rebuild */
-                dl_ring[dl_p] = dry;
-                dr_ring[dl_p] = 0.0f;
+                dl_p++; if (dl_p >= DLN) dl_p = 0;
+            } else {
                 dl_lp = dr_lp = 0.0f;
                 ld = rd = 0.0f;
             }
-            dl_p++; if (dl_p >= DLN) dl_p = 0;
             /* STONEHENGE: diffuse through two allpasses into four damped slabs, split by ear */
-            rx = dry * 0.15f + (ld + rd) * 0.06f * pp[P_DEL];
             if (rev_on) {
                 float y;
+                rx = dry * 0.15f + (ld + rd) * 0.06f * pp[P_DEL];
                 apx = ap1[ap1_p]; y = apx - 0.5f * rx; ap1[ap1_p] = rx + 0.5f * y; rx = y;
                 ap1_p = (ap1_p + 1) & (APN - 1);
                 apb = ap2[ap2_p]; y = apb - 0.5f * rx; ap2[ap2_p] = rx + 0.5f * y; rx = y;
@@ -918,8 +925,19 @@ PLAT_RAM_CODE void eng_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             } else
                 rl = rr = 0.0f;                     /* the stones idle: reads and writes alike */
             /* the mix, the 11, and the wall: all of it in the float domain until the last step */
-            L = dry + cl * pp[P_CHOR] + ld * pp[P_DEL] + rl * pp[P_REV] * 1.6f;
-            R = dry + cr * pp[P_CHOR] + rd * pp[P_DEL] + rr * pp[P_REV] * 1.6f;
+            L = R = dry;
+            if (chor_on) {
+                L += cl * pp[P_CHOR];
+                R += cr * pp[P_CHOR];
+            }
+            if (del_on) {
+                L += ld * pp[P_DEL];
+                R += rd * pp[P_DEL];
+            }
+            if (rev_on) {
+                L += rl * pp[P_REV] * 1.6f;
+                R += rr * pp[P_REV] * 1.6f;
+            }
             if (boost > 0.0f) {                     /* ONE LOUDER: a second, hungrier stage and a wider arena */
                 float mid = (L + R) * 0.5f, side = (L - R) * 0.5f * (1.0f + 0.8f * boost);
                 L = fm_tanhf((mid + side) * (1.0f + 1.1f * boost)) * (1.0f - 0.2f * boost);

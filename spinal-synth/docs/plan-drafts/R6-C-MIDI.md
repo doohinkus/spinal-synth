@@ -4,6 +4,14 @@ Working paper, 2026-12-14. Parent: `PLAN.md` R6 ("USB / TRS / BLE MIDI CC maps â
 has the transports; only the maps are new"), plus the item carried out of R5 ("MIDI out of what the
 grid plays â€” ch. 1 lead, ch. 10 drums; the lane numbers are now the ones to send").
 
+## Landed 2026-12-20 (annotations against the paper as written)
+
+- Both open questions answered as proposed: **CC in is omni** (channel 10 excluded), and drums send
+  **no note-offs**.
+- The sweep ring is **24 words**, not 20: a sweep is exactly 20 and a head/tail ring needs one slot
+  kept empty (the first test caught the 20th CC dropped).
+- `eng_drum_note(lane)` is the input map's inverse, in `dsp/engine.c` beside `eng_drum_gm`.
+
 ## What this slice is
 
 Three maps, none of which need a new transport: **CC in** turns knobs from a controller, **CC out**
