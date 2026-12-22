@@ -2210,14 +2210,12 @@ static int32_t past_frame(uint32_t t)
 }
 
 /* THE RIFF, page 7 (re-faced 2026-12-21): the band as a 1-bit portrait. The step grid, its
- * cursor and the kit's tombstone are gone; the three figures dissolve face to skull by K1-K3
- * (tempo, chorus, delay) and K4 (reverb) hangs a field of twinkling sparkles over the band.
- * band.h holds both bitmaps on one grid, so the dissolve is an ordered dither between them:
- * any knob value is a continuous blend, and every pixel is pure fg or dim (the glove inverts
- * it whole). The header carries the transport at its far right; the strip keeps the rest. */
-static const uint8_t BAYER[4][4] = {
-    {0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}
-};
+ * cursor and the kit's tombstone are gone; the three figures turn skull by K1-K3 (tempo,
+ * chorus, delay) and K4 (reverb) hangs a field of twinkling sparkles over the band.
+ * band.h holds both bitmaps on one grid; the change is a meter, not a dissolve: each
+ * figure's skull fills from the top down to a hard line set by its knob (forehead first,
+ * the chin last), face below. No dither, no blend row. The header carries the transport at
+ * its far right; the strip keeps the rest. */
 /* the sparkle field: fixed spots on the portrait's clean background (picked against band.h:
  * no ink within five pixels, so a four-pixel arm never fights a figure's edge). K4 sets how
  * many are lit and how long their arms grow; each twinkles on its own phase, a triangle wave
@@ -2236,24 +2234,24 @@ static const uint8_t SPARK_Y[SPARK_N] = {
 static void riff_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16_t hi)
 {
     uint8_t rf[BAND_W / 8];
-    int32_t x, y, b, mix[3];
+    int32_t x, y, b, level[3];
     uint32_t now = plat_ms();
     (void)hi;
     (void)dim;
-    mix[0] = (int32_t)((bpm > 40u ? bpm - 40u : 0u) * 255u / 205u);   /* tempo's exact clock (left) */
+    level[0] = (bpm > 80u ? (int32_t)(bpm - 80u) : 0) * (BAND_H + 1) / 165;   /* tempo (left):
+                                        * clean at the knob's bottom (80), full skull at 245 */
     for (b = 0; b < 2; b++) {
         int32_t m = mp[4][b + 1];
-        mix[b + 1] = (m < 0 ? 0 : m > 11 ? 11 : m) * 255 / 11;        /* chorus, delay (middle, right) */
+        level[b + 1] = (m < 0 ? 0 : m > 11 ? 11 : m) * (BAND_H + 1) / 11;     /* chorus, delay */
     }
     for (y = 0; y < BAND_H; y++) {
         for (b = 0; b < BAND_W / 8; b++)
             rf[b] = 0;
         for (x = 0; x < BAND_W; x++) {
-            int32_t th = BAYER[y & 3][x & 3] * 17;
-            int32_t f = (BAND_FACE[y][x >> 3] >> (7 - (x & 7))) & 1u;
-            int32_t s = (BAND_SKULL[y][x >> 3] >> (7 - (x & 7))) & 1u;
             int32_t r = x / (BAND_W / 3);
-            int32_t on = f && s ? 1 : f ? th >= mix[r] : s ? th < mix[r] : 0;
+            int32_t on = y < level[r]                              /* above the line: skull... */
+                ? (BAND_SKULL[y][x >> 3] >> (7 - (x & 7))) & 1u
+                : (BAND_FACE[y][x >> 3] >> (7 - (x & 7))) & 1u;   /* ...below it: face */
             if (on)
                 rf[x >> 3] |= (uint8_t)(0x80u >> (x & 7));
         }
