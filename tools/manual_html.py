@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Charles Vestal (from fm1-ctl)
 """A firmware's Markdown (docs/MANUAL.md, site/landing.md) -> a page of its site. tools/make_site.py runs it.
 
-  tools/manual_html.py IN.md OUT.html --name NAME [--repo URL] [--tagline TEXT] [--home] [--fragment]
+  tools/manual_html.py IN.md OUT.html --name NAME [--repo URL] [--tagline TEXT] [--mark URL] [--icon URL] [--home] [--fragment]
 
 --home: the site's front page (at the root; its title is the firmware's name), else the manual (in manual/).
 
@@ -40,6 +40,7 @@ main { max-width: 46rem; margin: 0 auto; }
 main:focus { outline: none; }
 h1, h2, h3 { font-family: inherit; text-wrap: balance; line-height: 1.2; }
 h1 { font-size: 2.2rem; font-weight: 700; margin: 0 0 .4rem; letter-spacing: .02em; }
+img.mark { display: block; width: min(240px, 55vw); height: auto; margin: .2rem 0 1rem; image-rendering: pixelated; }
 h2 { font-size: 1.3rem; font-weight: 700; margin: 3rem 0 .8rem; padding-top: .8rem; border-top: 2px solid var(--ink); }
 h2 .num { color: var(--hot); margin-right: .5em; font-variant-numeric: tabular-nums; }
 h3 { font-size: 1.1rem; font-weight: 700; margin: 2rem 0 .5rem; }
@@ -117,6 +118,7 @@ NAME, REPO, TAGLINE = "FM-1", "", ""                 # the firmware's (--name, -
 HOME = False                                          # --home: the front page, at the site's root
 IMG_BASE = SRC / "docs"                               # the Markdown's directory: its images are relative to it
 EMBED = False                                         # --fragment: images as data URIs
+MARK, ICON = "", ""                                   # --mark, --icon: the site's logo (home only) and favicon, root-relative
 
 
 def site_header():
@@ -196,9 +198,16 @@ def convert(md):
             t = ln[2:].strip()
             if t == NAME:                               # the site's header (home, the other pages), then the title
                 out.append(site_header())
+                if HOME and MARK:                       # the logo, a hero over the title (its size known: no shift)
+                    out.append(f'<img class="mark" src="{html.escape(MARK, quote=True)}" alt="" '
+                               'width="240" height="303">')
                 out.append(f'<h1>{html.escape(NAME)}</h1>' if HOME else '<h1>Manual</h1>')
             else:
-                out.append(f'<a class="home" href="../">{NAME}</a>\n<h1>{inline(t)}</h1>')
+                if HOME and MARK:
+                    out.append(f'<img class="mark" src="{html.escape(MARK, quote=True)}" alt="" '
+                               'width="240" height="303">')
+                up = "" if HOME else "../"              # at the root, the home link is the root itself
+                out.append(f'<a class="home" href="{up or "./"}">{NAME}</a>\n<h1>{inline(t)}</h1>')
         elif ln.startswith("## "):
             t = ln[3:].strip()
             where = plain(t)
@@ -263,17 +272,21 @@ def convert(md):
 
 def main():
     import argparse
-    global EMBED, NAME, REPO, TAGLINE, HOME, IMG_BASE
+    global EMBED, NAME, REPO, TAGLINE, HOME, IMG_BASE, MARK, ICON
     ap = argparse.ArgumentParser()
     ap.add_argument("src", type=Path)
     ap.add_argument("dst", type=Path)
     ap.add_argument("--name", required=True)
     ap.add_argument("--repo", default="")
     ap.add_argument("--tagline", default="")
+    ap.add_argument("--mark", default="")                 # the site's logo, root-relative (site/img/logo.png)
+    ap.add_argument("--icon", default="")                 # the site's favicon, root-relative (site/img/favicon.png)
     ap.add_argument("--home", action="store_true")
     ap.add_argument("--fragment", action="store_true")
     a = ap.parse_args()
     NAME, REPO, TAGLINE, HOME, EMBED = a.name, a.repo, a.tagline, a.home, a.fragment
+    up = "" if HOME else "../"                           # the site's pages live at the root and in manual/
+    MARK, ICON = (up + a.mark if a.mark else ""), (up + a.icon if a.icon else "")
     fragment = a.fragment
     src, dst = a.src, a.dst
     IMG_BASE = src.parent
@@ -284,8 +297,10 @@ def main():
     else:
         title, what = (f"Manual · {NAME}", "The manual") if not h1 or h1.group(1) == NAME else (f"{NAME}: {h1.group(1)}", h1.group(1))
     body = convert(md)
+    icon = f'<link rel="icon" href="{html.escape(ICON, quote=True)}" type="image/png">\n' if ICON else ""
     page = (f"<title>{html.escape(title)}</title>\n"
             f'<meta name="description" content="{html.escape(what)} for {html.escape(NAME)}, a firmware for the M-VAVE FM-1.">\n'
+            f"{icon}"
             f"<style>{CSS}</style>\n<main id=\"content\" tabindex=\"-1\">\n{body}\n</main>\n")
     if not fragment:
         head, _, rest = page.partition('<main id="content" tabindex="-1">')

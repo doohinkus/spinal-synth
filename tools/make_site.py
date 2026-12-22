@@ -120,9 +120,12 @@ def tool_pages(app, conf=None, values=None):
     return out
 
 
-def page(md, dst, conf, home):
+def page(md, dst, conf, home, art=None):
     args = [sys.executable, str(SRC / "tools" / "manual_html.py"), str(md), str(dst), "--name", conf["name"],
             "--repo", conf.get("repo", ""), "--tagline", conf.get("tagline", "")]
+    for what, flag in (("logo.png", "--mark"), ("favicon.png", "--icon")):   # the site's art (site/img), if drawn
+        if art and (art / what).exists():
+            args += [flag, f"img/{what}"]
     subprocess.run(args + (["--home"] if home else []), check=True, capture_output=True)
 
 
@@ -193,14 +196,14 @@ def main(app, pkg, version, out):
     filled = out / "_landing.md"                    # the version and the package's file name, known only now
     filled.write_text(landing.read_text(encoding="utf-8").replace("{{VERSION}}", version).replace("{{PKG}}", name),
                       encoding="utf-8")
-    page(filled, out / "index.html", conf, True)
+    page(filled, out / "index.html", conf, True, app / "site" / "img")
     filled.unlink()
     if (app / "site" / "img").is_dir():
         shutil.copytree(app / "site" / "img", out / "img")
     manual = app / "docs" / "MANUAL.md"
     if manual.exists():
         (out / "manual").mkdir()
-        page(manual, out / "manual" / "index.html", conf, False)
+        page(manual, out / "manual" / "index.html", conf, False, app / "site" / "img")
         if (app / "docs" / "img").is_dir():
             shutil.copytree(app / "docs" / "img", out / "manual" / "img")
     shutil.copytree(emu, out / "emu")
