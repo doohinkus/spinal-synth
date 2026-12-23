@@ -6,11 +6,14 @@ from PIL import Image
 import sys, pathlib
 
 SRC = pathlib.Path(__file__).resolve().parent / "splash-stone.png"
+TEXT = SRC.parent / "splash-text.png"     # the words over the stones (art/png2site.py sets them)
 OUT = SRC.parent.parent / "splash.h"
 W = H = 240
 
 def main():
     im = Image.open(SRC).convert("L")
+    if TEXT.exists():
+        im.paste(255, mask=Image.open(TEXT).convert("L"))
     if im.size != (W, H):
         sys.exit(f"{SRC} must be {W}x{H}, got {im.size}")
     px = im.load()
