@@ -22,7 +22,8 @@ FACE = ("amp-stack.jpeg", 112)  # (the reference, its cut): the face's halftone,
 SKULL = ("amp-stack-skull.jpeg", 150)   # the bones are brighter: cut harder, or the hair eats the jaw
 CLOWN = ("amp-stack-clown.jpeg", 128)   # the makeup's nose and eyes survive here; 145 loses the nose
 BIG = 200                     # the figure's own ink: a component this big is not a paper dot
-HALO = 6                      # how far around the figure its dots may still be kept
+GROW = 3                      # how far the figure is grown before its inside is known
+GRACE = 1                     # a dot this near the figure's inside edge is kept (the outline's own)
 
 
 def reduce_cut(path, cut):
@@ -50,15 +51,41 @@ def components(im):
 
 
 def clean(im):
-    """the portrait without the paper's dot gradient: the figure's ink, and whatever dot
-    touches its halo (the face's own halftone is inside it)."""
+    """the portrait without the paper's dot gradient: the figure grown by GROW, its holes
+    filled (the face's own halftone is inside that shape), and every dot under it kept --
+    plus GRACE around its edge. Dots on the open background (beside the chin, the
+    shoulders) are outside it and go."""
     comps = list(components(im))
     figure = Image.new("L", im.size, 0)
     for comp in comps:
         if len(comp) >= BIG:
             for x, y in comp:
                 figure.putpixel((x, y), 255)
-    mask = figure.filter(ImageFilter.MaxFilter(HALO * 2 + 1))
+    grown = figure.filter(ImageFilter.MaxFilter(GROW * 2 + 1))
+    w, h, px = im.width, im.height, grown.load()
+    outside, q = set(), deque()             # flood the open background from the border...
+    for x in range(w):
+        for y in (0, h - 1):
+            if not px[x, y] and (x, y) not in outside:
+                outside.add((x, y))
+                q.append((x, y))
+    for y in range(h):
+        for x in (0, w - 1):
+            if not px[x, y] and (x, y) not in outside:
+                outside.add((x, y))
+                q.append((x, y))
+    while q:
+        cx, cy = q.popleft()
+        for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+            if 0 <= nx < w and 0 <= ny < h and not px[nx, ny] and (nx, ny) not in outside:
+                outside.add((nx, ny))
+                q.append((nx, ny))
+    mask = Image.new("L", im.size, 0)       # ...and what it could not reach is the figure's inside
+    for y in range(h):
+        for x in range(w):
+            if (x, y) not in outside:
+                mask.putpixel((x, y), 255)
+    mask = mask.filter(ImageFilter.MaxFilter(GRACE * 2 + 1))
     out = Image.new("L", im.size, 0)
     for comp in comps:
         if any(mask.getpixel(p) for p in comp):

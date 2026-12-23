@@ -98,8 +98,10 @@ portrait (`stack.h`) and the four knobs transform it, the way page 7's band turn
   `amp-stack-skull.jpeg` (the same head skulled) and `amp-stack-clown.jpeg` (the same head as a
   clown) -- crops each to the band's grid, cuts each at its own cut (face 112, skull 150,
   clown 128: tuned side by side with the reference so the halftone, the jaw and the clown's
-  nose survive) and cleans the paper's dot gradient away (the figure is the big ink; only what
-  touches its 6-px halo is kept). All three share one grid, so the page can mix them row by row.
+  nose survive). The paper's dot gradient is cleaned by shape, not by distance: the figure
+  (the big ink) is grown and its inside filled, and only dots under that shape -- plus one
+  pixel of grace at its edge -- are kept, so the open background beside the chin and the
+  shoulders goes without eating the face's own halftone. All three share one grid, so the page can mix them row by row.
   (The first take pasted the band page's skull over the portrait and sat low on the face; the
   hand's reference replaced it.)
 - **The knobs:** `CRUNCH` wipes the face into the skull from the bottom up on a hard line;
@@ -110,7 +112,7 @@ portrait (`stack.h`) and the four knobs transform it, the way page 7's band turn
   the reader still speaks every turn.
 - **Checks:** host **587 assertions green**, screens re-shot (page 1's two manual shots and
   their alt text updated), `riff_test` 60. `docs/UI.md` §2 notes page 1 as the shared layout's
-  exception. Device `6CD24C44`: image **315324 B**, `.ram_text` 16552 of 32768, `.data+.bss` 81236 of
+  exception. Device `918427C1`: image **315324 B**, `.ram_text` 16552 of 32768, `.data+.bss` 81236 of
   98304, pool 286680 of 344064, package 616816 B.
 
 ## Core concept
