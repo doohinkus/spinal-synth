@@ -2518,6 +2518,14 @@ static void draw(void)
     uint16_t hi = fg;                                    /* the ink is the accent: strict black-and-white... */
     uint16_t dim = set.glove ? C_LINE : C_DIM;
     uint16_t red = RGB(210, 40, 40);                     /* ...and the one red belongs to eleven */
+    if (set.page == 1 || set.page == NPAGE_RIFF) {
+        /* the portrait pages keep the blackout: an inverted halftone reads as mud, so GLO's
+         * NONE MORE BRIGHT does not reach them (the hand's word, 2026-12-22) */
+        bg = C_BLACK;
+        fg = C_WHITE;
+        hi = fg;
+        dim = C_DIM;
+    }
     float vol11 = (float)plat_master() * 11.0f / 4096.0f;
     int32_t dx = 0, dy = 0;                               /* the shake: a few pixels of admission */
     if (now < ui.shake_until) {

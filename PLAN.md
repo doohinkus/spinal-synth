@@ -107,11 +107,13 @@ portrait (`stack.h`) and the four knobs transform it, the way page 7's band turn
   `REZO` tears ten-column bands vertically (the mirror of `SHRED`'s ten-row bands sideways);
   `VOLUME` reveals the clown from the bottom up (`STACK_H - v*STACK_H/11`), drawn over whatever
   CRUNCH has underneath. No dither anywhere: the picture is cuts and shifted bands.
+  GLO's NONE MORE BRIGHT does not reach this page (nor THE RIFF's): an inverted halftone
+  reads as mud, so the portrait pages keep the blackout by the hand's word (2026-12-22).
 - **Retired from this page only:** the four macro rows and the candle; pages 2-5 keep them, and
   the reader still speaks every turn.
 - **Checks:** host **587 assertions green**, screens re-shot (page 1's two manual shots and
   their alt text updated), `riff_test` 60. `docs/UI.md` §2 notes page 1 as the shared layout's
-  exception. Device `08B864A1`: image **315324 B**, `.ram_text` 16552 of 32768, `.data+.bss` 81236 of
+  exception. Device `05ECFA46`: image **315468 B**, `.ram_text` 16552 of 32768, `.data+.bss` 81236 of
   98304, pool 286680 of 344064, package 616816 B.
 
 ## Core concept
