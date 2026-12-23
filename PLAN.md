@@ -89,6 +89,29 @@ portrait, cut like the face, and either reference swaps by replacing the file in
 user's word for every write): `7A0EE498` (the real skull) and `C95EF3EE` (the meter wipe), both
 booting clean (`no crash recorded`); the panel's verdict on the sparkles was "great".
 
+## The AMP STACK page re-faced (2026-12-22)
+
+Page 1 stops drawing the four macro rows and the candle: its body band is a 240 x 196 1-bit
+portrait (`stack.h`) and the four knobs transform it, the way page 7's band turns skull.
+
+- **Art:** `art/jpg2stack.py` reads `docs/img/references/amp-stack.jpeg` (the hand's portrait),
+  crops it to the band's grid, cuts it, and cleans the paper's dot gradient away (the figure is
+  the big ink; only what touches its 3-px halo is kept). The **skull is not a new drawing**: the
+  middle skull of `band-skull.jpeg` is cut on the same grid, doubled and pasted over the
+  portrait's face. The image generator was tried first and is unavailable (the API balance is
+  empty), so the page reuses the skull the riff page already owns.
+- **The knobs:** `CRUNCH` dissolves face into skull through an ordered 4 x 4 Bayer dither (no
+  hard seam to cut a mouth in two); `REZO` hollows the eye sockets (a diamond per eye, growing);
+  `SHRED` pulls ten-row bands sideways, alternating; `VOLUME` hangs the star field (30 spots
+  chosen clear of the figure by the art script) and lights the candle's flame over the head at
+  9 and up, red above 10, with a 90 ms repaint gate while it is lit.
+- **Retired from this page only:** the four macro rows and the candle; pages 2–5 keep them, and
+  the reader still speaks every turn.
+- **Checks:** host **587 assertions green**, screens re-shot (page 1's two manual shots and
+  their alt text updated), `riff_test` 60. Device `60A4743B`: image **309900 B**, `.ram_text`
+  16552 of 32768, `.data+.bss` 81236 of 98304, pool 286680 of 344064, package 616816 B.
+  `docs/UI.md` §2 notes page 1 as the shared layout's exception.
+
 ## Core concept
 
 - **Sound**: massive dual-oscillator analog growl, tube-amp saturation, shredded FM leads, stadium bass, arena reverb. 6-voice polyphony + a 3-voice "BIG BOTTOM" Super-Unison mono/legato path with glide.

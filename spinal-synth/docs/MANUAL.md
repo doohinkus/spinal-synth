@@ -7,7 +7,7 @@ grid with a synthesized drum kit under it, a scale lock that makes every key in 
 volume that goes to eleven. As you use a control, its name shows on the screen — and a screen
 reader can have the whole picture, spoken (see The screen reader).
 
-![Spinal Synth at rest: the AMP STACK page with its four macros at the boot patch's numbers, the candle at five, the strip reading OCT +0, E4 PENTA, 50%](img/screen-ready.png "Spinal Synth at rest")
+![Spinal Synth at rest: the AMP STACK page as a one-bit portrait, its four macros turning the picture (CRUNCH at the boot patch's nine already shows the skull through the face), the strip reading OCT +0, E4 PENTA, 50%](img/screen-ready.png "Spinal Synth at rest")
 
 ---
 
@@ -44,7 +44,7 @@ firmware back. You can recover an FM-1 that doesn't start, too. For details, see
 
 ## 2. The screen
 
-![Page 1 while playing: the palm mute is on (MUTE in the strip) and SHRED has been turned to 6 — the pick's stroke let the note go after its 90 ms even though the key still holds, so no note name stands in the header](img/screen-playing.png "A chug: FX on, SHRED at 6, key held")
+![Page 1 while playing: the palm mute is on (MUTE in the strip), SHRED at 6 is tearing the portrait's rows sideways, and the key is held](img/screen-playing.png "A chug: FX on, SHRED at 6, key held")
 
 | Part | What it shows |
 | --- | --- |

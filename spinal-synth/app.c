@@ -24,6 +24,7 @@
 #include "candle.h"
 #include "past11.h"
 #include "band.h"
+#include "stack.h"
 
 #define SET_MAGIC 0x53504E36u            /* "SPN6": the clock joined the record (2026-12-20) — bpm is
                                          * the row's fine tempo and the boot's truth, the patch's TEMPO
@@ -2278,6 +2279,76 @@ static void riff_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint1
     }
 }
 
+/* AMP STACK, page 1 (re-faced 2026-12-22): the portrait is the page. CRUNCH dissolves the
+ * face into the skull (an ordered dither, no seam), REZO hollows the eye sockets, SHRED
+ * tears the rows sideways, VOLUME hangs the star field and lights the flame at nine.
+ * stack.h holds both bitmaps on one grid and the star spots, clear of the figure. The four
+ * macro bars and the candle retire from this page only: the picture is their meter now. */
+static const uint8_t BAYER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+#define EYE_LX 104
+#define EYE_RX 142
+#define EYE_Y 105
+static void amp_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16_t hi, uint16_t red)
+{
+    uint8_t rf[STACK_W / 8];
+    int32_t x, y, b, c = mp[0][0], r = mp[0][1], sh = mp[0][2], v = mp[0][3];
+    int32_t thr = c * 16 / 11;                    /* CRUNCH: the face dissolves into the skull, an
+                                                  * ordered dither - no hard seam to cut a mouth in two */
+    int32_t tear = sh / 3, rx = r * 13 / 11, ry = r * 10 / 11;
+    (void)dim;
+    (void)hi;
+    for (y = 0; y < STACK_H; y++) {
+        int32_t off = 0;
+        if (tear > 0) {                              /* SHRED: ten-row bands pulled sideways, alternating */
+            int32_t band = y / 10;
+            if (band & 1)
+                off = (band & 2) ? -tear : tear;
+        }
+        for (b = 0; b < STACK_W / 8; b++)
+            rf[b] = 0;
+        for (x = 0; x < STACK_W; x++) {
+            int32_t on = BAYER[y & 3][x & 3] < thr
+                ? (STACK_SKULL[y][x >> 3] >> (7 - (x & 7))) & 1u     /* past the dither: skull... */
+                : (STACK_FACE[y][x >> 3] >> (7 - (x & 7))) & 1u;    /* ...before it: face */
+            if (on && ry > 0) {                      /* REZO: the sockets hollow out, a diamond per eye */
+                int32_t ey = y > EYE_Y ? y - EYE_Y : EYE_Y - y;
+                if (ey < ry) {
+                    int32_t half = rx * (ry - ey) / ry;
+                    int32_t l = x > EYE_LX ? x - EYE_LX : EYE_LX - x;
+                    int32_t rr = x > EYE_RX ? x - EYE_RX : EYE_RX - x;
+                    if (l <= half || rr <= half)
+                        on = 0;
+                }
+            }
+            if (on)
+                rf[x >> 3] |= (uint8_t)(0x80u >> (x & 7));
+        }
+        for (b = 0; b < STACK_W / 8; b++)
+            if (rf[b])
+                bits_row(dx + 8 * b + off, y + dy, rf[b], fg);
+    }
+    if (v > 0) {                                    /* VOLUME: the stars, count and reach from the knob */
+        int32_t n = STACK_SPARK_N * v / 11;
+        for (b = 0; b < n; b++) {
+            int32_t a = 1 + (b & 3), sx = STACK_SPARK_X[b] + dx, sy = STACK_SPARK_Y[b] + dy;
+            cv_rect(sx, sy, 1, 1, fg);               /* a four-point star: centre and four arms */
+            cv_rect(sx - a, sy, a, 1, fg);
+            cv_rect(sx + 1, sy, a, 1, fg);
+            cv_rect(sx, sy - a, 1, a, fg);
+            cv_rect(sx, sy + 1, 1, a, fg);
+        }
+    }
+    if (v >= 9) {                                   /* and at nine the candle's flame sits on the head */
+        uint32_t now = plat_ms();
+        int32_t fr = (now / 90u) % FLAME_FRAMES, cx = 114, cy = 4;
+        uint16_t fc = v > 10 ? red : fg;
+        for (y = 0; y < FLAME_H; y++)
+            for (b = 0; b < CANDLE_W / 8; b++)
+                if (FLAME_BITS[fr][y][b])
+                    bits_row(cx + 8 * b, y + cy, FLAME_BITS[fr][y][b], fc);
+    }
+}
+
 /* the keys band retired with R6: no key_cell, no mirror of the keyboard — the header's note and the
  * reader are the trace of what the hand holds. key_cell lives on nowhere; the cells lived nowhere else. */
 
@@ -2570,6 +2641,8 @@ static void draw(void)
         }
     } else if (set.page == NPAGE_RIFF) {                   /* UI slice A: the lens grown up — page 7 */
         riff_screen(dx, dy, fg, dim, hi);
+    } else if (set.page == 1) {                            /* page 1: the portrait, its knobs the transformations */
+        amp_screen(dx, dy, fg, dim, hi, red);
     } else {
         if (set.page == 4) {                                /* ENV: the stock's four frames, our ink */
             env_screen(dx, dy, fg, dim, hi, red);
@@ -2802,6 +2875,14 @@ void app_frame(void)
         static uint32_t pulse_t;
         if (now - pulse_t >= 90u) {
             pulse_t = now;
+            ui.redraw = 1;
+        }
+    }
+    if (set.page == 1 && mp[0][3] >= 9 && !ui.modal_until) {   /* the flame flickers: page 1 repaints at the
+                                        * candle's two-frame pace, and only once VOLUME lights it */
+        static uint32_t stack_t;
+        if (now - stack_t >= 90u) {
+            stack_t = now;
             ui.redraw = 1;
         }
     }
