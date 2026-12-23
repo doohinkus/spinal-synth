@@ -15,7 +15,7 @@ ART = pathlib.Path(__file__).resolve().parent
 OUT = ART.parent / "site" / "img"
 TEXT = ART / "splash-text.png"
 SAY = ("SPINAL", "SYNTH")      # two lines, in the splash's top half (the stones start at y 128)
-SIZE, TOP, LEADING = 44, 10, 1.1
+SIZE, TOP, LEADING = 40, 12, 1.15
 FAVICON = 32
 
 
