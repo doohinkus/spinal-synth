@@ -120,12 +120,12 @@ The LFO page splits into halves (1/2: RATE, SHAPE over the waveform; 2/2: AMOUNT
 framed icon cells with a meter each); the ENV page draws its four macros as framed cells with
 twelve-block meters.
 
-**Page 1 is the exception since 2026-12-22:** its body band is the portrait (`stack.h`, 240 x 196),
-and the four macros act on the picture instead of drawing rows: `CRUNCH` dissolves the face into the
-skull (an ordered 4 x 4 dither), `REZO` hollows the eye sockets (a diamond per eye), `SHRED` tears
-ten-row bands sideways, `VOLUME` hangs the star field and lights the candle's flame over the head at
-9 and up (red above 10). The four macro rows and the candle retire from this page only; the other
-macro pages keep the shared layout.
+**Page 1 is the exception since 2026-12-22:** its body band is the portrait (`stack.h`, 240 x 196,
+three cuts of one head on one grid), and the four macros act on the picture instead of drawing rows:
+`CRUNCH` dissolves the face into the skull (an ordered 4 x 4 dither), `REZO` hollows the eye sockets
+(a diamond per eye), `SHRED` tears ten-row bands sideways, `VOLUME` reveals the clown from the bottom
+up on a hard line (`STACK_H - v·STACK_H/11`: at 0 nothing, at 11 the clown alone). The four macro rows
+and the candle retire from this page only; the other macro pages keep the shared layout.
 
 ### Encoders — the four macro knobs, `K1..K4`, always mapped by slot to `MAC_NAME[page-1][slot]`
 
