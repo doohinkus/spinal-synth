@@ -2285,16 +2285,16 @@ static void riff_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint1
  * stack.h holds both bitmaps on one grid and the star spots, clear of the figure. The four
  * macro bars and the candle retire from this page only: the picture is their meter now. */
 static const uint8_t BAYER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
-#define EYE_LX 104
-#define EYE_RX 142
-#define EYE_Y 105
+#define EYE_LX 100
+#define EYE_RX 140
+#define EYE_Y 100
 static void amp_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16_t hi, uint16_t red)
 {
     uint8_t rf[STACK_W / 8];
     int32_t x, y, b, c = mp[0][0], r = mp[0][1], sh = mp[0][2], v = mp[0][3];
     int32_t thr = c * 16 / 11;                    /* CRUNCH: the face dissolves into the skull, an
                                                   * ordered dither - no hard seam to cut a mouth in two */
-    int32_t tear = sh / 3, rx = r * 13 / 11, ry = r * 10 / 11;
+    int32_t tear = sh / 3, rx = r * 10 / 11, ry = r * 8 / 11;
     (void)dim;
     (void)hi;
     for (y = 0; y < STACK_H; y++) {
@@ -2338,9 +2338,10 @@ static void amp_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16
             cv_rect(sx, sy + 1, 1, a, fg);
         }
     }
-    if (v >= 9) {                                   /* and at nine the candle's flame sits on the head */
+    if (v > 0) {                                    /* K4 lights the candle's flame on the head; from
+                                                     * nine it flickers (the repaint gate), red at 11 */
         uint32_t now = plat_ms();
-        int32_t fr = (now / 90u) % FLAME_FRAMES, cx = 114, cy = 4;
+        int32_t fr = v >= 9 ? (int32_t)((now / 90u) % FLAME_FRAMES) : 0, cx = 114, cy = 4;
         uint16_t fc = v > 10 ? red : fg;
         for (y = 0; y < FLAME_H; y++)
             for (b = 0; b < CANDLE_W / 8; b++)
