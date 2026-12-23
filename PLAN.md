@@ -102,15 +102,15 @@ portrait (`stack.h`) and the four knobs transform it, the way page 7's band turn
   touches its 6-px halo is kept). All three share one grid, so the page can mix them row by row.
   (The first take pasted the band page's skull over the portrait and sat low on the face; the
   hand's reference replaced it.)
-- **The knobs:** `CRUNCH` dissolves face into skull through an ordered 4 x 4 Bayer dither (no
-  hard seam to cut a mouth in two); `REZO` hollows the eye sockets (a diamond per eye, growing);
-  `SHRED` pulls ten-row bands sideways, alternating; `VOLUME` reveals the clown from the bottom
-  up on a hard line (`STACK_H - v*STACK_H/11`), drawn over whatever CRUNCH has underneath.
+- **The knobs:** `CRUNCH` wipes the face into the skull from the bottom up on a hard line;
+  `REZO` tears ten-column bands vertically (the mirror of `SHRED`'s ten-row bands sideways);
+  `VOLUME` reveals the clown from the bottom up (`STACK_H - v*STACK_H/11`), drawn over whatever
+  CRUNCH has underneath. No dither anywhere: the picture is cuts and shifted bands.
 - **Retired from this page only:** the four macro rows and the candle; pages 2-5 keep them, and
   the reader still speaks every turn.
 - **Checks:** host **587 assertions green**, screens re-shot (page 1's two manual shots and
   their alt text updated), `riff_test` 60. `docs/UI.md` §2 notes page 1 as the shared layout's
-  exception. Device `961CED7E`: image **315468 B**, `.ram_text` 16552 of 32768, `.data+.bss` 81236 of
+  exception. Device `6CD24C44`: image **315324 B**, `.ram_text` 16552 of 32768, `.data+.bss` 81236 of
   98304, pool 286680 of 344064, package 616816 B.
 
 ## Core concept

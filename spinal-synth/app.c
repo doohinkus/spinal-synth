@@ -2279,50 +2279,43 @@ static void riff_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint1
     }
 }
 
-/* AMP STACK, page 1 (re-faced 2026-12-22): the portrait is the page. CRUNCH dissolves the
- * face into the skull (an ordered dither, no seam), REZO hollows the eye sockets, SHRED
- * tears the rows sideways, and K4 (VOLUME) reveals the clown from the bottom up on a hard
- * line, like the riff page's skull meter. stack.h holds the three cuts on one grid. The
- * four macro bars and the candle retire from this page only: the picture is their meter. */
-static const uint8_t BAYER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
-#define EYE_LX 100
-#define EYE_RX 140
-#define EYE_Y 100
+/* AMP STACK, page 1 (re-faced 2026-12-22): the portrait is the page. K1 wipes the face into
+ * the skull from the bottom up, K2 and K3 tear the picture vertically and horizontally,
+ * K4 reveals the clown from the bottom up - all hard cuts and shifted bands, no dither.
+ * stack.h holds the three cuts on one grid. The four macro bars and the candle retire from
+ * this page only: the picture is their meter. */
 static void amp_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16_t hi)
 {
     uint8_t rf[STACK_W / 8];
     int32_t x, y, b, c = mp[0][0], r = mp[0][1], sh = mp[0][2], v = mp[0][3];
-    int32_t thr = c * 16 / 11;                   /* CRUNCH: the face dissolves into the skull, an
-                                                 * ordered dither - no hard seam to cut a mouth in two */
-    int32_t line = STACK_H - v * STACK_H / 11;  /* K4: the clown's reveal, rising from the foot */
-    int32_t tear = sh / 3, rx = r * 10 / 11, ry = r * 8 / 11;
+    int32_t kline = STACK_H - c * STACK_H / 11;  /* K1: the skull, rising from the foot */
+    int32_t cline = STACK_H - v * STACK_H / 11;  /* K4: the clown, rising from the foot */
+    int32_t vtear = r / 3, htear = sh / 3;
     (void)dim;
     (void)hi;
     for (y = 0; y < STACK_H; y++) {
         int32_t off = 0;
-        if (tear > 0) {                              /* SHRED: ten-row bands pulled sideways, alternating */
+        if (htear > 0) {                            /* K3: ten-row bands pulled sideways, alternating */
             int32_t band = y / 10;
             if (band & 1)
-                off = (band & 2) ? -tear : tear;
+                off = (band & 2) ? -htear : htear;
         }
         for (b = 0; b < STACK_W / 8; b++)
             rf[b] = 0;
         for (x = 0; x < STACK_W; x++) {
-            int32_t on = y >= line
-                ? (STACK_CLOWN[y][x >> 3] >> (7 - (x & 7))) & 1u    /* K4's reveal: the clown... */
-                : BAYER[y & 3][x & 3] < thr
-                    ? (STACK_SKULL[y][x >> 3] >> (7 - (x & 7))) & 1u   /* ...past the dither: skull... */
-                    : (STACK_FACE[y][x >> 3] >> (7 - (x & 7))) & 1u;   /* ...before it: face */
-            if (on && ry > 0) {                      /* REZO: the sockets hollow out, a diamond per eye */
-                int32_t ey = y > EYE_Y ? y - EYE_Y : EYE_Y - y;
-                if (ey < ry) {
-                    int32_t half = rx * (ry - ey) / ry;
-                    int32_t l = x > EYE_LX ? x - EYE_LX : EYE_LX - x;
-                    int32_t rr = x > EYE_RX ? x - EYE_RX : EYE_RX - x;
-                    if (l <= half || rr <= half)
-                        on = 0;
+            int32_t sy = y;                         /* K2: ten-column bands pulled up or down, alternating */
+            if (vtear > 0) {
+                int32_t band = x / 10;
+                if (band & 1) {
+                    sy += (band & 2) ? -vtear : vtear;
+                    sy = sy < 0 ? 0 : sy >= STACK_H ? STACK_H - 1 : sy;
                 }
             }
+            int32_t on = sy >= cline
+                ? (STACK_CLOWN[sy][x >> 3] >> (7 - (x & 7))) & 1u    /* K4's reveal: the clown... */
+                : sy >= kline
+                    ? (STACK_SKULL[sy][x >> 3] >> (7 - (x & 7))) & 1u   /* ...K1's: the skull... */
+                    : (STACK_FACE[sy][x >> 3] >> (7 - (x & 7))) & 1u;   /* ...else the face */
             if (on)
                 rf[x >> 3] |= (uint8_t)(0x80u >> (x & 7));
         }

@@ -122,9 +122,10 @@ twelve-block meters.
 
 **Page 1 is the exception since 2026-12-22:** its body band is the portrait (`stack.h`, 240 x 196,
 three cuts of one head on one grid), and the four macros act on the picture instead of drawing rows:
-`CRUNCH` dissolves the face into the skull (an ordered 4 x 4 dither), `REZO` hollows the eye sockets
-(a diamond per eye), `SHRED` tears ten-row bands sideways, `VOLUME` reveals the clown from the bottom
-up on a hard line (`STACK_H - v·STACK_H/11`: at 0 nothing, at 11 the clown alone). The four macro rows
+`CRUNCH` wipes the face into the skull from the bottom up, `REZO` tears ten-column bands vertically,
+`SHRED` tears ten-row bands sideways, `VOLUME` reveals the clown from the bottom up (`STACK_H -
+v·STACK_H/11`: at 0 nothing, at 11 the clown alone). Every one is a hard cut or a shifted band, no
+dither; the clown's reveal draws over the skull's. The four macro rows
 and the candle retire from this page only; the other macro pages keep the shared layout.
 
 ### Encoders — the four macro knobs, `K1..K4`, always mapped by slot to `MAC_NAME[page-1][slot]`
