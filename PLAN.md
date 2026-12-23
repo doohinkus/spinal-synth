@@ -94,16 +94,15 @@ booting clean (`no crash recorded`); the panel's verdict on the sparkles was "gr
 Page 1 stops drawing the four macro rows and the candle: its body band is a 240 x 196 1-bit
 portrait (`stack.h`) and the four knobs transform it, the way page 7's band turns skull.
 
-- **Art:** `art/jpg2stack.py` reads the hand's three references -- `amp-stack.jpeg` (the face),
-  `amp-stack-skull.jpeg` (the same head skulled) and `amp-stack-clown.jpeg` (the same head as a
-  clown) -- crops each to the band's grid, cuts each at its own cut (face 112, skull 150,
-  clown 128: tuned side by side with the reference so the halftone, the jaw and the clown's
-  nose survive). The paper's dot gradient is cleaned by shape, not by distance: the figure
-  (the big ink) is grown and its inside filled, and only dots under that shape -- plus one
-  pixel of grace at its edge -- are kept, so the open background beside the chin and the
-  shoulders goes without eating the face's own halftone. All three share one grid, so the page can mix them row by row.
-  (The first take pasted the band page's skull over the portrait and sat low on the face; the
-  hand's reference replaced it.)
+- **Art:** `art/jpg2stack.py` reads the hand's references -- `amp-stack.jpeg` (the face),
+  `amp-stack-skull.jpeg` (the same head skulled) and `amp-stack-clown.jpeg` (the same head as
+  a clown) -- crops each to the band's grid and cuts each at its own cut (face 120, skull 150,
+  clown 128: tuned side by side with the reference so the halftone, the jaw and the clown's nose
+  survive). The halftone is kept whole: the paper's dots are the reference's own texture, and
+  the shape-guessed cleanup before it left speckle where the figure's edge was guessed. All
+  three share one grid, so the page can mix them row by row. The face reference was swapped
+  for the hand's second portrait on 2026-12-22; the skull and clown cuts stay the first's, by
+  the hand's choice.
 - **The knobs:** `CRUNCH` wipes the face into the skull from the bottom up on a hard line;
   `REZO` tears ten-column bands vertically (the mirror of `SHRED`'s ten-row bands sideways);
   `VOLUME` reveals the clown from the bottom up (`STACK_H - v*STACK_H/11`), drawn over whatever
@@ -112,7 +111,7 @@ portrait (`stack.h`) and the four knobs transform it, the way page 7's band turn
   the reader still speaks every turn.
 - **Checks:** host **587 assertions green**, screens re-shot (page 1's two manual shots and
   their alt text updated), `riff_test` 60. `docs/UI.md` §2 notes page 1 as the shared layout's
-  exception. Device `918427C1`: image **315324 B**, `.ram_text` 16552 of 32768, `.data+.bss` 81236 of
+  exception. Device `08B864A1`: image **315324 B**, `.ram_text` 16552 of 32768, `.data+.bss` 81236 of
   98304, pool 286680 of 344064, package 616816 B.
 
 ## Core concept
