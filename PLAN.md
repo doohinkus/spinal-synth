@@ -137,6 +137,47 @@ portrait (`stack.h`) and the four knobs transform it, the way page 7's band turn
   the unit with the user's word: the boot logged `no crash recorded` and the reader said
   `SPINAL SYNTH. OCTAVE +0. WAVE RIFF`.
 
+## The recorder sounds like the hand (2026-12-23)
+
+From play: while REC was active, tapped-in notes sounded louder than the grid's playback, so the
+recorded sequence did not sound like the audition. Four causes, all fixed:
+
+- **Power-chord fifth on playback (the `+` flag).** Live `key_strike()` plays the bottom ten keys
+  as a power chord (root + `root + 7`), but `rec_strike()` wrote the root only and `seq_edge()`
+  played one note. `riff_step.art` gains `R_FIFTH = 32` and the text grammar a `+` token
+  (canonical order pitch, ratchet, mute, tie, accent, `+`; `riff_set_ratchet()` now preserves the
+  bits outside the ratchet pair). `key_strike()` passes `is_chord_key(k)` to `rec_strike()`;
+  `midi_in()` records without it. Playback's `seq_strike()` plays root + fifth and `seq_hush()`
+  releases both (`seq_held5`). No record change (SPN6, 152 bytes; old grids have the bit clear).
+- **Quick taps are no longer palm mutes.** `rec_release()` no longer writes `R_MUTE` on a release
+  under 90 ms (and `rec_t_of[]` is gone); `m` comes only from the FX toggle being on at the
+  strike. The live palm gate is unchanged.
+- **REC's audition no longer double-strikes a held note.** The tie watcher writes `R_TIE` at the
+  step edge after `seq_off` had already been scheduled from the gate; at the edge the tie branch
+  struck again and stacked voices. `seq_edge()` now records `hand_tie` and skips the re-strike for a
+  tie it just wrote from the held hand note; if the sequencer is already sounding that pitch it
+  extends `seq_off` instead; `seq_walk()` skips `seq_hush()` while the hand still holds the pitch
+  being recorded.
+- **Pitch as struck.** `rec_pitch()` writes a degree only when the note lies inside the tonic
+  octave's scale window; notes below or above it (plus the unlocked board and BOTTOM) are stored as
+  absolute notes (`0x80 | note`), so playback plays the pitch that was struck instead of clamping
+  into the window's edge.
+- **Measured (host sim, patch 0, LFO/FX zeroed, DRUMS NONE):** live low key k3 peak −13.7 dBFS;
+  REC audition −14.1 dBFS with one note-on (was −11.0 with three stacked note-ons); playback of
+  the recorded grid −13.4 dBFS / RMS −27.2 dBFS (was −19.5 / −33.2). Before the fix live low key
+  vs recorded playback was −14.8 vs −20.4 dBFS. A 40 ms tap records `1` (art 0), not `1m`
+  (art 257); FX on at the strike records `1m`.
+- **Tests:** host **594 assertions green, 0 FAIL** (was 587); `riff_test` **66 checks, 0 failures**
+  (was 60); screens re-shot with no tracked shot changed. New: `riff_test`'s `1+`, `F#3r3m^>+`,
+  refused `1++`/`.+`/`+1`/`1+2`, canonical `5r2m^>+`, fullest-grid tokens; `basic.txt`'s take is
+  `1 1r2 1 1^ 1^ 6>`, FX-only `1m`, chord key step `0xB7 | R_FIFTH` with USB out `90 43 64` +
+  `90 4A 64`, and a held note across two edges keeping `seqhits 0`.
+- **Device build `A08D39E5`:** image **309760 B** (+164), `.ram_text` 16552 of 32768,
+  `.data+.bss` 80724 of 98304 (−512: `rec_t_of[]` gone), pool 286680 of 344064, package 616816 B.
+  Web build not run here (`emcc` not on this machine). Docs: `spinal-synth/docs/RECORDS.md` grammar
+  (`+`), `riff.h` header, `app.c` comments. Installed on the unit with the user's word: the boot
+  logged `no crash recorded` and the reader said `SPINAL SYNTH. OCTAVE +0. WAVE RIFF`.
+
 ## Core concept
 
 - **Sound**: massive dual-oscillator analog growl, tube-amp saturation, shredded FM leads, stadium bass, arena reverb. 6-voice polyphony + a 3-voice "BIG BOTTOM" Super-Unison mono/legato path with glide.

@@ -658,9 +658,10 @@ said REC IN
 rec clear
 expect dirty 1
 expect riff_step0 0
-# the whole take in one pass: a short strike (m), a gallop of two short strikes (r2m) in the next
+# the whole take in one pass: a short strike, a gallop of two short strikes (r2) in the next
 # step, a held note over two edges (ties writing themselves), and a hard strike two steps later.
-# Steps are 187.5 ms apiece from seq start; strikes land mid-step, away from every edge.
+# A quick strike is no longer a palm mute by itself (only the FX toggle writes m). Steps are
+# 187.5 ms apiece from seq start; strikes land mid-step, away from every edge.
 seq start
 wait 40
 midi 90 4F 50
@@ -686,12 +687,26 @@ wait 130
 midi 80 57 00
 wait 300
 riff_now
-riff_eq 1m 1r2m 1 1^ 1^ 6> . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+riff_eq 1 1r2 1 1^ 1^ 6> . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 expect riff_match 1
 expect riff_step2 1
 expect riff_step3 513
 expect riff_step5 1030
-# a power-chord key records its root once, never the fifth: one step, degree 1 (67 snaps there too)
+# the palm toggle is the only hand that writes m now: FX on, a quick strike, and the step is 1m
+tap FX
+wait 30
+rec clear
+seq start
+wait 40
+midi 90 4F 50
+wait 40
+midi 80 4F 00
+wait 200
+expect riff_step0 257
+tap FX
+wait 30
+# a power-chord key records its root with the + flag (the fifth comes back on playback) and,
+# being below the tonic octave here (67 against base 79), the step is the absolute note
 rec clear
 seq start
 wait 40
@@ -700,12 +715,21 @@ wait 120
 key 3 up
 wait 200
 riff_now
-expect riff_step0 1
+expect riff_step0 8387
 expect riff_step1 0
 # REC out: the grid plays on and nothing writes. Cleared first, so a written step would show:
 rec off
 expect rec 0
 said REC OUT
+# and the fifth plays back: root (67) and fifth (74) go out on channel 1 when that step plays
+out
+seq start
+wait 40
+expect_out USB 90 43 64
+expect_out USB 90 4A 64
+seq stop
+panic
+wait 200
 rec clear
 wait 20
 seq start
@@ -731,6 +755,20 @@ wait 400
 riff_now
 expect riff_step0 1
 expect riff_step2 4
+# a note held across step edges does not double in REC's audition: the tie watcher writes the
+# ties for playback, but the sequencer leaves the hand's live note alone (no sequencer hits)
+rec clear
+seq start
+wait 40
+midi 90 4F 50
+wait 450
+midi 80 4F 00
+wait 200
+expect seqhits 0
+riff_now
+expect riff_step0 1
+expect riff_step1 513
+expect riff_step2 513
 rec off
 seq stop
 spin K1 5

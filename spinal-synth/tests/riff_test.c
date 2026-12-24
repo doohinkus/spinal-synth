@@ -79,6 +79,7 @@ int main(void)
             { "5m",         5,          R_MUTE,                        1 },
             { "3^",         3,          R_TIE,                         1 },
             { "6>",         6,          R_ACC,                         1 },
+            { "1+",         1,          R_FIFTH,                       1 },
             { "2r2",        2,          1u << 3,                       2 },
             { "2r4",        2,          3u << 3,                       4 },
             { "C4",         0x80 | 60,  0,                             1 },
@@ -87,6 +88,7 @@ int main(void)
             { "G9",         0x80 | 127, 0,                             1 },
             { "A0",         0x80 | 21,  0,                             1 },
             { "F#3r3m^>",   0x80 | 54,  R_MUTE | R_TIE | R_ACC | (2u << 3), 3 },
+            { "F#3r3m^>+",  0x80 | 54,  R_MUTE | R_TIE | R_ACC | R_FIFTH | (2u << 3), 3 },
         };
         for (i = 0; i < (int)(sizeof good / sizeof good[0]); i++) {
             char msg[96];
@@ -102,7 +104,8 @@ int main(void)
         }
         {
             static const char *no[] = { "..", ".m", ".>", "0", "8", "r5", "1r1", "1r5", "1r3r4",
-                                        "mm", "1^^", "H4", "C", "C#", "4C", "1x", "-3", "G#9", "c4", "1 " };
+                                        "mm", "1^^", "1++", ".+", "+1", "1+2", "H4", "C", "C#", "4C",
+                                        "1x", "-3", "G#9", "c4", "1 " };
             for (i = 0; i < (int)(sizeof no / sizeof no[0]); i++) {
                 char msg[96];
                 snprintf(msg, sizeof msg, "token '%s' is refused", no[i]);
@@ -114,27 +117,27 @@ int main(void)
     /* a busy grid, cycled over all sixty-four steps, is the identity */
     {
         static const char *row[] = { "1", "1m", "1m", "1m", "1", "1", "1", "3^", "5r2", "5r2",
-                                     "5r3", "5r3m", "5r4", "5", "C4", "F#3r2" };
+                                     "5r3", "5r3m", "5r4", "5", "C4+", "F#3r2" };
         int n = (int)(sizeof row / sizeof row[0]);
         grid(t, sizeof t, row, n, 1);
-        ok(round_trip(t, g), "a gallop with notes, mutes, ties and ratchets round-trips");
+        ok(round_trip(t, g), "a gallop with notes, mutes, ties, fifths and ratchets round-trips");
         why[0] = 0;
         ok(riff_parse(t, h, &bad, tok, sizeof tok) == RIFF_STEPS && memcmp(g, h, sizeof g) == 0,
            "and parses the same grid twice");
         ok(g[8].pit == 5 && riff_ratchet(&g[8]) == 2, "step 9 is the ratchet of two");
         ok(g[11].pit == 5 && (g[11].art & R_MUTE) && riff_ratchet(&g[11]) == 3, "step 12 is r3 and muted");
         ok(g[12].pit == 5 && riff_ratchet(&g[12]) == 4, "step 13 is the ratchet of four");
-        ok(g[14].pit == (0x80 | 60), "step 15 is C4");
+        ok(g[14].pit == (0x80 | 60) && (g[14].art & R_FIFTH), "step 15 is C4 with the fifth");
     }
 
     /* flags typed in any order come back canonical, once */
     {
-        static const char *row[] = { "5^m>r2", "." };
+        static const char *row[] = { "5^m+>r2", "." };
         grid(t, sizeof t, row, 2, 2);
         why[0] = 0;
-        ok(riff_parse(t, g, &bad, tok, sizeof tok) == RIFF_STEPS, "tie, mute, accent, ratchet parses");
+        ok(riff_parse(t, g, &bad, tok, sizeof tok) == RIFF_STEPS, "tie, mute, fifth, accent, ratchet parses");
         ok(riff_format(g, out, sizeof out) > 0, "and formats");
-        ok(!strncmp(out, "5r2m^>", 6), "written in the canonical order");
+        ok(!strncmp(out, "5r2m^>+", 7), "written in the canonical order");
         ok(!strstr(out, "5^m"), "and never the untidy form again");
         ok(riff_parse(out, h, &bad, tok, sizeof tok) == RIFF_STEPS && memcmp(g, h, sizeof g) == 0,
            "the canonical text is the same grid");
@@ -167,7 +170,7 @@ int main(void)
 
     /* the fullest grid, and the room it needs */
     {
-        static const char *row[] = { "7r4m^>", "F#3r4m^>" };
+        static const char *row[] = { "7r4m^>+", "F#3r4m^>+" };
         grid(t, sizeof t, row, 2, 2);
         why[0] = 0;
         ok(riff_parse(t, g, &bad, tok, sizeof tok) == RIFF_STEPS, "the fullest grid parses");

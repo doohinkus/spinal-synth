@@ -18,7 +18,7 @@ One small file: a tune the sequencer plays, the band settings that dress it, and
 Two envelopes — **4 KB (crate filler)** and **8 KB (sleeve)** — final budget decided by R6's measured
 free bytes (data windows vs the `fm1.toml resources =` partition).
 
-- **tune** — 64 steps × {scale degree (1–7) or chromatic note, tie, ratchet 1..4, palm-mute flag}, bars 1..4
+- **tune** — 64 steps × {scale degree (1–7) or absolute note, tie, ratchet 1..4, palm-mute flag, power-chord fifth flag}, bars 1..4
 - **band** — the engine's macro positions (pages 1–5), filter mode (LADDER/BAND/HIGH), scale lock (on/off,
   key, mode), tempo, swing. No lofi band list — the band is the stack; the bass player is the Big Bottom.
 - **cover** — 1-bit art sized for a cover window (~96×96 at 4 KB, ~240×140 at 8 KB), in this repo's art
@@ -41,15 +41,16 @@ LOCK    E HARM MIN            (or LOCK OFF)
 BARS    2                     the loop's length in bars; the grid is still 64 steps of sixteenths
 DRUMS   GALLOP                a named auto pattern (NONE / PUNK / GALLOP / D-BEAT / BOOM / HALF), following TEMPO
 BAND    CRUNCH 9 SUSTAIN 2 SHRED 3 VOLUME 11 MODE LADDER PAGE3 3,4,6,11 ...
-# 64 tokens, one per step: pitch [ratchet] [mute] [tie] [accent]
+# 64 tokens, one per step: pitch [ratchet] [mute] [tie] [accent] [fifth]
 STEPS   1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2 ...
 ```
 
 - pitch: `.` rest, `1`..`7` a degree of the locked scale, `C4` / `F#3` / `Bb2` an absolute note (one
   octave digit, so `C4r3` never reads as an octave of forty-three)
-- articulation: `r2` `r3` `r4` ratchet, `m` palm mute, `^` tie, `>` accent — written in that order,
-  so a riff typed any way is one text after a pass; a rest carries none (`.m` is refused, with the
-  step it broke on)
+- articulation: `r2` `r3` `r4` ratchet, `m` palm mute, `^` tie, `>` accent, `+` power chord (adds
+  the fifth on playback; written by a strike from one of the bottom ten chord keys) — written in
+  that order, so a riff typed any way is one text after a pass; a rest carries none (`.m` is
+  refused, with the step it broke on)
 - `tools/track.py` builds `build/records/NN-name.spn`: header + packed tune + band + cover + CRC32.
 - `tools/crate.py` is the same crate exchange from the command line (list/put/del over USB-MIDI sysex)
   and serves as the simulator tests' reference — mirroring how the base treats its own tools as test oracle.

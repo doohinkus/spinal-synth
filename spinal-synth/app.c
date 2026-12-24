@@ -496,13 +496,12 @@ static void cc_service(void)                 /* the ring drains in the UI contex
  * mid-step is the value from before this take — which is what a punch-in over a rolling bar is. */
 static volatile uint8_t rec_run;               /* REC in: every strike replaces its step, and only its step */
 static int8_t rec_step_of[128];                /* per MIDI note: the step its strike holds, -1 = nothing struck */
-static uint32_t rec_t_of[128];                 /* and when it was struck: the ~90 ms pick gate starts there */
 static volatile uint32_t rec_edges;            /* steps gone by: two strikes, the same count, one step */
 static int32_t rec_last_s = -1;                /* the step the last strike landed in ... */
 static uint32_t rec_last_e;                    /* ... and the edge count it saw while standing there */
 static uint32_t rec_instep;                    /* strikes inside that one step: two is a gallop, three a blast */
-static void rec_strike(int32_t note, uint32_t vel);
-static void rec_release(int32_t note, uint32_t now);
+static void rec_strike(int32_t note, uint32_t vel, int fifth);
+static void rec_release(int32_t note);
 
 static void midi_in(void)                    /* audio interrupt: the packets that came in */
 {
@@ -525,14 +524,14 @@ static void midi_in(void)                    /* audio interrupt: the packets tha
             } else {
                 note_on((int32_t)d1, d2);
                 if (rec_run)
-                    rec_strike((int32_t)d1, d2);   /* R5: the cable's hand writes the grid too */
+                    rec_strike((int32_t)d1, d2, 0);   /* R5: the cable's hand writes the grid too */
             }
         } else if ((st & 0xF0u) == 0x80u || (st & 0xF0u) == 0x90u) {
             if ((st & 0x0Fu) == 9u)
                 continue;                       /* the kit takes no releases: drums fall on their own */
             note_off((int32_t)d1);
             if (rec_run)
-                rec_release((int32_t)d1, plat_ms());
+                rec_release((int32_t)d1);
         } else if ((st & 0xF0u) == 0xB0u && (st & 0x0Fu) != 9u) {   /* slice C: a CC turns a macro;
                                                  * channel 10 stays percussion and nothing else */
             int pg, slot;
@@ -899,7 +898,7 @@ static void key_strike(uint32_t k, uint32_t vel)
     ui.down_t[k] = plat_ms();
     ui.gated[k] = 0;
     if (rec_run)
-        rec_strike(root, vel);               /* R5: the hand, on the grid — the root's own, never the chord's fifth */
+        rec_strike(root, vel, is_chord_key(k));   /* R5: the hand, on the grid — the root, plus the fifth's flag */
 }
 static void key_gate(uint32_t k)          /* the palm's mute: the note ends, the key need not */
 {
@@ -978,6 +977,7 @@ static uint32_t seq_swung;                       /* the swing, in steps of eleve
 static uint32_t seq_gated = 6;                   /* the gate, in steps of eleven: how long a step holds */
 #define seq_here() (seq_run && seq_struck ? (uint8_t)((seq_pos + RIFF_STEPS - 1u) % RIFF_STEPS) : 0)   /* the step now audible */
 static int32_t seq_held = -1;                    /* the note the grid is holding */
+static int32_t seq_held5 = -1;                   /* its power-chord fifth, when the step carried R_FIFTH */
 static volatile uint32_t seq_struck;             /* pitched hits since the top: the tests count these */
 static volatile uint32_t seq_beat;               /* the kit's hits likewise, so a pattern can be checked by number */
 
@@ -1331,8 +1331,28 @@ static void seq_hush(void)
     if (seq_held >= 0) {
         eng_note_off(seq_held);
         midi_note_off(seq_held);
-        seq_held = -1;
     }
+    if (seq_held5 >= 0) {
+        eng_note_off(seq_held5);
+        midi_note_off(seq_held5);
+    }
+    seq_held = -1;
+    seq_held5 = -1;
+}
+
+/* the grid's own strike: the note, and the power-chord fifth when the step was recorded from a
+ * chord key (R_FIFTH) — the same two voices key_strike plays by hand */
+static void seq_strike(int32_t n, uint32_t vel, int fifth)
+{
+    note_on(n, vel);
+    midi_note_on(n, vel);
+    if (fifth && n + 7 <= 127) {
+        eng_note_on(n + 7, vel);
+        midi_note_on(n + 7, vel);
+    }
+    seq_held = n;
+    seq_held5 = fifth && n + 7 <= 127 ? n + 7 : -1;
+    seq_struck++;
 }
 
 /* the kit on this sixteenth, if the pattern says so. seq_beat counts the sixteenths the kit
@@ -1364,11 +1384,13 @@ static void seq_kit(void)
 /* the front edge of a hit: the kit, the note, and when each of them lets go */
 static void seq_edge(void)
 {
+    int hand_tie = 0;
     if (rec_run) {
         /* R5 the tie watcher: a recorded note still down as its step ends says let it ring.
          * It writes before this edge reads the step — onto the step now sounding (the one after
          * the note's own), with the pitch the grammar demands (seq_hold reads pit && R_TIE) —
-         * and re-arms, so a long hold chains ties down the bar. */
+         * and re-arms, so a long hold chains ties down the bar. The hand's own note is already
+         * sounding: a tie written for it is not a reason to strike it again. */
         uint8_t end = (uint8_t)((seq_pos + RIFF_STEPS - 1u) % RIFF_STEPS);
         uint32_t i;
         for (i = 0; i < 128; i++)
@@ -1376,6 +1398,7 @@ static void seq_edge(void)
                 riff[seq_pos].pit = riff[end].pit;
                 riff[seq_pos].art = R_TIE;
                 rec_step_of[i] = (int8_t)seq_pos;
+                hand_tie = 1;
             }
     }
     const riff_step *s = &riff[seq_pos];
@@ -1387,12 +1410,11 @@ static void seq_edge(void)
     if (s->art & R_TIE) {
         /* tied on: the note before was scheduled to hold across this step already, so there is
          * nothing to strike and nothing to let go of. A tie with nothing under it is a rest with a grudge. */
-        if (seq_held < 0 && n >= 0) {
+        if (seq_held < 0 && n >= 0 && !hand_tie) {
             uint32_t vel = (s->art & R_ACC) ? 122u : 100u;
-            note_on(n, vel);
-            midi_note_on(n, vel);
-            seq_held = n;
-            seq_struck++;
+            seq_strike(n, vel, (s->art & R_FIFTH) != 0);
+            seq_off = (s->art & R_MUTE) ? len / 5u : seq_hold(seq_pos, len);
+        } else if (seq_held == n && n >= 0) {
             seq_off = (s->art & R_MUTE) ? len / 5u : seq_hold(seq_pos, len);
         }
     } else if (n < 0) {
@@ -1400,12 +1422,10 @@ static void seq_edge(void)
         seq_off = 0;
     } else {
         uint32_t vel = (s->art & R_ACC) ? 122u : 100u;
-        if (seq_held >= 0 && seq_held != n)
+        int fifth = (s->art & R_FIFTH) != 0;
+        if (seq_held >= 0 && (seq_held != n || (seq_held5 >= 0) != fifth))
             seq_hush();
-        note_on(n, vel);                                  /* the voice's own: the header shows it too */
-        midi_note_on(n, vel);
-        seq_held = n;
-        seq_struck++;
+        seq_strike(n, vel, fifth);                       /* the voice's own: the header shows it too */
         /* the palm is on it: a choke. Otherwise the gate, grown by every step tied onto this one. */
         seq_off = (s->art & R_MUTE) ? len / 5u : seq_hold(seq_pos, gate);
     }
@@ -1450,7 +1470,10 @@ static void seq_walk(int32_t *lr, uint32_t n, uint32_t g)
         if (seq_off) {
             if (seq_off <= ev) {
                 seq_off = 0;
-                seq_hush();
+                /* the hand still holds this pitch and is recording it: let the tie watcher
+                 * decide at the step edge instead of cutting the note and re-striking it there */
+                if (!(rec_run && seq_held >= 0 && rec_step_of[seq_held] >= 0))
+                    seq_hush();
             } else
                 seq_off -= ev;
         }
@@ -1472,6 +1495,7 @@ static void seq_start(void)
     seq_subf = 0;
     seq_off = 0;
     seq_held = -1;
+    seq_held5 = -1;
     seq_next = 1u;                             /* the first step sounds now, not one sixteenth late */
     seq_run = 1;
     eng_drum_level(1.0f);
@@ -1513,29 +1537,29 @@ static int seq_pat_of(const char *n)
 }
 
 /* R5 the recorder's hand (slice B): what a strike writes, and what a release adds. One pitch rule
- * (degrees while the lock is on, the note as struck when it is off), one window (the step sounding
- * now), one replacement (a punch-in owns the step it lands in and nothing else — a mistake is
- * fixed by playing over it, and the clock is the metronome you hear it against). */
+ * (degrees while the lock is on and the note is inside the tonic octave's scale window, the note
+ * as struck otherwise), one window (the step sounding now), one replacement (a punch-in owns the
+ * step it lands in and nothing else — a mistake is fixed by playing over it, and the clock is the
+ * metronome you hear it against). */
 static uint8_t rec_pitch(int32_t note)
 {
     uint8_t m = set.mode < NMODES ? set.mode : 1, L = SCALE_LEN[m], d, pick = 0;
     int32_t base = 60 + 12 * (int32_t)set.octave + (int32_t)set.tonic;
-    if (!set.locked || set.wave == 1) {              /* the free board and the gliding BOTTOM: as struck */
-        if (note < 0)
-            note = 0;
-        if (note > 127)
-            note = 127;
-        return (uint8_t)(0x80u | (uint8_t)note);
+    if (note < 0)
+        note = 0;
+    if (note > 127)
+        note = 127;
+    if (set.locked && set.wave != 1
+        && note >= base && note <= base + (int32_t)SCALE_DEG[m][L - 1u]) {
+        for (d = 0; d < L; d++)
+            if (base + (int32_t)SCALE_DEG[m][d] <= note)
+                pick = d;                            /* the degree at or under: the grid cannot write a wrong note */
+        return (uint8_t)(pick + 1u);
     }
-    while (note > base + (int32_t)SCALE_DEG[m][L - 1u] && note > base)
-        note--;                                      /* above the tenth: the window's top is the grid's */
-    for (d = 0; d < L; d++)
-        if (base + (int32_t)SCALE_DEG[m][d] <= note)
-            pick = d;                                /* the degree at or under: the grid cannot write a wrong note */
-    return (uint8_t)(pick + 1u);
+    return (uint8_t)(0x80u | (uint8_t)note);        /* the free board, the gliding BOTTOM, or outside the octave: as struck */
 }
 
-static void rec_strike(int32_t note, uint32_t vel)
+static void rec_strike(int32_t note, uint32_t vel, int fifth)
 {
     uint8_t s = (uint8_t)((seq_pos + RIFF_STEPS - 1u) % RIFF_STEPS);   /* the step sounding: the last one struck */
     uint8_t art;
@@ -1553,24 +1577,19 @@ static void rec_strike(int32_t note, uint32_t vel)
         art |= R_ACC;                             /* struck hard: the hand's own accent */
     if (set.mute)
         art |= R_MUTE;                            /* the toggle was already on when the pick fell */
+    if (fifth)
+        art |= R_FIFTH;                           /* a chord key: the fifth comes back on playback */
     riff[s].pit = rec_pitch(note);                /* the step is this take's now, whole */
     riff[s].art = art;
     rec_step_of[note] = (int8_t)s;                /* held down: the tie watcher reads this at the edge */
-    rec_t_of[note] = plat_ms();
     set_dirty = 1;                                /* SAVE lights: the bar has new ink */
 }
 
-static void rec_release(int32_t note, uint32_t now)
+static void rec_release(int32_t note)
 {
-    int8_t st;
     if (note < 0 || note > 127)
         return;
-    st = rec_step_of[note];
-    if (st < 0)
-        return;                                   /* not a strike the recorder wrote */
-    if (now - rec_t_of[note] < 90u)
-        riff[st].art = (uint8_t)(riff[st].art | R_MUTE);   /* gone inside a stroke: the palm was on it after all */
-    rec_step_of[note] = -1;
+    rec_step_of[note] = -1;                       /* the key is up: no more ties (m is the toggle's, never the release's) */
 }
 
 static void rec_clear(void)                       /* the held REC of the decisions: the bar, emptied */
@@ -1652,12 +1671,12 @@ static void input(void)
             ui.prs[k] = 0;
             key_release(k);
             if (rec_run)
-                rec_release(note, plat_ms());      /* R5: how long the pick held decides m, and ends the tie */
+                rec_release(note);                 /* R5: the key is up: the tie watcher stops here */
         } else if ((keys & bit) && set.mute && !ui.gated[k] && plat_ms() - ui.down_t[k] >= 90u) {
             ui.gated[k] = 1;                 /* chug: the stroke was the pick's, the finger can keep holding */
             key_gate(k);
             if (rec_run)
-                rec_release(note, plat_ms());      /* the pick let go at 90 ms even if the finger did not: a chug does not tie */
+                rec_release(note);                 /* the pick let go at 90 ms even if the finger did not: a chug does not tie */
             ui.redraw = 1;
         } else if ((keys & bit) && touch_pressure(k) != ui.prs[k]) {   /* pressure: poly aftertouch */
             ui.prs[k] = touch_pressure(k);
@@ -2149,10 +2168,8 @@ void app_host_reboot(void)
         riff[i].pit = 0;
         riff[i].art = 0;
     }
-    for (i = 0; i < 128; i++) {
+    for (i = 0; i < 128; i++)
         rec_step_of[i] = -1;
-        rec_t_of[i] = 0;
-    }
     rec_last_s = -1;
     rec_last_e = 0;
     rec_instep = 0;

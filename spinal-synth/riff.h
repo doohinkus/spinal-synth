@@ -7,15 +7,16 @@
  * Positional: one token per step, always sixty-four of them, so the text lines up with the
  * screen's grid and a diff of two riffs shows two riffs, not a re-encoding.
  *
- *   token  =  pitch [ratchet] [mute] [tie] [accent]
+ *   token  =  pitch [ratchet] [mute] [tie] [accent] [fifth]
  *   pitch  =  "." a rest | "1".."7" a degree of the locked scale | "C4" "F#3" "Bb2" an absolute note
  *   ratchet=  "r2" "r3" "r4"   how many hits the step is cut into (the gallop and the d-beat)
  *   mute   =  "m"              the palm is on it
  *   tie    =  "^"              no re-trigger: the note before holds through it
  *   accent =  ">"              struck harder
+ *   fifth  =  "+"              power chord: playback adds the fifth (recorded from a chord key)
  *
- * Canonical order is pitch, ratchet, mute, tie, accent: riff_format() always writes that, so a
- * riff typed one way and a riff typed another are the same text after one pass, and
+ * Canonical order is pitch, ratchet, mute, tie, accent, fifth: riff_format() always writes that,
+ * so a riff typed one way and a riff typed another are the same text after one pass, and
  * parse -> format -> parse is the identity. A rest takes no articulation: nothing to mute.
  *
  * The grid's own bars are fixed (sixteenths over four bars); a record that wants two plays its
@@ -34,7 +35,7 @@
 #define RIFF_BARS  4
 #define RIFF_BEAT (RIFF_STEPS / (RIFF_BARS * 4))   /* four steps to the click */
 
-enum { R_MUTE = 1, R_TIE = 2, R_ACC = 4 };  /* art's flags; the ratchet rides above them */
+enum { R_MUTE = 1, R_TIE = 2, R_ACC = 4, R_FIFTH = 32 };  /* art's flags; the ratchet rides at bits 3-4 */
 
 typedef struct {
     uint8_t pit;                            /* 0 rest, 1..7 the degree, 0x80 | midi an absolute note */
@@ -45,7 +46,7 @@ static int riff_ratchet(const riff_step *s) { return (int)((s->art >> 3) & 3u) +
 
 static void riff_set_ratchet(riff_step *s, int n)
 {
-    s->art = (uint8_t)((s->art & 7u) | (uint8_t)(((uint32_t)n - 1u) << 3));
+    s->art = (uint8_t)((s->art & (uint8_t)~((uint32_t)3u << 3)) | (uint8_t)(((uint32_t)n - 1u) << 3));
 }
 
 /* the note a token's head names, MIDI 0..127, with *used set to the characters it took; -1 when
@@ -105,8 +106,9 @@ static int riff_token(const char *t, int len, riff_step *s)
                 return 0;
             riff_set_ratchet(&v, t[i + 1] - '0');
             i += 2;
-        } else if (t[i] == 'm' || t[i] == '^' || t[i] == '>') {
-            uint8_t f = (uint8_t)(t[i] == 'm' ? R_MUTE : t[i] == '^' ? R_TIE : R_ACC);
+        } else if (t[i] == 'm' || t[i] == '^' || t[i] == '>' || t[i] == '+') {
+            uint8_t f = (uint8_t)(t[i] == 'm' ? R_MUTE : t[i] == '^' ? R_TIE
+                                : t[i] == '>' ? R_ACC : R_FIFTH);
             if (v.art & f)
                 return 0;                   /* a flag twice is not two of them */
             v.art |= f;
@@ -186,6 +188,8 @@ static int riff_format(const riff_step *g, char *out, int cap)
             tok[k++] = '^';
         if (s->pit && (s->art & R_ACC))
             tok[k++] = '>';
+        if (s->pit && (s->art & R_FIFTH))
+            tok[k++] = '+';
         if (n + k + 1 >= cap)
             return -1;
         if (i)
