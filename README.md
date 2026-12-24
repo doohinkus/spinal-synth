@@ -23,11 +23,12 @@ red flash only when you cross ten.
 R1–R4 are done and running on a real FM-1: the voice engine (PolyBLEP, 6 poly
 voices plus the Big Bottom unison), the tube drive and ZDF filter, the arena FX
 and the past-11 stage, the candle UI with its five macro pages, the scale lock,
-one-finger power chords, palm mute and the pinch. R5 is in progress — the
-64-step grid, its text grammar, the sample-accurate clock and the drum kit have
-landed; live recording, the eight kit lanes and the global settings page are
-next (`spinal-synth/docs/plan-drafts/R5-RECORD.md`). R6 (patches, MIDI, ship),
-R7 (the play page) and R8 (the Bootleg Crate) are planned.
+one-finger power chords, palm mute and the pinch. R5 (the 64-step grid and the
+recorder), R6 (patches, persistence, MIDI, ship) and R7 (the play page) are
+done. R8 (the Bootleg Crate) is in progress: slice 1 — the `.spn` record format,
+`tools/track.py` and the round-trip tests — landed 2026-12-23; the firmware
+crate, SysEx exchange, store pages and factory pack are next
+(`spinal-synth/docs/RECORDS.md`).
 
 The design decisions and the milestone plan live in [PLAN.md](PLAN.md).
 
@@ -40,6 +41,7 @@ fm1-build notes):
 ```sh
 export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
 export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
+export PATH="$HOME/emsdk:$HOME/emsdk/upstream/emscripten:$PATH"   # emcc lives here
 
 tools/build.py spinal-synth --host    # host simulator
 tools/build.py spinal-synth --web     # browser emulator (needs emcc)
