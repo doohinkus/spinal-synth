@@ -94,16 +94,18 @@ booting clean (`no crash recorded`); the panel's verdict on the sparkles was "gr
 Page 1 stops drawing the four macro rows and the candle: its body band is a 240 x 196 1-bit
 portrait (`stack.h`) and the four knobs transform it, the way page 7's band turns skull.
 
-- **Art:** `art/jpg2stack.py` reads the hand's references -- `amp-stack.jpeg` (the face),
-  `amp-stack-skull.jpeg` (the same head skulled) and `amp-stack-clown.jpeg` (the same head as
-  a clown) -- crops each to the band's grid and cuts each at its own cut (face 120, skull 150,
-  clown 128: tuned side by side with the reference so the halftone, the jaw and the clown's nose
-  survive). The halftone is kept whole: the paper's dots are the reference's own texture, and
-  the shape-guessed cleanup before it left speckle where the figure's edge was guessed. All
-  three share one grid, so the page can mix them row by row. The face reference was swapped
-  for the hand's second portrait on 2026-12-22; the skull and clown cuts stay the first's, by
-  the hand's choice.
-- **The knobs:** `CRUNCH` wipes the face into the skull from the bottom up on a hard line;
+- **Art:** `art/jpg2stack.py` reads the hand's references -- `amp-stack-skull.jpeg` (the same head
+  skulled) and `amp-stack-clown.jpeg` (the same head as a clown) -- crops each to the band's grid
+  and cuts each at its own cut (skull 150, clown 128: tuned side by side with the reference so the
+  halftone, the jaw and the clown's nose survive). The halftone is kept whole: the paper's dots
+  are the reference's own texture, and the shape-guessed cleanup before it left speckle where the
+  figure's edge was guessed. Both share one grid, so the page can mix them row by row. The face
+  reference (`amp-stack.jpeg`, cut 120) was removed on 2026-12-23 by the hand's word: the skull is
+  the whole portrait now, and the diagonal effect takes the face's place.
+- **The knobs:** `CRUNCH` tears ten-pixel diagonal bands on the skull (constant `x + y`); the odd
+  bands slide ±`c/3` px along the band's normal (0 px at 0–2, ±1 at 3–5, ±2 at 6–8, ±3 at 9–11 —
+  the K2/K3 scale), so 0–2 is the clean skull and 3–11 tears it. Re-cut 2026-12-23, replacing the
+  bottom-up face → skull wipe;
   `REZO` tears ten-column bands vertically (the mirror of `SHRED`'s ten-row bands sideways);
   `VOLUME` reveals the clown from the bottom up (`STACK_H - v*STACK_H/11`), drawn over whatever
   CRUNCH has underneath. No dither anywhere: the picture is cuts and shifted bands.
@@ -115,6 +117,25 @@ portrait (`stack.h`) and the four knobs transform it, the way page 7's band turn
   their alt text updated), `riff_test` 60. `docs/UI.md` §2 notes page 1 as the shared layout's
   exception. Device `05ECFA46`: image **315468 B**, `.ram_text` 16552 of 32768, `.data+.bss` 81236 of
   98304, pool 286680 of 344064, package 616816 B.
+- **CRUNCH re-cut 2026-12-23 (diagonal band tear):** `app.c`'s `amp_screen()` drops `kline`;
+  `dtear = c/3` and per pixel `dband = (x+y)/10`, sampled at `(x+d, y+d)` with
+  `d = (dband & 2) ? -dtear : dtear`; K2's vertical tear, K3's row offset, K4's clown overlay and
+  CRUNCH's audio are unchanged. First landed build `4438D1F2`: image **315548 B** (+80),
+  `.ram_text` 16552 of 32768, `.data+.bss` 81236 of 98304, pool 286680 of 344064, package 616816 B;
+  installed on the unit with the user's word (boot logged `no crash recorded`; the reader said
+  `SPINAL SYNTH. OCTAVE +0. WAVE RIFF`).
+- **Face removed 2026-12-23:** by the hand's word the mustache portrait is gone —
+  `docs/img/references/amp-stack.jpeg` deleted, `FACE` dropped from `art/jpg2stack.py`, and
+  `stack.h` holds `STACK_SKULL` and `STACK_CLOWN` only (both bitmaps byte-identical to before).
+  `amp_screen()` now reads `STACK_SKULL` as the whole portrait, with K4's clown overlay unchanged,
+  so CRUNCH 0–2 is the clean skull and 3–11 slides the odd diagonal bands ±1..±3 px. Host **587
+  assertions green, 0 FAIL**; screens re-shot and inspected at CRUNCH 0/1/2/3/6/9/11 (0–2 identical
+  clean skull, 3/6/9/11 shifting, K2/K3/K4 still compose); `docs/img/screen-ready.png` and
+  `screen-playing.png` refreshed; `riff_test` 60 checks, 0 failures. Device build `6B693AE5`:
+  image **309596 B** (−5952), `.ram_text` 16552 of 32768, `.data+.bss` 81236 of 98304, pool 286680
+  of 344064, package 616816 B. Web build not run here (`emcc` not on this machine). Installed on
+  the unit with the user's word: the boot logged `no crash recorded` and the reader said
+  `SPINAL SYNTH. OCTAVE +0. WAVE RIFF`.
 
 ## Core concept
 

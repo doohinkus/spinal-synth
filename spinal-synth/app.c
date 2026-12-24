@@ -2279,18 +2279,18 @@ static void riff_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint1
     }
 }
 
-/* AMP STACK, page 1 (re-faced 2026-12-22): the portrait is the page. K1 wipes the face into
- * the skull from the bottom up, K2 and K3 tear the picture vertically and horizontally,
- * K4 reveals the clown from the bottom up - all hard cuts and shifted bands, no dither.
- * stack.h holds the three cuts on one grid. The four macro bars and the candle retire from
- * this page only: the picture is their meter. */
+/* AMP STACK, page 1 (re-faced 2026-12-22, face removed and CRUNCH re-cut 2026-12-23): the
+ * portrait is the page. The skull is the picture and K1 tears its ten-pixel diagonal bands (the
+ * odd bands slide ±c/3 px along their normal), K2 and K3 tear the picture vertically and
+ * horizontally, K4 reveals the clown from the bottom up - all hard cuts and shifted bands, no
+ * dither. stack.h holds the two cuts on one grid. The four macro bars and the candle retire
+ * from this page only: the picture is their meter. */
 static void amp_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16_t hi)
 {
     uint8_t rf[STACK_W / 8];
     int32_t x, y, b, c = mp[0][0], r = mp[0][1], sh = mp[0][2], v = mp[0][3];
-    int32_t kline = STACK_H - c * STACK_H / 11;  /* K1: the skull, rising from the foot */
     int32_t cline = STACK_H - v * STACK_H / 11;  /* K4: the clown, rising from the foot */
-    int32_t vtear = r / 3, htear = sh / 3;
+    int32_t vtear = r / 3, htear = sh / 3, dtear = c / 3;
     (void)dim;
     (void)hi;
     for (y = 0; y < STACK_H; y++) {
@@ -2303,19 +2303,24 @@ static void amp_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16
         for (b = 0; b < STACK_W / 8; b++)
             rf[b] = 0;
         for (x = 0; x < STACK_W; x++) {
-            int32_t sy = y;                         /* K2: ten-column bands pulled up or down, alternating */
+            /* K1: ten-pixel diagonal bands along x+y; the odd bands slide along their normal
+             * (x and y together), alternating direction and flipping every two */
+            int32_t dband = (x + y) / 10;
+            int32_t d = 0;
+            if (dband & 1)
+                d = (dband & 2) ? -dtear : dtear;
+            int32_t sx = x + d;
+            int32_t sy = y + d;                     /* K2: ten-column bands pulled up or down, alternating */
             if (vtear > 0) {
                 int32_t band = x / 10;
-                if (band & 1) {
+                if (band & 1)
                     sy += (band & 2) ? -vtear : vtear;
-                    sy = sy < 0 ? 0 : sy >= STACK_H ? STACK_H - 1 : sy;
-                }
             }
+            sx = sx < 0 ? 0 : sx >= STACK_W ? STACK_W - 1 : sx;
+            sy = sy < 0 ? 0 : sy >= STACK_H ? STACK_H - 1 : sy;
             int32_t on = sy >= cline
-                ? (STACK_CLOWN[sy][x >> 3] >> (7 - (x & 7))) & 1u    /* K4's reveal: the clown... */
-                : sy >= kline
-                    ? (STACK_SKULL[sy][x >> 3] >> (7 - (x & 7))) & 1u   /* ...K1's: the skull... */
-                    : (STACK_FACE[sy][x >> 3] >> (7 - (x & 7))) & 1u;   /* ...else the face */
+                ? (STACK_CLOWN[sy][sx >> 3] >> (7 - (sx & 7))) & 1u       /* K4's reveal: the clown... */
+                : (STACK_SKULL[sy][sx >> 3] >> (7 - (sx & 7))) & 1u;      /* ...else the skull, torn by K1 */
             if (on)
                 rf[x >> 3] |= (uint8_t)(0x80u >> (x & 7));
         }

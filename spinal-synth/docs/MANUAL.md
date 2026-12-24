@@ -7,7 +7,7 @@ grid with a synthesized drum kit under it, a scale lock that makes every key in 
 volume that goes to eleven. As you use a control, its name shows on the screen — and a screen
 reader can have the whole picture, spoken (see The screen reader).
 
-![Spinal Synth at rest: the AMP STACK page as a one-bit portrait, K4's reveal already most of the way up so the clown owns the page, CRUNCH's skull showing above it, the strip reading OCT +0, E4 PENTA, 50%](img/screen-ready.png "Spinal Synth at rest")
+![Spinal Synth at rest: the AMP STACK page as a one-bit portrait, K4's reveal already most of the way up so the clown owns the page, CRUNCH's diagonal skull bands showing above it, the strip reading OCT +0, E4 PENTA, 50%](img/screen-ready.png "Spinal Synth at rest")
 
 ---
 

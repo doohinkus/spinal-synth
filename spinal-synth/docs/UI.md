@@ -120,13 +120,16 @@ The LFO page splits into halves (1/2: RATE, SHAPE over the waveform; 2/2: AMOUNT
 framed icon cells with a meter each); the ENV page draws its four macros as framed cells with
 twelve-block meters.
 
-**Page 1 is the exception since 2026-12-22:** its body band is the portrait (`stack.h`, 240 x 196,
-three cuts of one head on one grid), and the four macros act on the picture instead of drawing rows:
-`CRUNCH` wipes the face into the skull from the bottom up, `REZO` tears ten-column bands vertically,
-`SHRED` tears ten-row bands sideways, `VOLUME` reveals the clown from the bottom up (`STACK_H -
-v·STACK_H/11`: at 0 nothing, at 11 the clown alone). Every one is a hard cut or a shifted band, no
-dither; the clown's reveal draws over the skull's. The four macro rows
-and the candle retire from this page only; the other macro pages keep the shared layout.
+**Page 1 is the exception since 2026-12-22 (face removed and CRUNCH re-cut 2026-12-23):** its body
+band is the portrait (`stack.h`, 240 x 196, two cuts of one head on one grid: the skull is the
+portrait, the clown K4 reveals), and the four macros act on the picture instead of drawing rows:
+`CRUNCH` tears ten-pixel diagonal bands (constant `x + y`) — the odd bands slide ±`c/3` px along
+the band's normal (0 px at 0–2, ±1 at 3–5, ±2 at 6–8, ±3 at 9–11 — the K2/K3 scale), so 0–2 is
+the clean skull and 3–11 tears it. `REZO` tears ten-column bands vertically, `SHRED` tears ten-row
+bands sideways, `VOLUME` reveals the clown from the bottom up (`STACK_H - v·STACK_H/11`: at 0
+nothing, at 11 the clown alone). Every one is a hard cut or a shifted band, no dither; the clown's
+reveal draws over the skull. The four macro rows and the candle retire from this page only; the
+other macro pages keep the shared layout.
 
 ### Encoders — the four macro knobs, `K1..K4`, always mapped by slot to `MAC_NAME[page-1][slot]`
 
