@@ -25,9 +25,14 @@ Read **PLAN.md** (repo root) at the start of any session working on this project
 - The app lives in `spinal-synth/`. Everything else is fm1-base (the `upstream` remote) and its `bsp` submodule — do not rewrite platform code from the app; use `plat.h`.
 - All hardware facts come from `bsp/docs/` (`BOARD_IO.md`, `CPU.md`) — never assume pins, rates, or controls.
 - Audio callback rules: zero `malloc`, Q15/Q31 fixed point, every 64-bit multiply helper marked `noinline` (the pi32v2 bug, `bsp/docs/CPU.md`).
-- Builds and tests (from the repo root):
+- Builds and tests (from the repo root). **Always export the toolchain env first** — `emcc` IS installed
+  (`~/emsdk/upstream/emscripten/emcc`, Emscripten 6.0.12) but is not on the default PATH, and `--web`
+  needs it; a missing PATH is not a missing toolchain:
 
   ```sh
+  export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
+  export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
+  export PATH="$HOME/emsdk:$HOME/emsdk/upstream/emscripten:$PATH"
   tools/build.py spinal-synth --host
   spinal-synth/build/host/spinal-synth_host spinal-synth/tests/basic.txt spinal-synth/build/host
   tools/build.py spinal-synth --web
