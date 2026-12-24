@@ -176,7 +176,8 @@ recorded sequence did not sound like the audition. Four causes, all fixed:
   `.data+.bss` 80724 of 98304 (−512: `rec_t_of[]` gone), pool 286680 of 344064, package 616816 B.
   Web build not run here (`emcc` not on this machine). Docs: `spinal-synth/docs/RECORDS.md` grammar
   (`+`), `riff.h` header, `app.c` comments. Installed on the unit with the user's word: the boot
-  logged `no crash recorded` and the reader said `SPINAL SYNTH. OCTAVE +0. WAVE RIFF`.
+  logged `no crash recorded` and the reader said `SPINAL SYNTH. OCTAVE +0. WAVE RIFF`; the hand's
+  panel check of the recorder came back "Records is good."
 
 ## Core concept
 
