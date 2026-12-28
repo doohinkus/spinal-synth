@@ -57,3 +57,24 @@ USER 5	user 5
 USER 6	user 6
 USER 7	user 7
 USER 8	user 8
+PAGE THE CRATE	page, the crate
+PAGE GRAVEYARD	page, graveyard
+THE CRATE	the crate
+GRAVEYARD	graveyard
+RECORD	record
+CRATE EMPTY	crate empty
+CRATE FULL	crate full
+NO RECORDS	no records
+GRAVEYARD EMPTY	graveyard empty
+BURIED	buried
+BURY?	bury?
+CLEAR GRAVEYARD?	clear graveyard?
+GRAVEYARD CLEARED	graveyard cleared
+CLEAR FAILED	clear failed
+BURY FAILED	bury failed
+SAVED	saved
+SAVE FAILED	save failed
+4 KB FILLER	four kilobyte filler
+8 KB SLEEVE	eight kilobyte sleeve
+EDITED	edited
+SLOT	slot

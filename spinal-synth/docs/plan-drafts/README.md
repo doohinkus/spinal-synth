@@ -17,6 +17,11 @@ Decisions graduate into `PLAN.md` (repo root) — this folder is working paper: 
   band retired), D7 (kit audition, passed on the unit).
 - `R6-E-SHIP.md` — **shipped 2026-12-21**: manual whole-rewrite, site, frozen numbers (release
   1.0, `EE2AC717`), hardware checklist (the hand: PASS). Publish is the last step, on the word.
+- `R8-2-CRATE.md` — **landed 2026-12-27**: R8 slice 2 — the crate in flash (32 × 8 KiB slots at
+  `0x97000`), `crate.h`, SPN7 settings record, `bars` in the sequencer, THE CRATE (page 8) and
+  GRAVEYARD (page 9), host tests; followed the same day by slice 3 (the USB-MIDI SysEx exchange in
+  `app_sysex`, `tools/crate.py`, `tests/crate_tool_test.py`), installed on the unit. Its spec lives
+  in `docs/RECORDS.md`; slices 4–5 remain.
 - The UI flow pass (control grammar) had no paper of its own — it ran from the machine-wide plan
   (`~/.opencode/plan/spinal-ui-flow.md`, retired once folded): slices A (page model, the screen
   dial, THE RIFF page seven), B (the held-button combos, PRESET's Setlist walk) and C (the

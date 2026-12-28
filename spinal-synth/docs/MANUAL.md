@@ -1,9 +1,9 @@
 # Spinal Synth
 
 Spinal Synth is a metal riff machine for the M-VAVE FM-1, built on Charles Vestal's fm1-base.
-Seven screens, one big analog voice with two faces, seventy-two patches (sixty-four factory,
+Nine screens, one big analog voice with two faces, seventy-two patches (sixty-four factory,
 eight of your own), a sixty-four-step riff
-grid with a synthesized drum kit under it, a scale lock that makes every key in tune, and a
+grid with a synthesized drum kit under it, a record crate that plays whole tunes off the flash, a scale lock that makes every key in tune, and a
 volume that goes to eleven. As you use a control, its name shows on the screen — and a screen
 reader can have the whole picture, spoken (see The screen reader).
 
@@ -53,11 +53,12 @@ firmware back. You can recover an FM-1 that doesn't start, too. For details, see
 | The candle | The house meter on the right of the macro rows (pages 2–5): ten stones of wax with their scale, and a flame above the nine when the volume runs hot. Page 1 retires it with the rows. |
 | The strip | One thin line along the foot: the octave (OCT), the key and scale when the lock is binding (like `E4 PENTA`) or FREE, MUTE and PINCH while they're on, the last cable's message (the port, and its bytes while there's room), and the volume as a number. The keys themselves aren't drawn — the panel has the real twenty-seven, and the header names the note you're holding. |
 
-The seven screens: five of macros — **AMP STACK, OSCILLATORS, LFO, ENV, RIFF & FX** — then the
-band's own page, **SETTINGS**, and the sequencer's picture, **THE RIFF**. The ALGO knob is the dial
-between them: one detent, one screen, wrapping. The buttons go where their labels point: **SEQ**
-to THE RIFF, **LFO** through its two pages and back, **ENV** in and out, **GLO** to SETTINGS,
-**HOME** back to AMP STACK, and **EDIT** walks only the five macro screens.
+The nine screens: five of macros — **AMP STACK, OSCILLATORS, LFO, ENV, RIFF & FX** — then the
+band's own page, **SETTINGS**, the sequencer's picture, **THE RIFF**, the record player, **THE CRATE**,
+and its **GRAVEYARD**. The ALGO knob is the dial between them: one detent, one screen, wrapping. The
+buttons go where their labels point: **SEQ** to THE RIFF, **LFO** through its two pages and back,
+**ENV** in and out, **GLO** to SETTINGS, **HOME** back to AMP STACK, and **EDIT** walks only the five
+macro screens.
 
 ### The two modulation pages
 
@@ -98,17 +99,17 @@ all you did was the tap.**
 | --- | --- |
 | Keys | Play the voice at one level, however hard they land. Each key also sends its note over USB and Bluetooth, on channel 1: the twenty lowest with the velocity they landed at, the top seven at one velocity. Press a held key harder to send aftertouch. The last key you pressed is the one that sounds. |
 | OCT− · OCT+ | Set the octave, from −2 to +2. |
-| PRESET | Walks the setlist: seventy-two stops, one a detent, wrapping, each loaded whole — the sixty-four factory patches, then the eight user slots, with a slot's own name once you've saved one there. The macros, the wave, the filter, the kit and the pattern all come with it. The row PATCH on the settings page is the same number. |
+| PRESET | Walks the setlist: seventy-two stops, one a detent, wrapping, each loaded whole — the sixty-four factory patches, then the eight user slots, with a slot's own name once you've saved one there. The macros, the wave, the filter, the kit and the pattern all come with it. The row PATCH on the settings page is the same number. On THE CRATE page PRESET (and SELECT) browses the crate instead. |
 | MASTER | Sets the volume. Past ten the stones come down — the ONE LOUDER collapse plays once over the screen, and the one red the instrument keeps rides the meter. |
-| ALGO | The screen dial: seven stops, one detent a screen, wrapping, each one named as you land. On SETTINGS the knob belongs to the rows instead, so you can work the page without falling off it. |
-| SAVE | Keeps everything the record holds (see Saving). Its light shows while there's something to save. |
-| REC | Punches the hand into the riff grid: press to start recording over the rolling bar — every key you play replaces only the step it lands in — and press again to stop with the bar playing on. A note from the bottom ten keys keeps its power-chord fifth when the grid plays it back, a quick tap rings as a normal note (only FX records a palm mute), and a note held across steps is one voice while you audition it. **Held a second, it clears the bar first** (the release does not also punch). Its light means the grid is taking punches. On SETTINGS's BLUETOOTH row a tap instead looks for devices (see MIDI and audio). |
+| ALGO | The screen dial: nine stops, one detent a screen, wrapping, each one named as you land. On SETTINGS the knob belongs to the rows instead, so you can work the page without falling off it. |
+| SAVE | Keeps everything the record holds (see Saving). Its light shows while there's something to save. While a crate record is worn, SAVE writes your edits back into that record. |
+| REC | Punches the hand into the riff grid: press to start recording over the rolling bar — every key you play replaces only the step it lands in — and press again to stop with the bar playing on. A note from the bottom ten keys keeps its power-chord fifth when the grid plays it back, a quick tap rings as a normal note (only FX records a palm mute), and a note held across steps is one voice while you audition it. **Held a second, it clears the bar first** (the release does not also punch). Its light means the grid is taking punches. On SETTINGS's BLUETOOTH row a tap instead looks for devices (see MIDI and audio). On THE CRATE a hold buries the worn record; on GRAVEYARD a hold clears the tombstones (see The Bootleg Crate below). |
 | GLO | Opens and shuts the band's page (SETTINGS): thirteen rows of the band's own switches, in a window you walk. Its light shows while the page is up. |
 | SEL | Taps the scale lock on and off (lit while locked, and the strip names the key it's binding to). **Held, it asks and then fires SPONTANEOUS COMBUSTION**: while your thumb sits, the header says `COMBUSTION?`, and a moment later every dial in the band goes somewhere random — volume never below seven, the screen shakes, it's Spinal Tap. The fire lands while the thumb is still down, and letting go after it says nothing further; let go before it and the release is simply the lock's tap. |
 | LFO | Walks the LFO page: 1/2 for RATE and SHAPE, 2/2 for AMOUNT and DEST, then back where you came from. One oscillator with three destinations running at once — the filter (the old wah), the pitch (vibrato and growl), and the amp (a per-voice tremolo) — each keeping its own amount; DEST picks which amount AMOUNT edits. The low synced RATE stops keep the wah-on-the-beat feel; the high ones run free up to 400 Hz. (LFO threw combustion once; that deed moved to held SEL.) |
 | ENV | Opens and closes the ENV page: a real ATTACK / DECAY / SUSTAIN / RELEASE for the amp, instead of a fixed snap, drawn as four framed block meters. |
 | SEQ | Jumps to THE RIFF, the sequencer's own screen, from anywhere. |
-| EDIT · HOME | EDIT walks the five macro screens, never the other two; HOME returns to AMP STACK from any screen. |
+| EDIT · HOME | EDIT walks the five macro screens, never the other four; HOME returns to AMP STACK from any screen. |
 | SEL · SELECT · the wheels | The scale: SEL is the lock, SELECT picks the key (twelve stops — `KEY C` … `KEY B`), and the six modes ride **held HOME + SELECT** — PENTA, NAT MINOR, PHRYG DOM, HARM MIN, DORIAN, BLUES — with the MODE row as the same wheel from the band's page. With the lock on, no key can play a wrong note. |
 | FX | Taps the palm mute (lit while on): the note is the pick's, not the finger's. It is also the only thing that records a muted step (`m`) while REC is in. **Held with PRESET it cycles the wave**: RIFF, BIG BOTTOM, LEAD, either direction. |
 | ARP | The pinch harmonic: lit while armed, the next strike squeals. |
@@ -121,13 +122,21 @@ all you did was the tap.**
 
 Press SAVE to keep what the band remembers: the riff grid itself, the patch worn (and with it the
 wave it wears), the scale lock with its key and mode, the octave, the screen you were on (all
-seven count), the drum kit and pattern, the two feels (swing and gate), the LFO's three amounts and
+nine count), the drum kit and pattern, the two feels (swing and gate), the LFO's three amounts and
 which destination it points at, the screen colour, and whether Bluetooth is on.
 They come back the next time the FM-1 starts. SAVE stays lit while there are changes to save.
 The patch bank is separate: on the band's page, the SAVE TO row writes the face you're wearing into
 one of the eight user slots the moment you press SAVE there (a patch save, not a settings save) —
 so the bank keeps your patches even if you never save the record afterwards, and the record only
 remembers which number was worn.
+
+While a crate record is worn (see The Bootleg Crate below), SAVE writes your edits back into
+that record — the band and the tune — and keeps its name, tagline and cover, then keeps the boot
+state too so power-off returns to the same record. The crate is separate from the settings record
+and from the patch bank: records live in their own slots and are not touched by SAVE TO or by a
+Setlist patch load (which simply takes the face back from the record). The saved settings record
+is SPN7 now (156 bytes); an older saved record is reset once on the first boot after this update
+(the Setlist and the records in the crate are kept).
 
 ![PRESET walked from THE RIFF to BIG BOTTOM: the patch says its name, the four bars land on the unison's own numbers, OCT +1, and the strip reads FREE — the BOTTOM glides one line, so there's no scale to name](img/screen-settings.png "BIG BOTTOM, worn by the knob")
 
@@ -166,9 +175,9 @@ with — and every one of the sixty-four has a groove; none of them leaves you i
 PRESET (or the PATCH row) and the band changes clothes around you. Turn KIT or DRUMS afterwards
 to wear a different face — that's yours to keep through SAVE, and the next patch takes it back.
 The first two patches are THE RIFF and BIG BOTTOM, the faces the instrument came with — their
-LFO and ENV numbers were re-set when those pages were redesigned. An older saved record still
-loads; its old page-3 bytes are now read as LFO settings and its old page-4 bytes as the envelope,
-so walk the knobs again on a patch you know before you trust its modulation.
+LFO and ENV numbers were re-set when those pages were redesigned. The saved settings record is
+SPN7 (156 bytes) since the Bootleg Crate landed; a record saved by an older firmware is reset
+once on first boot (see Saving), and the Setlist and the crate's records are kept.
 
 Eight more slots are yours. Wear a face you like, walk the band's page to SAVE TO, pick USER 1–8
 and press SAVE: the patch, its name and a checksum of it go into flash, and the walk wears it from
@@ -191,6 +200,42 @@ name that answers by ear whatever the kit's face. The header's right corner show
 the grid is stopped, two bars while it runs. The screen is the band's page like any other: the
 record keeps it through SAVE. Writing the bar is the recorder's (REC, see above) or the
 computer's.
+
+### The Bootleg Crate — pages eight and nine
+
+![THE CRATE, page eight: a 96 x 96 cover in the sleeve window, the record's name and tagline underneath, 1/1 and SLOT 1 on the right](img/screen-crate.png "THE CRATE")
+
+A record is one small file: a tune (sixty-four steps), the band it's played with, and a cover. The
+FM-1 keeps up to thirty-two of them in its flash, and the ALGO dial's eighth stop, **THE CRATE**,
+is the record player. The cover fills the sleeve window at the top of the screen, with the record's
+name below it, then its tagline, how many records there are (`n/N`), whether it's a 4 KB filler or an
+8 KB sleeve, and either `SLOT n` or `EDITED` when you've changed something since it was loaded.
+
+- **SELECT or PRESET** browses the records, wrapping, and wears each one whole: the macros, the
+  wave, the filter, the kit and pattern, the key lock with its key and mode, the octave, the clock,
+  swing and gate, the LFO, and the grid. The record's number of bars is respected too: a two-bar
+  tune loops its first thirty-two steps. Changing records lifts the needle first.
+- **PLAY** puts the needle down (the sequencer plays the record, and MIDI out follows it: the tune
+  on channel 1, the power-chord fifth where a step carries it, drums on 10); again lifts it.
+- **K1–K4** are page 5's four, as on THE RIFF: TEMPO, CHORUS, DELAY, REVERB. Any edit on any
+  page while a record is worn (the twenty macros, wave, filter, kit, pattern, swing, gate, lock,
+  key, mode, octave, LFO, clock, or the recorder's grid) lights SAVE.
+- **SAVE** writes your edits back into the record: the band and the tune, with the record's name,
+  tagline and cover kept exactly as they were. Power-off then returns to the same record.
+- A Setlist patch (PRESET on any other page, the PATCH row, SAVE TO) takes the face back and
+  leaves the crate. The SETTINGS PATCH row shows the record's name while one is worn.
+- A fresh FM-1's crate is empty until records are put on over USB with `tools/crate.py` (the store
+  and maker web pages are a later update). An empty screen says `CRATE EMPTY`.
+
+![GRAVEYARD, page nine: a tombstone and the buried record's name](img/screen-graveyard.png "GRAVEYARD")
+
+**THE GRAVEYARD**, the dial's ninth stop, is where buried records go. To bury the record you're
+wearing, hold **REC** on THE CRATE page: after about a third of a second the header asks
+`BURY? <name>`, and after a full second the record is buried and the next live record is worn.
+The release after the question is swallowed — it never records a note. The graveyard lists one
+tombstone per buried record; **SELECT** and **PRESET** scroll the list. Holding **REC** there (it
+asks `CLEAR GRAVEYARD?` the same way) erases the tombstones and frees their slots for new records.
+A buried record's slot keeps its data until the graveyard is cleared.
 
 ---
 

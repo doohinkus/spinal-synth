@@ -12,6 +12,7 @@
 #define APP_CANVAS_PX (240u * 212u)       /* the body band is 212 tall (the keys band retired into it,
                                           * R6); gfx.c's default 144 is the fork-era default, not ours */
 #define APP_TOUCH                        /* velocity and pressure from the keys (lib/touch.h) */
+#define APP_SYSEX                        /* app_sysex: the crate exchange over USB-MIDI (R8 slice 3, app.c) */
 #define APP_CPU_KHZ                      /* plat_cpu_khz(): the clock's own readback, for the gate's header line */
 #define APP_BTDEV                        /* Bluetooth MIDI devices (lib/btdev.h) */
 #define APP_REDRAW                       /* the mirror asks: paint the whole panel again (device/mirror.c, plat.h) */
@@ -25,6 +26,15 @@ int template_ble_off(void);
  * install), and 0xFA000, the paper's first pick, is in that staging region and refused by the store's check */
 enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_BLE, OBJ_PATCH, OBJ_NOBJ };
 #define APP_STORE_MAP {0xFC000u, 0xDC000u, 0xDE000u, 0xDA000u}
+
+/* R8 slice 2: the Bootleg Crate, the records in the flash data area (docs/RECORDS.md, crate.h). 32 slots of
+ * 8 KiB (two 4 KiB sectors each) from the data area's start: [0x97000, 0xD7000). It is plain data, not a store
+ * object (records run to 7428 bytes; PLAT_STORE_MAX is 3840) and not a resource region (the update loader
+ * rewrites those): the main data area survives every install. The 3 sectors [0xD7000, 0xDA000) stay spare; the
+ * lowest store object is OBJ_PATCH at 0xDA000. app.c asserts all of this at compile time */
+#define APP_CRATE_BASE      0x97000u
+#define APP_CRATE_SLOTS     32u
+#define APP_CRATE_SLOT_SIZE 0x2000u
 
 /* the objects a computer may keep as files (fm1.toml companion = true: web/companion, tools/fm1_companion.py): object,
  * kind, what it may do, the file's name. Never OBJ_PANEL (the unit's own) or OBJ_BLE (this FM-1's pairings) */

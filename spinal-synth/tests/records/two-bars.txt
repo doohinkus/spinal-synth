@@ -1,0 +1,13 @@
+# R8 slice 2 test record (docs/plan-drafts/R8-2-CRATE.md): BARS 2, TEMPO 120.
+# Eight hits in steps 0..31 and thirty-two in steps 32..63, so with bars == 2 the last 32 never
+# play (a host test bounds seqhits over 6.2 s).
+NAME    TWO BARS
+TAGLINE two bars only
+TEMPO   120
+BARS    2
+# DETUNE 3 with SHRED 3: the firmware mirrors one into the other on load (patch_load does the same),
+# so a record with them disagreeing changes by that one byte when worn and saved; this one matches
+PAGE2   SHAPE 2 DETUNE 3 XMOD 3 BIG BOTTOM 3
+# TEMPO 3 is the page-5 mirror of 120 bpm (80 + 15*3 = 125's nearest stop; tempo_stop(120) == 3)
+PAGE5   TEMPO 3 CHORUS 3 DELAY 2 REVERB 2
+STEPS   1 . . . 1 . . . 1 . . . 1 . . . 1 . . . 1 . . . 1 . . . 1 . . . 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1

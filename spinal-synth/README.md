@@ -2,7 +2,7 @@
 
 The metal riff machine for the FM-1: a big analog voice with two faces (the RIFF and the gliding
 BIG BOTTOM unison), one-finger power chords, palm-mute and pinch-harmonic toggles, a synthesized
-eight-lane kit with eight faces and six patterns, seventy-two patches (sixty-four factory, eight of your own), a key-and-mode lock so no note is wrong, and
+eight-lane kit with eight faces and six patterns, seventy-two patches (sixty-four factory, eight of your own), a Bootleg Crate of up to thirty-two records in flash (THE CRATE and GRAVEYARD pages), a key-and-mode lock so no note is wrong, and
 a master volume that goes up to 11.
 Strict 1-bit black-and-white pixel art — the thrash logo splash, the candle meter that goes to 11, the drum kit and its tombstones
 (see `docs/img/references/`) — with a *SMELL THE GLOVE* inverted mode and one red flash past ten.
@@ -20,11 +20,16 @@ button plus a turned knob is a live effect, and nothing destructive rides a bare
 | `app.c` | The app: input, sound, screen, saving |
 | `dsp/` | The engine: PolyBLEP voices, tube drive, ZDF filters, envelopes, arena FX, the kit |
 | `riff.h` | The grid's text grammar, shared by firmware, `tools/track.py` and the tests |
+| `crate.h` | R8 slice 2: the `.spn` record validator and the crate slot header (32-byte `CRT1` + the file) |
 | `fm1.toml` | Build and site settings: name, package identity, USB names, tagline, source, licence, and firmware.json's |
 | `words.tsv` | The screen reader's words (fm1-reader) |
-| `tests/basic.txt` | Host simulator checks (580 assertions) |
+| `tests/basic.txt` | Host simulator checks (738 checks; needs `build/records/*.spn`, see AGENTS.md) |
 | `tests/companion.txt` | Host simulator checks: the companion services |
+| `tests/crate_test.c` | the `.spn` parser and slot header on their own (no platform) |
+| `tests/crate_tool_test.py` | the crate SysEx exchange through `tools/crate.py` on the host simulator |
+| `tests/crate_flash_check.py` | validates a `flash_dump` crate against `tools/track.py` |
 | `tests/screens.txt` | The manual's screenshots |
+| `../tools/crate.py` (repo root `tools/`) | Put records on an FM-1 over USB-MIDI, list/get/bury/clear them |
 | `docs/MANUAL.md` | The manual |
 | `docs/UI.md` | The screen-by-screen inventory — the control map's transcript |
 | `site/landing.md` | The site's front page |

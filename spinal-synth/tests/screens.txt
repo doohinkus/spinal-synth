@@ -54,3 +54,19 @@ shot screen-lfo2.png
 tap ENV
 wait 1400
 shot screen-env.png
+# R8 slice 2: THE CRATE (a 96 x 96 sleeve) and GRAVEYARD. Needs build/records/01-the-riff-96.spn
+# (tools/track.py build, see docs/plan-drafts/R8-2-CRATE.md).
+data build/records/01-the-riff-96.spn 0x97020
+crate adopt 0
+tap HOME
+wait 40
+spin ALGO 7
+wait 1400
+shot screen-crate.png
+press REC
+wait 1100
+release REC
+wait 60
+spin ALGO 1
+wait 1400
+shot screen-graveyard.png

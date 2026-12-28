@@ -20,18 +20,17 @@
 #include "fastmath.h"
 #include "dsp/engine.h"
 #include "riff.h"
+#include "crate.h"
 #include "splash.h"
 #include "candle.h"
 #include "past11.h"
 #include "band.h"
 #include "stack.h"
 
-#define SET_MAGIC 0x53504E36u            /* "SPN6": the clock joined the record (2026-12-20) — bpm is
-                                         * the row's fine tempo and the boot's truth, the patch's TEMPO
-                                         * byte its mirror. The new byte filled the old padding (still
-                                         * 152), and the magic moved anyway. Another magic (or size)
-                                         * loads defaults: the decisions say nothing migrates, one
-                                         * reset is paid knowingly */
+#define SET_MAGIC 0x53504E37u            /* "SPN7": R8 slice 2 (2026-12-27) — the crate's worn slot and
+                                         * the tune's bars joined the record (154 bytes). Another magic (or
+                                         * size) loads defaults: nothing migrates, one reset is paid
+                                         * knowingly, as each of SPN3..SPN6 was */
 typedef struct {
     uint32_t magic;
     int8_t octave;                       /* -2 .. +2 */
@@ -58,7 +57,10 @@ typedef struct {
     uint8_t lfo_sel;                     /* ... and which destination DEST pointed at (0..2) */
     uint8_t bpm;                         /* 2026-12-20 (SPN6): the clock, 40 .. 245. The TEMPO row is
                                          * its fine editor; the patch's TEMPO byte mirrors the nearest
-                                         * knob stop. This byte was the pad: sizeof stays 152 */
+                                         * knob stop. This byte was the pad: sizeof stayed 152 then */
+    uint8_t bars;                       /* R8 slice 2 (SPN7): the tune's length, 1 .. 4 (a record's BARS) */
+    uint8_t crate;                      /* R8 slice 2 (SPN7): the crate slot worn at boot, 0 .. 31, or
+                                         * 0xFF = none (the Setlist patch and the record rule) */
     riff_step riff[RIFF_STEPS];          /* R5 slice D: the grid itself, the same 128 bytes the text
                                           * grammar writes (riff.h). */
 } settings_t;
@@ -118,8 +120,12 @@ static int32_t map_note(uint32_t k)
 #define NPAGE_RIFF (NPAGE_SET + 1)          /* UI slice A: THE RIFF screen, the lens grown up — page 7.
                                              * SEQ jumps here, ALGO dials to it, and the page rides the
                                              * record like any other (SPN4 stands: only the gate widens) */
-static const char *const PAGE_NAME[NPAGE_RIFF] = {"AMP STACK", "OSCILLATORS", "LFO", "ENV",
-                                                  "RIFF & FX", "SETTINGS", "THE RIFF"};
+#define NPAGE_CRATE (NPAGE_RIFF + 1)        /* R8 slice 2: THE CRATE, the record player — page 8 */
+#define NPAGE_GRAVE (NPAGE_CRATE + 1)       /* R8 slice 2: GRAVEYARD, the buried records — page 9 */
+#define NPAGE_LAST  NPAGE_GRAVE              /* the dial's last stop */
+static const char *const PAGE_NAME[NPAGE_LAST] = {"AMP STACK", "OSCILLATORS", "LFO", "ENV",
+                                                    "RIFF & FX", "SETTINGS", "THE RIFF", "THE CRATE",
+                                                    "GRAVEYARD"};
 static const char *const MAC_NAME[NPAGES][4] = {
     {"CRUNCH", "REZO", "SHRED", "VOLUME"},
     {"SHAPE", "DETUNE", "XMOD", "BIG BOTTOM"},
@@ -330,16 +336,26 @@ typedef struct {
 static patch_bank_t bank;
 static uint8_t save_slot;                    /* the SAVE TO row's target: USER 1 .. USER 8 */
 
+/* R8 slice 2: the Bootleg Crate's RAM index and its write staging (crate.h, docs/RECORDS.md). The flash is
+ * the truth and crate_scan() rebuilds this from it; nothing here is persisted except through the slots. */
+typedef struct {
+    uint8_t state;                       /* CRATE_EMPTY / CRATE_LIVE / CRATE_BURIED */
+    uint16_t len, cover_w, cover_h;      /* the .spn's length, and its cover's size */
+    char name[16];                       /* the record's name, NUL-terminated */
+} crate_ent_t;
+static crate_ent_t crate_ent[APP_CRATE_SLOTS];
+static uint8_t crate_live_n, crate_buried_n;
+static int8_t crate_cur = -1;                 /* the slot worn (-1: none; a Setlist patch then rules) */
+static uint8_t crate_buf[CRATE_PAYLOAD_MAX] PLAT_POOL;   /* 8160 B staging: build a record, write it */
+_Static_assert(APP_CRATE_BASE >= PLAT_DATA_LO, "the crate lives in the flash data area");
+_Static_assert(APP_CRATE_BASE + APP_CRATE_SLOTS * APP_CRATE_SLOT_SIZE <= 0xDA000u,
+               "the crate keeps clear of OBJ_PATCH");
+_Static_assert((APP_CRATE_BASE & 0xFFFu) == 0u && (APP_CRATE_SLOT_SIZE & 0xFFFu) == 0u,
+               "the crate is whole 4 KiB sectors");
+
 static uint32_t bank_crc(const void *p, uint32_t n)   /* zlib's CRC-32: the same check the platform makes of a file */
 {
-    const uint8_t *b = p;
-    uint32_t c = 0xFFFFFFFFu, i;
-    while (n--) {
-        c ^= *b++;
-        for (i = 0; i < 8; i++)
-            c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
-    }
-    return ~c;
+    return crate_crc32(p, n);
 }
 
 static void bank_clear(void)
@@ -633,6 +649,9 @@ void app_panic(void)
 /* --------------------------------------------------------------- settings --- */
 static void settings_apply(void);        /* the record becomes the instrument (defined with the kit it selects) */
 static void patch_load(int n);           /* R6: a Setlist row worn whole (defined with the same kit, below) */
+static void crate_scan(void);            /* R8 slice 2: the crate's slots into the RAM index (defined below) */
+static int crate_wear(int slot, int say); /* a crate slot worn whole (defined with the Setlist, below) */
+static void crate_detach(void);          /* back to the Setlist/settings rule */
 static void settings_defaults(void)
 {
     set.magic = SET_MAGIC;
@@ -656,6 +675,8 @@ static void settings_defaults(void)
     set.lfo_amt[2] = 0;
     set.lfo_sel = 0;                     /* the LFO's selector: filter first */
     set.bpm = 155;                       /* the clock (SPN6), as it has always booted */
+    set.bars = 4;                        /* R8 slice 2 (SPN7): the tune's length in bars */
+    set.crate = 0xFFu;                  /* ... and no crate record worn */
     riff_parse(RIFF_DEFAULT, set.riff, 0, 0, 0);   /* an empty record carries the boot riff, so a
                                                     * unit with nothing saved shows the boot grid */
 }
@@ -665,12 +686,14 @@ static void settings_load(void)          /* the saved settings, or the defaults 
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
         || set.octave < -2 || set.octave > 2 || set.wave >= NWAVE || set.ble_off > 1u
         || set.mode >= NMODES || set.tonic >= 12u || set.locked > 1u || set.mute > 1u
-        || set.pinch > 1u || set.glove > 1u || set.page < 1u || set.page > NPAGE_RIFF
+        || set.pinch > 1u || set.glove > 1u || set.page < 1u || set.page > NPAGE_LAST
         || set.kit >= KIT_N || set.pat >= DRUMS_N
         || set.patch >= NPATCH_ALL || set.swing > 11u || set.gate > 11u    /* R6: SPN4's three new bytes */
         || set.lfo_amt[0] > 11u || set.lfo_amt[1] > 11u || set.lfo_amt[2] > 11u
         || set.lfo_sel > 2u                       /* SPN5's three amounts and the selector */
-        || set.bpm < 40u || set.bpm > 245u)       /* SPN6's clock */
+        || set.bpm < 40u || set.bpm > 245u        /* SPN6's clock */
+        || set.bars < 1u || set.bars > 4u         /* SPN7: the tune's bars ... */
+        || (set.crate != 0xFFu && set.crate >= APP_CRATE_SLOTS))   /* ... and the crate slot worn */
         settings_defaults();
     /* the grid needs no gate: bytes the sixteenths cannot make of, seq_note_of clamps anyway
      * (degrees past the scale's last fold down to it, and nothing indexes off a step raw) */
@@ -682,10 +705,15 @@ void app_init(void)
     settings_load();
     bank_load();                         /* R6 slice B: the user bank before the patch that may live in it */
     eng_init();
-    patch_load(set.patch);               /* R6: the patch worn comes first — every macro, the wave, the
-                                          * filter, and its drum face... */
-    settings_apply();                    /* slice D: ... and the record's own grid, kit and pattern come
-                                          * back over the top: SAVE's truth wins, patch and overrides alike */
+    crate_scan();                        /* R8 slice 2: the crate's slots, header by header, CRC-checked */
+    if (set.crate < APP_CRATE_SLOTS && crate_ent[set.crate].state == CRATE_LIVE)
+        crate_wear(set.crate, 0);       /* the record worn at the last save is the instrument again */
+    else {
+        patch_load(set.patch);           /* R6: the patch worn comes first — every macro, the wave, the
+                                            * filter, and its drum face... */
+        settings_apply();                /* slice D: ... and the record's own grid, kit and pattern come
+                                            * back over the top: SAVE's truth wins, patch and overrides alike */
+    }
     for (i = 0; i < 128; i++)
         rec_step_of[i] = -1;                   /* nothing struck, nothing held: the recorder is empty */
     rec_last_s = -1;
@@ -720,6 +748,9 @@ static struct {
     uint8_t redraw;
     uint8_t lfo_sub;                     /* the LFO page's half: 0 = 1/2 (RATE/DEPTH), 1 = 2/2 (SHAPE/DEST) */
     uint8_t last_page, prev_page;         /* one step of history: the LFO/ENV walk returns where it came from */
+    uint8_t grave_row;                  /* R8 slice 2: the graveyard's cursor, 0 .. crate_buried_n-1 */
+    uint8_t rec_asked;                   /* R8 slice 2: the held REC prompt went up (BURY? / CLEAR GRAVEYARD?):
+                                           * the release from here swallows its tap */
 } ui;
 #define SPLASH_MS 2000u
 
@@ -780,7 +811,7 @@ static void octave_text(char *t)
 /* a screen reader that has just started listening (or asks) hears the whole screen */
 static void speak(void)
 {
-    char t[96], o[4];
+    char t[128], o[4];
     if (ann_on() && ann_where()) {
         octave_text(o);
         t[0] = 0;
@@ -788,6 +819,10 @@ static void speak(void)
         text_cat(t, o);
         text_cat(t, ". WAVE ");
         text_cat(t, WAVE_NAME[set.wave]);
+        if (crate_cur >= 0) {                /* R8 slice 2: the record worn, when one is */
+            text_cat(t, ". RECORD ");
+            text_cat(t, crate_ent[crate_cur].name);
+        }
         if (midi_count) {                    /* the last MIDI message in, as the screen shows it */
             static const char *const PORT[NPORTS] = {"USB", "BLE", "TRS"};
             static const char HEX[] = "0123456789ABCDEF";
@@ -975,7 +1010,9 @@ static uint32_t seq_sub;                         /* the hit within a ratcheted s
 static uint32_t seq_subf;
 static uint32_t seq_swung;                       /* the swing, in steps of eleven (0: straight) */
 static uint32_t seq_gated = 6;                   /* the gate, in steps of eleven: how long a step holds */
-#define seq_here() (seq_run && seq_struck ? (uint8_t)((seq_pos + RIFF_STEPS - 1u) % RIFF_STEPS) : 0)   /* the step now audible */
+static uint8_t seq_bars = 4;                     /* R8 slice 2: the loop's bars, 1 .. 4 (a record's BARS) */
+#define seq_steps() ((uint32_t)seq_bars * 16u)   /* the loop's length in sixteenths: 16 .. 64 */
+#define seq_here() (seq_run && seq_struck ? (uint8_t)((seq_pos + seq_steps() - 1u) % seq_steps()) : 0)   /* the step now audible */
 static int32_t seq_held = -1;                    /* the note the grid is holding */
 static int32_t seq_held5 = -1;                   /* its power-chord fifth, when the step carried R_FIFTH */
 static volatile uint32_t seq_struck;             /* pitched hits since the top: the tests count these */
@@ -1002,11 +1039,13 @@ static void settings_apply(void)
     bpm = set.bpm;                        /* SPN6: the clock, the record's truth over the patch's byte */
     eng_tempo((float)bpm);
     mp[4][0] = (int8_t)tempo_stop(bpm);    /* the page's TEMPO macro shows the stop the clock is near */
+    seq_bars = set.bars;                  /* R8 slice 2 (SPN7): the tune's length */
 }
 
-/* SAVE's settings half (the record): the live rows and grid into `set`, then the write. Slice B's
- * SAVE TO row takes the button instead (save_to_slot), so the two never both fire. */
-static void settings_save(void)
+/* SAVE's settings half (the record): the live rows and grid into `set`. Slice B's SAVE TO row takes
+ * the button instead (save_to_slot), so the two never both fire; R8 slice 2's SAVE on a worn crate
+ * record writes the record first and this record beside it. */
+static void settings_capture(void)
 {
     RIFF_COPY(set.riff, riff, sizeof riff);  /* slice D: the record takes what the hand left —
                                               * the grid moves here, not with every strike */
@@ -1019,7 +1058,19 @@ static void settings_save(void)
     set.lfo_amt[2] = lfo_amt[2];
     set.lfo_sel = lfo_dest;
     set.bpm = (uint8_t)bpm;                  /* SPN6: and the clock */
-    if (plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0) {
+    set.bars = seq_bars;                     /* SPN7: and the tune's bars ... */
+    set.crate = crate_cur < 0 ? 0xFFu : (uint8_t)crate_cur;   /* ... and the record worn, if any */
+}
+
+static int settings_store(void)
+{
+    settings_capture();
+    return plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0 ? 0 : -1;
+}
+
+static void settings_save(void)
+{
+    if (settings_store() == 0) {
         set_dirty = 0;
         app_say("SAVED", "");
     } else {
@@ -1060,6 +1111,7 @@ static void patch_load(int n)
     int32_t pg, slot, i;
     if (n < 0 || n >= NPATCH_ALL)
         n = 0;
+    crate_detach();                      /* R8 slice 2: a Setlist/user patch takes the face back */
     if (n < NPATCH)
         p = &SETLIST[n];
     else if (bank_slot_ok(n - NPATCH))
@@ -1115,6 +1167,629 @@ static void save_to_slot(void)
         app_say("SAVE", "FAILED");
 }
 
+/* ---------------------------------------------------------------- the crate (R8 slice 2) --- */
+/* The Bootleg Crate (docs/RECORDS.md): 32 slots of 8 KiB in the flash data area, each a 32-byte
+ * CRT1 header (crate.h) and a complete .spn file. Browsing wears a record whole; SAVE rebuilds the
+ * .spn's fixed part from the live instrument (name, tagline and cover kept byte for byte) and writes
+ * it back beside the SPN7 settings record; burying clears one bit of the header, and the graveyard
+ * lists the tombstones until it is cleared. */
+static uint32_t crate_off(int i) { return APP_CRATE_BASE + (uint32_t)i * APP_CRATE_SLOT_SIZE; }
+static const uint8_t *crate_payload(int i) { return plat_data(crate_off(i) + CRATE_HEAD); }
+
+static void crate_detach(void)
+{
+    crate_cur = -1;
+    set.crate = 0xFFu;
+}
+
+static void crate_scan(void)          /* the flash headers into the RAM index, every payload CRC-checked */
+{
+    int i;
+    crate_live_n = 0;
+    crate_buried_n = 0;
+    memset(crate_ent, 0, sizeof crate_ent);
+    for (i = 0; i < (int)APP_CRATE_SLOTS; i++) {
+        const uint8_t *h = plat_data(crate_off(i)), *p;
+        uint8_t st;
+        uint32_t seq, len, crc;
+        crate_ent[i].state = CRATE_EMPTY;
+        if (!h || crate_head_read(h, &st, &seq, &len, &crc))
+            continue;
+        p = h + CRATE_HEAD;
+        if (spn_check(p, len) != SPN_OK || crate_crc32(p, len) != crc)
+            continue;                       /* a torn or foreign payload is not a record */
+        crate_ent[i].state = st == CRATE_STATE_LIVE ? CRATE_LIVE : CRATE_BURIED;
+        crate_ent[i].len = (uint16_t)len;
+        crate_ent[i].cover_w = spn_rd16(p + SPN_CW_OFF);
+        crate_ent[i].cover_h = spn_rd16(p + SPN_CH_OFF);
+        memcpy(crate_ent[i].name, p + SPN_NAME_OFF, 16);
+        crate_ent[i].name[15] = 0;
+        if (crate_ent[i].state == CRATE_LIVE)
+            crate_live_n++;
+        else
+            crate_buried_n++;
+    }
+    if (crate_cur >= 0 && (crate_cur >= (int8_t)APP_CRATE_SLOTS || crate_ent[crate_cur].state != CRATE_LIVE))
+        crate_detach();
+}
+
+static int crate_next_live(int from, int dir)   /* the next (dir > 0) or previous (dir < 0) LIVE slot, wrapping */
+{
+    int n;
+    if (!crate_live_n)
+        return -1;
+    if (from < 0)
+        from = dir > 0 ? (int)APP_CRATE_SLOTS - 1 : 0;
+    for (n = 1; n <= (int)APP_CRATE_SLOTS; n++) {
+        int i = (from + dir * n) % (int)APP_CRATE_SLOTS;
+        if (i < 0)
+            i += (int)APP_CRATE_SLOTS;
+        if (crate_ent[i].state == CRATE_LIVE)
+            return i;
+    }
+    return -1;
+}
+
+static int crate_pos(int slot)        /* 1-based position among the live records, in slot order */
+{
+    int i, n = 0;
+    if (slot < 0 || slot >= (int)APP_CRATE_SLOTS || crate_ent[slot].state != CRATE_LIVE)
+        return 0;
+    for (i = 0; i <= slot; i++)
+        if (crate_ent[i].state == CRATE_LIVE)
+            n++;
+    return n;
+}
+
+static int grave_slot_at(int k)      /* the k-th BURIED slot in slot order, -1 if none */
+{
+    int i;
+    if (k < 0)
+        return -1;
+    for (i = 0; i < (int)APP_CRATE_SLOTS; i++)
+        if (crate_ent[i].state == CRATE_BURIED && k-- == 0)
+            return i;
+    return -1;
+}
+
+static void grave_step(int e)
+{
+    int r, s;
+    if (!crate_buried_n) {
+        app_say("GRAVEYARD", "EMPTY");
+        return;
+    }
+    r = (int)ui.grave_row + (e > 0 ? 1 : -1);
+    if (r < 0)
+        r = (int)crate_buried_n - 1;
+    if (r >= (int)crate_buried_n)
+        r = 0;
+    ui.grave_row = (uint8_t)r;
+    s = grave_slot_at(r);
+    app_say("BURIED", s >= 0 ? crate_ent[s].name : "");
+    ui.redraw = 1;
+}
+
+/* a record worn whole: the band, the lock, the clock, the LFO, the grid. Same order as app_init's
+ * patch then settings, so the record's own clock and LFO amounts are the truth over the macros' mirrors */
+static int crate_wear(int slot, int say)
+{
+    const uint8_t *p;
+    spn_rec_t r;
+    int32_t pg, i;
+    if (slot < 0 || slot >= (int)APP_CRATE_SLOTS || crate_ent[slot].state != CRATE_LIVE)
+        return -1;
+    p = crate_payload(slot);
+    if (!p || spn_read(p, crate_ent[slot].len, &r) != SPN_OK)
+        return -1;
+    if (seq_run)
+        seq_stop();                      /* changing records lifts the needle */
+    for (pg = 0; pg < NPAGES; pg++)
+        for (i = 0; i < 4; i++)
+            mp[pg][i] = (int8_t)clamp((int)r.mp[pg][i], 0, 11);
+    set.wave = r.wave;
+    fmode = r.fmode;
+    seq_kit_sel = r.kit;
+    eng_kit(r.kit);
+    seq_pat = r.pat;
+    set.locked = r.locked;
+    set.tonic = r.tonic;
+    set.mode = r.mode;
+    set.octave = r.octave;
+    lfo_dest = (uint8_t)clamp((int)r.lfo_sel, 0, 2);
+    for (i = 0; i < 3; i++)
+        lfo_amt[i] = (uint8_t)clamp((int)r.lfo_amt[i], 0, 11);
+    RIFF_COPY(riff, r.steps, sizeof riff);
+    patch_face();                        /* wave/unison/glide, the 20 macros, the filter mode */
+    /* the record's own LFO amounts and clock win over the macros' mirrors (as settings_apply does) */
+    for (i = 0; i < 3; i++)
+        lfo_amt[i] = (uint8_t)clamp((int)r.lfo_amt[i], 0, 11);
+    mp[2][3] = (int8_t)lfo_dest;
+    mp[2][1] = (int8_t)lfo_amt[lfo_dest];
+    lfo_apply();
+    seq_swung = r.swing;
+    seq_gated = r.gate ? r.gate : 1u;    /* the clock's floor, as settings_apply */
+    seq_bars = r.bars;
+    bpm = r.bpm;
+    eng_tempo((float)bpm);
+    mp[4][0] = (int8_t)tempo_stop(bpm);
+    crate_cur = (int8_t)slot;
+    set.crate = (uint8_t)slot;
+    set_dirty = 0;                       /* wearing a record is not an edit */
+    ui.redraw = 1;
+    if (say) {
+        app_say("RECORD", r.name);
+        cc_sweep();                       /* the controller hears the new face, as on a patch load */
+    }
+    return 0;
+}
+
+static void crate_step(int e)          /* browse: the next/previous live record, worn at once */
+{
+    int slot;
+    if (!crate_live_n) {
+        app_say("CRATE", "EMPTY");
+        return;
+    }
+    slot = crate_next_live(crate_cur, e > 0 ? 1 : -1);
+    if (slot < 0) {
+        app_say("CRATE", "EMPTY");
+        return;
+    }
+    if (crate_wear(slot, 1))
+        app_say("RECORD", "BAD");
+}
+
+/* the live instrument into crate_buf as a .spn. slot >= 0: name/tagline/cover come from that slot's old
+ * payload, byte for byte; slot < 0: a new record from name/tag, no cover. Returns the record's length, -1 no */
+static int crate_build(int slot, const char *name, const char *tag)
+{
+    const uint8_t *old = 0;
+    uint32_t old_len = 0, cw = 0, ch = 0, cbits = 0, len, i;
+    if (slot >= 0) {
+        if (slot >= (int)APP_CRATE_SLOTS || crate_ent[slot].state == CRATE_EMPTY)
+            return -1;
+        old = crate_payload(slot);
+        old_len = crate_ent[slot].len;
+        if (!old || spn_check(old, old_len) != SPN_OK)
+            return -1;
+        cw = spn_rd16(old + SPN_CW_OFF);
+        ch = spn_rd16(old + SPN_CH_OFF);
+        cbits = (cw * ch + 7u) / 8u;
+    }
+    len = SPN_FIXED + cbits + 4u;
+    if (len > sizeof crate_buf || len > CRATE_PAYLOAD_MAX)
+        return -1;
+    memset(crate_buf, 0, len);
+    spn_wr32(crate_buf, SPN_MAGIC);
+    spn_wr16(crate_buf + 4, (uint16_t)SPN_VERSION);
+    spn_wr16(crate_buf + 6, 0);
+    if (old) {
+        memcpy(crate_buf + SPN_NAME_OFF, old + SPN_NAME_OFF, 16);
+        memcpy(crate_buf + SPN_TAG_OFF, old + SPN_TAG_OFF, 32);
+    } else {
+        for (i = 0; name && name[i] && i < 15u; i++)
+            crate_buf[SPN_NAME_OFF + i] = (uint8_t)name[i];
+        for (i = 0; tag && tag[i] && i < 31u; i++)
+            crate_buf[SPN_TAG_OFF + i] = (uint8_t)tag[i];
+    }
+    for (i = 0; i < 20u; i++)
+        crate_buf[SPN_MP_OFF + i] = (uint8_t)clamp((int)mp[i / 4u][i % 4u], 0, 11);
+    crate_buf[SPN_WAVE_OFF] = set.wave < NWAVE ? set.wave : 0;
+    crate_buf[SPN_FMODE_OFF] = fmode < 3u ? fmode : 0;
+    crate_buf[SPN_KIT_OFF] = seq_kit_sel < KIT_N ? seq_kit_sel : 0;
+    crate_buf[SPN_PAT_OFF] = seq_pat < DRUMS_N ? seq_pat : 0;
+    crate_buf[SPN_LOCKED_OFF] = set.locked;
+    crate_buf[SPN_TONIC_OFF] = set.tonic;
+    crate_buf[SPN_MODE_OFF] = set.mode;
+    crate_buf[SPN_OCTAVE_OFF] = (uint8_t)set.octave;
+    crate_buf[SPN_BPM_OFF] = (uint8_t)bpm;
+    crate_buf[SPN_SWING_OFF] = (uint8_t)seq_swung;
+    crate_buf[SPN_GATE_OFF] = (uint8_t)seq_gated;
+    crate_buf[SPN_BARS_OFF] = seq_bars;
+    for (i = 0; i < 3u; i++)
+        crate_buf[SPN_LFO_OFF + i] = (uint8_t)clamp((int)lfo_amt[i], 0, 11);
+    crate_buf[SPN_LFOSEL_OFF] = (uint8_t)clamp((int)lfo_dest, 0, 2);
+    for (i = 0; i < RIFF_STEPS; i++) {
+        crate_buf[SPN_STEPS_OFF + 2u * i] = riff[i].pit;
+        crate_buf[SPN_STEPS_OFF + 2u * i + 1u] = riff[i].art;
+    }
+    spn_wr16(crate_buf + SPN_CW_OFF, (uint16_t)cw);
+    spn_wr16(crate_buf + SPN_CH_OFF, (uint16_t)ch);
+    if (old && cbits)
+        memcpy(crate_buf + SPN_COVER_OFF, old + SPN_COVER_OFF, cbits);
+    spn_wr32(crate_buf + len - 4u, crate_crc32(crate_buf, len - 4u));
+    return spn_check(crate_buf, len) == SPN_OK ? (int)len : -1;
+}
+
+/* erase the slot's two sectors, write the payload, then the header (the commit record) last; read back */
+static int crate_write_slot(int slot, const uint8_t *spn, uint32_t len)
+{
+    uint32_t base = crate_off(slot), seq = 1u, olen = 0, ocrc = 0, c;
+    uint8_t hdr[CRATE_HEAD], st;
+    const uint8_t *h;
+    if (slot < 0 || slot >= (int)APP_CRATE_SLOTS || len < SPN_MIN || len > CRATE_PAYLOAD_MAX)
+        return -1;
+    if (spn_check(spn, len) != SPN_OK)
+        return -1;
+    c = crate_crc32(spn, len);
+    h = plat_data(base);
+    if (h && crate_head_read(h, &st, &seq, &olen, &ocrc) == 0)
+        seq++;
+    if (plat_data_erase(base) || plat_data_erase(base + 0x1000u))
+        return -1;
+    if (plat_data_write(base + CRATE_HEAD, spn, len))
+        return -1;
+    crate_head_make(hdr, CRATE_STATE_LIVE, seq, len, c);
+    if (plat_data_write(base, hdr, CRATE_HEAD))
+        return -1;
+    h = plat_data(base);                  /* the device drops the sector's cache lines on write (fl_inval) */
+    if (!h || crate_head_read(h, &st, &seq, &olen, &ocrc) || st != CRATE_STATE_LIVE || olen != len ||
+        ocrc != c || spn_check(h + CRATE_HEAD, len) != SPN_OK)
+        return -1;
+    return 0;
+}
+
+/* SAVE on a worn record: the record's fixed part rewritten from live state, then the SPN7 settings
+ * record beside it (so power-off returns to the same record and face) */
+static void crate_save(void)
+{
+    char name[16];
+    int n;
+    if (crate_cur < 0 || crate_cur >= (int)APP_CRATE_SLOTS || crate_ent[crate_cur].state != CRATE_LIVE) {
+        app_say("SAVE", "FAILED");
+        return;
+    }
+    memcpy(name, crate_ent[crate_cur].name, 16);
+    name[15] = 0;
+    n = crate_build(crate_cur, 0, 0);
+    if (n < 0 || crate_write_slot(crate_cur, crate_buf, (uint32_t)n)) {
+        app_say("SAVE", "FAILED");
+        return;
+    }
+    crate_scan();
+    set_dirty = 0;
+    if (settings_store()) {
+        app_say("SAVE", "FAILED");
+        return;
+    }
+    app_say("SAVED", name);
+}
+
+/* bury: clear the state bit in place (the payload stays for the tombstone's name) */
+static void crate_bury(int slot)
+{
+    char name[16];
+    const uint8_t *h;
+    uint8_t st, z = 0;
+    uint32_t seq, len, crc;
+    if (slot < 0 || slot >= (int)APP_CRATE_SLOTS || crate_ent[slot].state != CRATE_LIVE)
+        return;
+    memcpy(name, crate_ent[slot].name, 16);
+    name[15] = 0;
+    if (seq_run)
+        seq_stop();
+    h = plat_data(crate_off(slot));
+    if (!h || crate_head_read(h, &st, &seq, &len, &crc)) {
+        app_say("BURY", "FAILED");
+        return;
+    }
+    if (plat_data_write(crate_off(slot) + 4u, &z, 1u)) {
+        app_say("BURY", "FAILED");
+        return;
+    }
+    crate_scan();
+    if (crate_cur < 0 && crate_live_n) {
+        int nxt = crate_next_live(slot, 1);
+        if (nxt >= 0)
+            crate_wear(nxt, 0);
+    }
+    set_dirty = 0;                       /* what is worn is what was written */
+    settings_store();
+    app_say("BURIED", name);
+}
+
+/* clear the graveyard: erase every BURIED slot's sectors so the slots are free again */
+static void crate_clear_grave(void)
+{
+    int i, bad = 0;
+    for (i = 0; i < (int)APP_CRATE_SLOTS; i++)
+        if (crate_ent[i].state == CRATE_BURIED) {
+            uint32_t base = crate_off(i);
+            if (plat_data_erase(base) || plat_data_erase(base + 0x1000u))
+                bad = 1;
+        }
+    crate_scan();
+    settings_store();
+    if (bad)
+        app_say("CLEAR", "FAILED");
+    else
+        app_say("GRAVEYARD", "CLEARED");
+}
+
+/* commit a raw .spn already sitting at slot's payload area (the host test's `data FILE OFFSET`, and
+ * what a received file will be once the exchange lands): validate it, copy it through crate_buf, write */
+static int crate_adopt(int slot)
+{
+    const uint8_t *p;
+    uint32_t cw, ch, len;
+    if (slot < 0 || slot >= (int)APP_CRATE_SLOTS)
+        return -1;
+    p = crate_payload(slot);
+    if (!p || spn_rd32(p) != SPN_MAGIC || spn_rd16(p + 4) != SPN_VERSION || spn_rd16(p + 6) != 0)
+        return -1;
+    cw = spn_rd16(p + SPN_CW_OFF);
+    ch = spn_rd16(p + SPN_CH_OFF);
+    if (cw > SPN_COVER_MAX || ch > SPN_COVER_MAX || (cw == 0) != (ch == 0))
+        return -1;
+    len = SPN_FIXED + (cw * ch + 7u) / 8u + 4u;
+    if (len > sizeof crate_buf || len > CRATE_PAYLOAD_MAX || spn_check(p, len) != SPN_OK)
+        return -1;
+    memcpy(crate_buf, p, len);
+    if (crate_write_slot(slot, crate_buf, len))
+        return -1;
+    crate_scan();
+    return slot;
+}
+
+/* a new record from the live instrument (name given, empty tagline, no cover) into the first EMPTY slot */
+static int crate_put_new(const char *name)
+{
+    int slot = -1, i, n;
+    for (i = 0; i < (int)APP_CRATE_SLOTS; i++)
+        if (crate_ent[i].state == CRATE_EMPTY) {
+            slot = i;
+            break;
+        }
+    if (slot < 0) {
+        app_say("CRATE", "FULL");
+        return -1;
+    }
+    n = crate_build(-1, name, "");
+    if (n < 0)
+        return -1;
+    if (crate_write_slot(slot, crate_buf, (uint32_t)n))
+        return -1;
+    crate_scan();
+    return slot;
+}
+
+/* ------------------------------------------------- the crate over USB-MIDI (R8 slice 3) --- */
+/* F0 + pack7(7D 53 43 <op> <args...>) + F7 in; F0 + pack7(7D 53 43 <op> <status> <payload>) + F7 out.
+ * See docs/RECORDS.md "The crate exchange" and tools/crate.py. Status 0 is ok; the rest name the fault. */
+#define SC_OP_INFO   1u     /* -> version, slots, live, buried, max record (u16), chunk (u16) */
+#define SC_OP_LIST   2u     /* slot -> state, len (u16), cover_w, cover_h, name[16] */
+#define SC_OP_READ   3u     /* slot, off (u16), n (u16) -> off, n, n bytes of the .spn */
+#define SC_OP_BEGIN  4u     /* len (u16) -> slot: erases it and opens the receive */
+#define SC_OP_DATA   5u     /* off (u16), n (u16), n bytes -> got (u16) */
+#define SC_OP_COMMIT 6u     /* -> slot, len (u16): validates the .spn, writes the header, rescans */
+#define SC_OP_ABORT  7u     /* -> abandons the receive and erases the slot */
+#define SC_OP_BURY   8u     /* slot -> marks it buried */
+#define SC_OP_CLEAR  9u     /* -> erases the graveyard */
+#define SC_OK       0u
+#define SC_E_FRAME 1u
+#define SC_E_SLOT  2u
+#define SC_E_LEN   3u
+#define SC_E_SPN   4u
+#define SC_E_FULL  5u
+#define SC_E_FLASH 6u
+#define SC_E_ORDER 7u
+#define SC_E_NONE  8u
+#define SC_CHUNK   512u
+static struct { uint8_t on; int slot; uint32_t len, got; } crate_rx;
+
+int app_sysex(const uint8_t *p, uint32_t n)
+{
+    uint8_t rx[600], body[640], wire[700];
+    uint32_t rn, bl, wn;
+    uint8_t op, st = SC_OK;
+    if (!p || n < 4u || n > 640u)
+        return 0;
+    rn = crate_unpack7(p, n, rx, sizeof rx);
+    if (rn < 4u || rx[0] != 0x7Du || rx[1] != 0x53u || rx[2] != 0x43u)
+        return 0;                          /* not ours: leave it to the platform and the companion */
+    op = rx[3];
+    body[0] = 0x7Du;
+    body[1] = 0x53u;
+    body[2] = 0x43u;
+    body[3] = op;
+    body[4] = 0;                          /* status filled in at the end */
+    bl = 5u;
+    switch (op) {
+    case SC_OP_INFO:
+        body[bl++] = 1u;                  /* protocol version */
+        body[bl++] = (uint8_t)APP_CRATE_SLOTS;
+        body[bl++] = crate_live_n;
+        body[bl++] = crate_buried_n;
+        spn_wr16(body + bl, (uint16_t)SPN_MAX_RECORD);
+        bl += 2u;
+        spn_wr16(body + bl, (uint16_t)SC_CHUNK);
+        bl += 2u;
+        break;
+    case SC_OP_LIST: {
+        int slot = rn >= 5u ? rx[4] : -1;
+        if (slot < 0 || slot >= (int)APP_CRATE_SLOTS) {
+            st = SC_E_SLOT;
+            break;
+        }
+        body[bl++] = crate_ent[slot].state;
+        spn_wr16(body + bl, crate_ent[slot].len);
+        bl += 2u;
+        body[bl++] = (uint8_t)crate_ent[slot].cover_w;
+        body[bl++] = (uint8_t)crate_ent[slot].cover_h;
+        memcpy(body + bl, crate_ent[slot].name, 16);
+        bl += 16u;
+        break; }
+    case SC_OP_READ: {
+        int slot;
+        uint32_t off, k;
+        const uint8_t *pay;
+        if (rn < 9u) {
+            st = SC_E_FRAME;
+            break;
+        }
+        slot = rx[4];
+        off = rx[5] | (uint32_t)rx[6] << 8;
+        k = rx[7] | (uint32_t)rx[8] << 8;
+        if (slot < 0 || slot >= (int)APP_CRATE_SLOTS || crate_ent[slot].state != CRATE_LIVE) {
+            st = SC_E_SLOT;
+            break;
+        }
+        if (k > SC_CHUNK)
+            k = SC_CHUNK;
+        if (off > crate_ent[slot].len || k > crate_ent[slot].len - off) {
+            st = SC_E_LEN;
+            break;
+        }
+        pay = crate_payload(slot);
+        if (!pay) {
+            st = SC_E_FLASH;
+            break;
+        }
+        spn_wr16(body + bl, (uint16_t)off);
+        bl += 2u;
+        spn_wr16(body + bl, (uint16_t)k);
+        bl += 2u;
+        memcpy(body + bl, pay + off, k);
+        bl += k;
+        break; }
+    case SC_OP_BEGIN: {
+        uint32_t len;
+        int slot = -1, i;
+        if (rn < 6u) {
+            st = SC_E_FRAME;
+            break;
+        }
+        len = rx[4] | (uint32_t)rx[5] << 8;
+        if (len < SPN_MIN || len > SPN_MAX_RECORD) {
+            st = SC_E_LEN;
+            break;
+        }
+        for (i = 0; i < (int)APP_CRATE_SLOTS; i++)
+            if (crate_ent[i].state == CRATE_EMPTY) {
+                slot = i;
+                break;
+            }
+        if (slot < 0) {
+            st = SC_E_FULL;
+            break;
+        }
+        if (plat_data_erase(crate_off(slot)) || plat_data_erase(crate_off(slot) + 0x1000u)) {
+            st = SC_E_FLASH;
+            break;
+        }
+        crate_rx.on = 1;
+        crate_rx.slot = slot;
+        crate_rx.len = len;
+        crate_rx.got = 0;
+        body[bl++] = (uint8_t)slot;
+        break; }
+    case SC_OP_DATA: {
+        uint32_t off, k;
+        if (!crate_rx.on) {
+            st = SC_E_NONE;
+            break;
+        }
+        if (rn < 8u) {
+            st = SC_E_FRAME;
+            break;
+        }
+        off = rx[4] | (uint32_t)rx[5] << 8;
+        k = rx[6] | (uint32_t)rx[7] << 8;
+        if (k > rn - 8u) {
+            st = SC_E_FRAME;
+            break;
+        }
+        if (off != crate_rx.got) {
+            st = SC_E_ORDER;
+            break;
+        }
+        if (off + k > crate_rx.len) {
+            st = SC_E_LEN;
+            break;
+        }
+        if (plat_data_write(crate_off(crate_rx.slot) + CRATE_HEAD + off, rx + 8, k)) {
+            st = SC_E_FLASH;
+            break;
+        }
+        crate_rx.got += k;
+        spn_wr16(body + bl, (uint16_t)crate_rx.got);
+        bl += 2u;
+        break; }
+    case SC_OP_COMMIT: {
+        int slot;
+        uint32_t len, crc, seq = 1u;
+        uint8_t hdr[CRATE_HEAD];
+        const uint8_t *pay;
+        if (!crate_rx.on) {
+            st = SC_E_NONE;
+            break;
+        }
+        slot = crate_rx.slot;
+        len = crate_rx.len;
+        crate_rx.on = 0;
+        if (crate_rx.got != len) {
+            st = SC_E_LEN;
+            break;
+        }
+        pay = crate_payload(slot);
+        if (!pay || spn_check(pay, len) != SPN_OK) {
+            st = SC_E_SPN;
+            break;
+        }
+        crc = crate_crc32(pay, len);
+        crate_head_make(hdr, CRATE_STATE_LIVE, seq, len, crc);
+        if (plat_data_write(crate_off(slot), hdr, CRATE_HEAD)) {
+            st = SC_E_FLASH;
+            break;
+        }
+        crate_scan();
+        if (crate_ent[slot].state != CRATE_LIVE) {
+            st = SC_E_FLASH;
+            break;
+        }
+        settings_store();
+        body[bl++] = (uint8_t)slot;
+        spn_wr16(body + bl, (uint16_t)len);
+        bl += 2u;
+        app_say("SAVED", crate_ent[slot].name);
+        break; }
+    case SC_OP_ABORT:
+        if (crate_rx.on) {
+            plat_data_erase(crate_off(crate_rx.slot));
+            plat_data_erase(crate_off(crate_rx.slot) + 0x1000u);
+            crate_rx.on = 0;
+        }
+        break;
+    case SC_OP_BURY: {
+        int slot = rn >= 5u ? rx[4] : -1;
+        if (slot < 0 || slot >= (int)APP_CRATE_SLOTS || crate_ent[slot].state != CRATE_LIVE) {
+            st = SC_E_SLOT;
+            break;
+        }
+        crate_bury(slot);
+        if (crate_ent[slot].state != CRATE_BURIED)
+            st = SC_E_FLASH;
+        break; }
+    case SC_OP_CLEAR:
+        crate_clear_grave();
+        if (crate_buried_n)
+            st = SC_E_FLASH;
+        break;
+    default:
+        st = SC_E_FRAME;
+        break;
+    }
+    body[4] = st;
+    wn = crate_pack7(body, bl, wire + 1, sizeof wire - 1u);
+    if (!wn)
+        return 1;
+    wire[0] = 0xF0u;
+    wire[wn + 1u] = 0xF7u;
+    plat_sysex_send(wire, wn + 2u);
+    return 1;
+}
+
 /* R5 slice E: the band's page — the band's own switches, now twelve deep (slice C): the screen's
  * colour, Bluetooth, the clock, the kit's two names, the patch worn, the three faces the grammar
  * displaced (wave, scale mode, filter — each the row-half of a combo's two homes), the two feels
@@ -1144,7 +1819,7 @@ static const char *settings_value(char *t, int row)   /* what the row shows, on 
     case SET_DRUMS:
         return DRUMS_NAME[seq_pat < DRUMS_N ? seq_pat : 0];
     case SET_PATCH:
-        return patch_name(set.patch);
+        return crate_cur >= 0 ? crate_ent[crate_cur].name : patch_name(set.patch);   /* a worn record names itself */
     case SET_SAVE_TO:
         return user_name(t, save_slot);
     case SET_WAVE:
@@ -1249,6 +1924,8 @@ static void settings_turn(int e)
             f += 3;
         fmode = (uint8_t)f;
         eng_param(P_FMODE, (float)fmode / 2.0f);
+        if (crate_cur >= 0)
+            set_dirty = 1;                       /* a record carries fmode; a patch does not */
         app_say("FILTER", FMODE_NAME[fmode]);
         break; }
     case SET_SWING: {                       /* D2 at last: the feels get rows, and the SPN4 bytes */
@@ -1297,10 +1974,10 @@ static uint32_t seq_len(uint32_t i)
  * note is struck — by the time the tied step's edge arrives, the envelope would be gone. */
 static uint32_t seq_hold(uint32_t at, uint32_t first)
 {
-    uint32_t len = first, j = at;
+    uint32_t len = first, j = at, guard = 0, n = seq_steps();
     for (;;) {
-        uint8_t nx = (uint8_t)((j + 1u) % RIFF_STEPS);
-        if (!riff[nx].pit || !(riff[nx].art & R_TIE))
+        uint8_t nx = (uint8_t)((j + 1u) % n);
+        if (!riff[nx].pit || !(riff[nx].art & R_TIE) || ++guard > n)
             break;
         len += seq_len(nx);
         j = nx;
@@ -1359,7 +2036,7 @@ static void seq_strike(int32_t n, uint32_t vel, int fifth)
  * played (a step with a kick, a snare and a hat is one): the pattern's shape, by number. */
 static void seq_kit(void)
 {
-    uint32_t b = seq_bar & (RIFF_STEPS - 1u), i, any = 0;
+    uint32_t b = seq_bar % seq_steps(), i, any = 0;   /* a record's bars loop the first bars of the masks */
     if (!seq_pat)
         return;
     for (i = 0; i < DR_N; i++) {
@@ -1391,7 +2068,7 @@ static void seq_edge(void)
          * the note's own), with the pitch the grammar demands (seq_hold reads pit && R_TIE) —
          * and re-arms, so a long hold chains ties down the bar. The hand's own note is already
          * sounding: a tie written for it is not a reason to strike it again. */
-        uint8_t end = (uint8_t)((seq_pos + RIFF_STEPS - 1u) % RIFF_STEPS);
+        uint8_t end = (uint8_t)((seq_pos + seq_steps() - 1u) % seq_steps());
         uint32_t i;
         for (i = 0; i < 128; i++)
             if (rec_step_of[i] == (int8_t)end) {
@@ -1439,7 +2116,7 @@ static void seq_edge(void)
             seq_subf = len / r;                           /* the hits are even inside the step */
             seq_next = seq_subf;
         } else {
-            uint8_t nx = (uint8_t)((seq_pos + 1u) % RIFF_STEPS);
+            uint8_t nx = (uint8_t)((seq_pos + 1u) % seq_steps());
             rec_edges++;                           /* this step's window is closed: a strike now is the next one's */
             seq_sub = 0;
             seq_subf = 0;
@@ -1561,7 +2238,7 @@ static uint8_t rec_pitch(int32_t note)
 
 static void rec_strike(int32_t note, uint32_t vel, int fifth)
 {
-    uint8_t s = (uint8_t)((seq_pos + RIFF_STEPS - 1u) % RIFF_STEPS);   /* the step sounding: the last one struck */
+    uint8_t s = (uint8_t)((seq_pos + seq_steps() - 1u) % seq_steps());   /* the step sounding: the last one struck */
     uint8_t art;
     if (!seq_run || note < 0 || note > 127)
         return;                                   /* no clock, no grid: there is no step to land in */
@@ -1697,6 +2374,8 @@ static void input(void)
         else if (k == B_SAVE) {
             if (set.page == NPAGE_SET && ui.set_row == SET_SAVE_TO)
                 save_to_slot();                 /* slice B: the row states the target, the press writes it */
+            else if (crate_cur >= 0)
+                crate_save();                   /* R8 slice 2: a worn record is what SAVE writes */
             else
                 settings_save();
         } else if (k == B_SEL || k == B_HOME || k == B_FX || k == B_SEQ) {
@@ -1743,24 +2422,52 @@ static void input(void)
     if (ui.rec_t) {                          /* R5 slice E: held a second, REC clears the bar first — the whole
                                              * undo story, and it costs no new control. A tap is the recorder,
                                              * in and out; on the settings page's BLUETOOTH row it keeps its old
-                                             * job, the device list, and holds do nothing there */
+                                             * job, the device list, and holds do nothing there. R8 slice 2: on
+                                             * THE CRATE a hold buries the worn record, on GRAVEYARD it clears
+                                             * the tombstones — asked at 300 ms, done at 1000 ms, and once
+                                             * asked the release swallows its tap */
         if (btn >> B_REC & 1u) {
-            if (plat_ms() - ui.rec_t >= 1000u) {
+            uint32_t held = plat_ms() - ui.rec_t;
+            if (set.page == NPAGE_CRATE && crate_cur >= 0) {
+                if (held >= 300u && !ui.rec_asked) {
+                    ui.rec_asked = 1;
+                    app_say("BURY?", crate_ent[crate_cur].name);
+                }
+                if (held >= 1000u) {
+                    ui.rec_t = 0;
+                    ui.rec_asked = 0;
+                    crate_bury(crate_cur);
+                }
+            } else if (set.page == NPAGE_GRAVE && crate_buried_n) {
+                if (held >= 300u && !ui.rec_asked) {
+                    ui.rec_asked = 1;
+                    app_say("CLEAR GRAVEYARD?", "");
+                }
+                if (held >= 1000u) {
+                    ui.rec_t = 0;
+                    ui.rec_asked = 0;
+                    crate_clear_grave();
+                }
+            } else if (held >= 1000u) {
                 ui.rec_t = 0;
                 if (!(set.page == NPAGE_SET && ui.set_row == SET_BT))
                     rec_clear();
             }
         } else {
+            uint8_t asked = ui.rec_asked;
             ui.rec_t = 0;
-            if (set.page == NPAGE_SET && ui.set_row == SET_BT) {
-                if (FM1B_BLE_CENTRAL && !set.ble_off)
-                    ble_device_button();
+            ui.rec_asked = 0;
+            if (!asked) {                     /* a hold whose prompt showed is not also the recorder's tap */
+                if (set.page == NPAGE_SET && ui.set_row == SET_BT) {
+                    if (FM1B_BLE_CENTRAL && !set.ble_off)
+                        ble_device_button();
+                    else
+                        app_say("BLUETOOTH", set.ble_off ? "OFF" : "ON");
+                } else if (rec_run)
+                    rec_out();
                 else
-                    app_say("BLUETOOTH", set.ble_off ? "OFF" : "ON");
-            } else if (rec_run)
-                rec_out();
-            else
-                rec_in();
+                    rec_in();
+            }
         }
     }
     /* UI slice B: the four held buttons' release. A plain hold releases as its tap; a hold that
@@ -1842,6 +2549,8 @@ static void input(void)
                 f += 3;
             fmode = (uint8_t)f;
             eng_param(P_FMODE, (float)fmode / 2.0f);
+            if (crate_cur >= 0)
+                set_dirty = 1;                   /* the record carries fmode (the patch does not) */
             ui.hold_acted |= 1u << B_SEQ;
             app_say("FILTER", FMODE_NAME[fmode]);
         } else if (k == EN_PRESET && (btn >> B_FX & 1u) && ui.hold_t[B_FX]) {       /* the wave, cycling:
@@ -1866,15 +2575,20 @@ static void input(void)
             ui.redraw = 1;
         } else if (set.page == NPAGE_SET && (k == EN_ALGO || (k >= EN_K1 && k <= EN_K4))) {
             settings_turn(e);              /* slice E: any knob turns the row the cursor is on */
-        } else if (k == EN_ALGO) {         /* UI slice A: the screen dial — seven stops, the detent is the
-                                           * destination. SETTINGS is exempt: there (branch above) ALGO turns
-                                           * rows, so the page's own knobs never fall off it. */
-            int p = ((int)set.page - 1 + e) % NPAGE_RIFF;
+        } else if (k == EN_ALGO) {         /* UI slice A: the screen dial — nine stops since R8 slice 2,
+                                           * the detent is the destination. SETTINGS is exempt: there
+                                           * (branch above) ALGO turns rows, so the page's own knobs never
+                                           * fall off it. */
+            int p = ((int)set.page - 1 + e) % NPAGE_LAST;
             if (p < 0)
-                p += NPAGE_RIFF;
+                p += NPAGE_LAST;
             set.page = (uint8_t)(p + 1);
             set_dirty = 1;
             app_say("PAGE", PAGE_NAME[set.page - 1]);
+        } else if (k == EN_PRESET && set.page == NPAGE_CRATE) {
+            crate_step(e);                 /* R8 slice 2: PRESET browses the crate on its page */
+        } else if (k == EN_PRESET && set.page == NPAGE_GRAVE) {
+            grave_step(e);
         } else if (k == EN_PRESET) {         /* UI slice B: the Setlist under the thumb — sixty-four stops,
                                            * wrapping, each one the whole face (macros, wave, filter, the
                                            * drum pair). The same number the PATCH row wears and the record
@@ -1896,6 +2610,10 @@ static void input(void)
             seq_pat = (uint8_t)i;
             set_dirty = 1;
             app_say("DRUMS", DRUMS_NAME[i]);
+        } else if (set.page == NPAGE_CRATE && k == EN_SELECT) {
+            crate_step(e);                 /* R8 slice 2: SELECT browses too */
+        } else if (set.page == NPAGE_GRAVE && k == EN_SELECT) {
+            grave_step(e);
         } else if (k == EN_SELECT) {
             set.tonic = (uint8_t)(((int32_t)set.tonic + e) % 12);
             set_dirty = 1;
@@ -1903,9 +2621,13 @@ static void input(void)
             app_say("KEY", t);
         } else if (k >= EN_K1 && k <= EN_K4) {
             /* UI slice A: THE RIFF page wears page 5's four — TEMPO, CHORUS, DELAY, REVERB: the
-             * sequencer's own family, the same slots, so the two screens always agree */
-            int32_t pg = set.page == NPAGE_RIFF ? NPAGES - 1 : (int32_t)set.page - 1, slot = (int32_t)k - EN_K1;
-            if (pg == 2 && (slot & 1) != (int32_t)ui.lfo_sub) {
+             * sequencer's own family, the same slots, so the two screens always agree. R8 slice 2:
+             * THE CRATE wears the same four; GRAVEYARD has no macros of its own */
+            int32_t pg = (set.page == NPAGE_RIFF || set.page == NPAGE_CRATE) ? NPAGES - 1
+                        : set.page == NPAGE_GRAVE ? -1 : (int32_t)set.page - 1, slot = (int32_t)k - EN_K1;
+            if (pg < 0) {
+                /* the graveyard is a list, not a macro page */
+            } else if (pg == 2 && (slot & 1) != (int32_t)ui.lfo_sub) {
                 /* the LFO's other half is not on screen: its knobs wait for their page */
             } else {
                 mp[pg][slot] = pg == 2 && slot == 3
@@ -1914,6 +2636,8 @@ static void input(void)
                 apply_macro(pg, slot);
                 if (pg == 3)
                     eng_env_refresh();    /* the envelope is live: a held note hears the turn */
+                if (crate_cur >= 0)
+                    set_dirty = 1;        /* a record carries the twenty macros (a patch's are const) */
                 cc_push(CC_MACRO + (int)pg * 4 + (int)slot, (int)cc_value(mp[pg][slot]));   /* slice C: the controller hears the turn */
                 int_text(mp[pg][slot], t);
                 if (pg == 2 && slot == 2)      /* LFO SHAPE: the stop has a name, not just a number */
@@ -1932,6 +2656,13 @@ static void input(void)
      * (btdev keeps its own link; only the scanning is the row's). */
     if (ui.looking && (set.page != NPAGE_SET || ui.set_row != SET_BT))
         ui.looking = 0;
+    /* R8 slice 2: landing on THE CRATE with no record worn wears the first live one, silently. On the
+     * edge only: a Setlist patch loaded while the page is up must not be put away again the next frame */
+    if (set.page == NPAGE_CRATE && ui.last_page != NPAGE_CRATE && crate_cur < 0 && crate_live_n) {
+        int s = crate_next_live(-1, 1);
+        if (s >= 0)
+            crate_wear(s, 0);
+    }
     if (set.page != ui.last_page) {          /* one step of history: LFO/ENV's walk returns where it came from */
         if (ui.last_page)
             ui.prev_page = ui.last_page;
@@ -2024,7 +2755,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         else if (!strcmp(t, "stop"))
             seq_stop();
         else if (!strcmp(t, "at"))
-            seq_pos = (uint8_t)(atoi(t + 2 + (t[2] == ' ')) % RIFF_STEPS);
+            seq_pos = (uint8_t)(atoi(t + 2 + (t[2] == ' ')) % (int)seq_steps());
         else
             seq_toggle();
         return 1;
@@ -2108,14 +2839,58 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         app_file_changed(OBJ_PATCH);
         return 1;
     }
-    if (!strcmp(cmd, "oldrec")) {                    /* the old SPN5 record (2026-12-20: the clock's byte):
-                                                      * same 152 bytes, old magic, so the boot's magic gate
-                                                      * is proven, not asserted */
+    if (!strcmp(cmd, "oldrec")) {                    /* the old SPN6 record (2026-12-20: the clock's byte;
+                                                      * 152 bytes before R8 slice 2's bars and crate):
+                                                      * old magic, so the boot's magic gate is proven,
+                                                      * not asserted */
         uint8_t buf[sizeof set];
-        uint32_t old = 0x53504E35u;                  /* "SPN5", the record before the clock's byte */
+        uint32_t old = 0x53504E36u;                  /* "SPN6", the record before bars + crate */
         memcpy(buf, &set, sizeof buf);
         memcpy(buf, &old, 4);
         plat_store_save(OBJ_SETTINGS, buf, sizeof buf);
+        return 1;
+    }
+    if (!strcmp(cmd, "crate")) {                    /* R8 slice 2: the crate driven by the script.
+                                                      * Sub-commands: adopt N, put NAME, load N, bury N,
+                                                      * clear, scan, bad N (the whole line in
+                                                      * host_arg, see the header comment) */
+        const char *t = host_arg();
+        int n;
+        if (!strncmp(t, "adopt", 5)) {
+            n = atoi(t + 5);
+            crate_adopt(n);
+        } else if (!strncmp(t, "put", 3)) {
+            const char *nm = t + 3;
+            char name[16];
+            int i;
+            while (*nm == ' ')
+                nm++;
+            for (i = 0; i < 15 && nm[i]; i++)
+                name[i] = nm[i];
+            name[i] = 0;
+            if (!name[0]) {
+                memcpy(name, "UNTITLED", 9);
+            }
+            crate_put_new(name);
+        } else if (!strncmp(t, "load", 4)) {
+            n = atoi(t + 4);
+            if (n >= 0 && n < (int)APP_CRATE_SLOTS)
+                crate_wear(n, 0);
+        } else if (!strncmp(t, "bury", 4)) {
+            n = atoi(t + 4);
+            crate_bury(n);
+        } else if (!strncmp(t, "clear", 5)) {
+            crate_clear_grave();
+        } else if (!strncmp(t, "scan", 4)) {
+            crate_scan();
+        } else if (!strncmp(t, "bad", 3)) {          /* clear a bit in a payload: the header holds, the CRC does not */
+            n = atoi(t + 3);
+            if (n >= 0 && n < (int)APP_CRATE_SLOTS && crate_ent[n].state != CRATE_EMPTY) {
+                uint8_t z = 0;
+                plat_data_write(crate_off(n) + CRATE_HEAD + SPN_NAME_OFF, &z, 1u);
+                crate_scan();
+            }
+        }
         return 1;
     }
     if (!strcmp(cmd, "kit")) {                       /* the kit's face: what the next strikes wear */
@@ -2175,6 +2950,19 @@ void app_host_reboot(void)
     rec_instep = 0;
     ui.set_row = 0;                      /* slice E: the page's cursor is RAM's too */
     ui.rec_t = 0;
+    ui.rec_asked = 0;
+    ui.grave_row = 0;
+    ui.last_page = 0;
+    ui.prev_page = 0;
+    memset(crate_ent, 0, sizeof crate_ent);   /* R8 slice 2: the crate's RAM index dies with power; boot rescans */
+    crate_live_n = 0;
+    crate_buried_n = 0;
+    crate_cur = -1;
+    crate_rx.on = 0;
+    crate_rx.slot = -1;
+    crate_rx.len = 0;
+    crate_rx.got = 0;
+    seq_bars = 4;
     for (i = 0; i < NB; i++)             /* slice B: a thumb that died with the power owes no release */
         ui.hold_t[i] = 0;
     ui.hold_acted = 0;
@@ -2529,6 +3317,139 @@ static void env_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16
     }
 }
 
+/* ------------------------------------------------- the crate and graveyard screens --- */
+/* the tombstone, 16 x 20, drawn 1x in the graveyard's list and 2x when it is empty */
+#define TOMB_W 16
+#define TOMB_H 20
+static const char *const TOMB_ICON[TOMB_H] = {
+    "................",
+    ".....######.....",
+    "...##########...",
+    "..############..",
+    "..###......###..",
+    "..###......###..",
+    "..###..##..###..",
+    "..###..##..###..",
+    "..###..##..###..",
+    "..###......###..",
+    "..###..##..###..",
+    "..###..##..###..",
+    "..###......###..",
+    "..############..",
+    "..############..",
+    "..############..",
+    "..############..",
+    ".##############.",
+    ".##############.",
+    "................",
+};
+static void tomb_draw(int32_t x, int32_t y, int32_t s, uint16_t ink)
+{
+    int32_t r, c;
+    for (r = 0; r < TOMB_H; r++)
+        for (c = 0; c < TOMB_W && TOMB_ICON[r][c]; c++)
+            if (TOMB_ICON[r][c] == '#')
+                cv_rect(x + c * s, y + r * s, s, s, ink);
+}
+
+/* THE CRATE, page 8: the sleeve window (240 x 140, the cover 1:1 and centred, clipped past 140 rows),
+ * then name, tagline, counter, envelope/slot (or EDITED) and the bar cursor while playing */
+static void crate_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16_t hi)
+{
+    const uint8_t *p;
+    char t[24];
+    int32_t x, y, b;
+    if (crate_cur < 0 || crate_cur >= (int)APP_CRATE_SLOTS || crate_ent[crate_cur].state != CRATE_LIVE) {
+        cv_text((240 - text_w(&FONT_B, "CRATE EMPTY")) / 2 + dx, 76 + dy, &FONT_B, "CRATE EMPTY", hi);
+        if (crate_buried_n) {
+            int_text((int32_t)crate_buried_n, t);
+            text_cat(t, " BURIED");
+            cv_text((240 - text_w(&FONT_XS, t)) / 2 + dx, 104 + dy, &FONT_XS, t, dim);
+        } else
+            cv_text((240 - text_w(&FONT_XS, "NO RECORDS")) / 2 + dx, 104 + dy, &FONT_XS, "NO RECORDS", dim);
+        return;
+    }
+    p = crate_payload(crate_cur);
+    if (!p) {
+        cv_text((240 - text_w(&FONT_B, "BAD RECORD")) / 2 + dx, 76 + dy, &FONT_B, "BAD RECORD", hi);
+        return;
+    }
+    if (crate_ent[crate_cur].cover_w && crate_ent[crate_cur].cover_h) {
+        int32_t cw = crate_ent[crate_cur].cover_w, ch = crate_ent[crate_cur].cover_h;
+        const uint8_t *bits = p + SPN_COVER_OFF;
+        int32_t x0 = cw < 240 ? (240 - cw) / 2 : 0, y0 = ch < 140 ? (140 - ch) / 2 : 0;
+        for (y = 0; y < ch && y0 + y < 140; y++) {
+            uint8_t row[SPN_COVER_MAX / 8];
+            memset(row, 0, sizeof row);
+            for (x = 0; x < cw; x++) {
+                uint32_t bit = (uint32_t)(y * cw + x);
+                if (bits[bit >> 3] >> (7u - (bit & 7u)) & 1u)
+                    row[x >> 3] |= (uint8_t)(0x80u >> (x & 7));
+            }
+            for (b = 0; b < (cw + 7) / 8; b++)
+                if (row[b])
+                    bits_row(dx + x0 + 8 * b, dy + y0 + y, row[b], fg);
+        }
+    }
+    cv_text(6 + dx, 142 + dy, &FONT_B, crate_ent[crate_cur].name, hi);
+    int_text(crate_pos(crate_cur), t);
+    text_cat(t, "/");
+    {
+        char u[8];
+        int_text((int32_t)crate_live_n, u);
+        text_cat(t, u);
+    }
+    cv_text(234 - text_w(&FONT_XS, t) + dx, 144 + dy, &FONT_XS, t, dim);
+    cv_text(6 + dx, 160 + dy, &FONT_XS, (const char *)(p + SPN_TAG_OFF), dim);
+    cv_text(6 + dx, 176 + dy, &FONT_XS, crate_ent[crate_cur].len <= 4096u ? "4 KB FILLER" : "8 KB SLEEVE", dim);
+    if (set_dirty) {
+        cv_text(234 - text_w(&FONT_XS, "EDITED") + dx, 176 + dy, &FONT_XS, "EDITED", hi);
+    } else {
+        t[0] = 'S'; t[1] = 'L'; t[2] = 'O'; t[3] = 'T'; t[4] = ' ';
+        int_text(crate_cur + 1, t + 5);
+        cv_text(234 - text_w(&FONT_XS, t) + dx, 176 + dy, &FONT_XS, t, dim);
+    }
+    if (seq_run)
+        for (x = 0; x < 16; x++)
+            cv_rect(6 + x * 8 + dx, 190 + dy, 6, 4, (seq_here() & 15u) == (uint32_t)x ? hi : C_GRAY);
+}
+
+/* GRAVEYARD, page 9: one tombstone per buried slot, windowed like the settings list */
+static void grave_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16_t hi)
+{
+    char t[24];
+    int32_t i, top;
+    if (!crate_buried_n) {
+        tomb_draw(120 - TOMB_W + dx, 40 + dy, 2, dim);
+        cv_text((240 - text_w(&FONT_B, "GRAVEYARD EMPTY")) / 2 + dx, 108 + dy, &FONT_B, "GRAVEYARD EMPTY", hi);
+        return;
+    }
+    top = (int32_t)ui.grave_row - 3;
+    if (top > (int32_t)crate_buried_n - 8)
+        top = (int32_t)crate_buried_n - 8;
+    if (top < 0)
+        top = 0;
+    for (i = 0; i < 8; i++) {
+        int32_t r = top + i, y = 4 + i * 22 + dy;
+        int slot = grave_slot_at((int)r), cur = r == (int32_t)ui.grave_row;
+        if (slot < 0)
+            continue;
+        if (cur)
+            cv_rect(0, y + 4, 3, 10, hi);
+        tomb_draw(8 + dx, y, 1, cur ? hi : dim);
+        cv_text(30 + dx, y + 2, &FONT_XS, crate_ent[slot].name, cur ? hi : fg);
+        t[0] = 'S'; t[1] = 'L'; t[2] = 'O'; t[3] = 'T'; t[4] = ' ';
+        int_text(slot + 1, t + 5);
+        cv_text(234 - text_w(&FONT_XS, t) + dx, y + 2, &FONT_XS, t, dim);
+    }
+    for (i = 0; i < (int32_t)crate_buried_n; i++) {
+        int32_t ty = crate_buried_n > 1 ? 4 + i * 164 / (int32_t)(crate_buried_n - 1) : 4;
+        int in = i >= top && i < top + 8;
+        cv_rect(236, ty, 2, in ? 10 : 5, in ? hi : dim);
+    }
+    cv_text(6 + dx, 182 + dy, &FONT_XS, "HOLD REC TO CLEAR", dim);
+}
+
 static void draw(void)
 {
     char t[24];
@@ -2540,8 +3461,8 @@ static void draw(void)
     uint16_t hi = fg;                                    /* the ink is the accent: strict black-and-white... */
     uint16_t dim = set.glove ? C_LINE : C_DIM;
     uint16_t red = RGB(210, 40, 40);                     /* ...and the one red belongs to eleven */
-    if (set.page == 1 || set.page == NPAGE_RIFF) {
-        /* the portrait pages keep the blackout: an inverted halftone reads as mud, so GLO's
+    if (set.page == 1 || set.page == NPAGE_RIFF || set.page == NPAGE_CRATE || set.page == NPAGE_GRAVE) {
+        /* the picture pages keep the blackout: an inverted halftone reads as mud, so GLO's
          * NONE MORE BRIGHT does not reach them (the hand's word, 2026-12-22) */
         bg = C_BLACK;
         fg = C_WHITE;
@@ -2595,7 +3516,7 @@ static void draw(void)
             }
             cv_text(6 + dx, 13 + dy, &FONT_XS, WAVE_NAME[set.wave], dim);
         }
-        if (set.page == NPAGE_RIFF) {              /* the transport, at the header's far right */
+        if (set.page == NPAGE_RIFF || set.page == NPAGE_CRATE) {   /* the transport, at the header's far right */
             if (seq_run) {
                 cv_rect(229 + dx, 8 + dy, 2, 10, hi);
                 cv_rect(234 + dx, 8 + dy, 2, 10, hi);
@@ -2606,7 +3527,7 @@ static void draw(void)
         }
         if (note >= 0) {
             note_name(note, t);
-            i = (set.page == NPAGE_RIFF ? 223 : 234) - text_w(&FONT_B, t);
+            i = ((set.page == NPAGE_RIFF || set.page == NPAGE_CRATE) ? 223 : 234) - text_w(&FONT_B, t);
             cv_text((int32_t)i + dx, 6 + dy, &FONT_B, t, hi);
         }
     }
@@ -2647,6 +3568,10 @@ static void draw(void)
         }
     } else if (set.page == NPAGE_RIFF) {                   /* UI slice A: the lens grown up — page 7 */
         riff_screen(dx, dy, fg, dim, hi);
+    } else if (set.page == NPAGE_CRATE) {                 /* R8 slice 2: the record player — page 8 */
+        crate_screen(dx, dy, fg, dim, hi);
+    } else if (set.page == NPAGE_GRAVE) {                 /* ... and its graveyard — page 9 */
+        grave_screen(dx, dy, fg, dim, hi);
     } else if (set.page == 1) {                            /* page 1: the portrait, its knobs the transformations */
         amp_screen(dx, dy, fg, dim, hi);
     } else {
@@ -2898,9 +3823,14 @@ int app_file_busy(void) { return 0; }   /* (nothing plays on its own here: a fil
 void app_file_changed(uint32_t obj)      /* the computer replaced a file: use it */
 {
     if (obj == OBJ_SETTINGS) {
+        crate_detach();                   /* R8 slice 2: a settings file from the computer replaces the worn record */
         settings_load();
         settings_apply();                /* slice D: the sent record is the instrument now, grid and all */
         set_dirty = 0;
+        if (set.crate < APP_CRATE_SLOTS && crate_ent[set.crate].state == CRATE_LIVE)
+            crate_wear(set.crate, 0);   /* the file names a live crate slot: wear it, as boot does */
+        else
+            set.crate = 0xFFu;
     } else if (obj == OBJ_PATCH) {        /* slice B: the user bank, names included (the panel has no keys) */
         bank_load();
         if (set.patch >= NPATCH)
@@ -3029,6 +3959,30 @@ int app_expect(const char *what, int *got)
         *got = (int)seq_struck;
     else if (!strcmp(what, "seqbeats"))    /* and the kit's */
         *got = (int)seq_beat;
+    else if (!strcmp(what, "crate_live"))  /* R8 slice 2: the crate's live records */
+        *got = (int)crate_live_n;
+    else if (!strcmp(what, "crate_buried"))
+        *got = (int)crate_buried_n;
+    else if (!strcmp(what, "crate_cur"))   /* the slot worn, -1 none */
+        *got = (int)crate_cur;
+    else if (!strcmp(what, "crate_len"))   /* the worn record's .spn length */
+        *got = crate_cur >= 0 ? (int)crate_ent[crate_cur].len : -1;
+    else if (!strcmp(what, "crate_cw"))
+        *got = crate_cur >= 0 ? (int)crate_ent[crate_cur].cover_w : -1;
+    else if (!strcmp(what, "crate_ch"))
+        *got = crate_cur >= 0 ? (int)crate_ent[crate_cur].cover_h : -1;
+    else if (!strcmp(what, "bars"))       /* the tune's length in bars, 1 .. 4 */
+        *got = (int)seq_bars;
+    else if (!strcmp(what, "seqsteps"))
+        *got = (int)seq_steps();
+    else if (!strcmp(what, "lfamt0"))
+        *got = (int)lfo_amt[0];
+    else if (!strcmp(what, "lfamt1"))
+        *got = (int)lfo_amt[1];
+    else if (!strcmp(what, "lfamt2"))
+        *got = (int)lfo_amt[2];
+    else if (!strcmp(what, "lfsel"))
+        *got = (int)lfo_dest;
 #endif
     else
         return 0;

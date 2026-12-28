@@ -33,14 +33,31 @@ Read **PLAN.md** (repo root) at the start of any session working on this project
   export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
   export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
   export PATH="$HOME/emsdk:$HOME/emsdk/upstream/emscripten:$PATH"
+  # R8 slice 2's .spn fixtures for basic.txt and screens.txt (tools/track.py resolves a relative --cover
+  # against the text file's directory, so pass an absolute cover path)
+  ROOT=$(pwd)
+  python3 - <<PY
+from PIL import Image
+Image.open('spinal-synth/art/splash-stone.png').convert('L').resize((96, 96)).save('build/records/cover96.png')
+PY
+  python3 tools/track.py build spinal-synth/tracks/01-the-riff.txt -o build/records/01-the-riff.spn
+  python3 tools/track.py build spinal-synth/tracks/01-the-riff.txt -o build/records/01-the-riff-96.spn --cover "$ROOT/build/records/cover96.png"
+  python3 tools/track.py build spinal-synth/tracks/01-the-riff.txt -o build/records/01-the-riff-max.spn --cover "$ROOT/spinal-synth/art/splash-stone.png"
+  python3 tools/track.py build spinal-synth/tracks/01-the-riff.txt -o build/records/01-the-riff-tall.spn --cover "$ROOT/spinal-synth/art/candle-flame-0.png"
+  python3 tools/track.py build spinal-synth/tests/records/two-bars.txt -o build/records/two-bars.spn
   tools/build.py spinal-synth --host
   spinal-synth/build/host/spinal-synth_host spinal-synth/tests/basic.txt spinal-synth/build/host
   tools/build.py spinal-synth --web
-  tools/build.py spinal-synth            # -> spinal-synth/build/SPINAL.fwsc
+  tools/build.py spinal-synth            # -> spinal-synth/build/spinal-synth.fwsc
   cc -O2 -Wall -Wextra -I spinal-synth -o /tmp/riff_test spinal-synth/tests/riff_test.c && /tmp/riff_test
+  cc -O2 -Wall -Wextra -Wno-unused-function -I spinal-synth -o /tmp/crate_test spinal-synth/tests/crate_test.c && /tmp/crate_test
+  python3 spinal-synth/tests/crate_flash_check.py spinal-synth/build/host/crate.bin
+  python3 spinal-synth/tests/crate_tool_test.py
   ```
 
-  (`riff_test` is R5's grid grammar on its own, no platform; the same assertions also run in the simulator.)
+  (`riff_test` is R5's grid grammar on its own and `crate_test` R8 slice 2's `.spn` parser and slot
+  header, no platform; the same behaviour also runs in the simulator, and `crate_flash_check.py` checks
+  the crate records the simulator dumped with `tools/track.py`.)
 
 - Every milestone ends verified in the host simulator before hardware; keep `tests/basic.txt`, `tests/screens.txt` and `words.tsv` current with each feature.
 

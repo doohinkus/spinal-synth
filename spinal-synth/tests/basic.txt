@@ -1,5 +1,7 @@
 # Spinal Synth in the host simulator: tools/build.py spinal-synth --host, then
 #   spinal-synth/build/host/spinal-synth_host spinal-synth/tests/basic.txt spinal-synth/build/host
+# R8 slice 2's crate section needs the .spn fixtures under build/records/ (see the end of this
+# file, or spinal-synth/docs/plan-drafts/R8-2-CRATE.md's "Fixtures").
 wait 400
 expect splash 1
 shot splash.png
@@ -357,16 +359,29 @@ spin K3 -11
 wait 60
 said SHAPE SINE
 # UI slice A: SEQ goes where its label points — the sequencer's screen, page 7 — and the knob
-# it left behind is the screen dial now: seven stops, wrapping, SETTINGS the one exception (there
-# ALGO turns rows and never the page). The filter mode waits for slice B's held-SEQ combo;
-# until then patches wear their own.
+# it left behind is the screen dial now: nine stops since R8 slice 2 (THE CRATE is page 8, GRAVEYARD
+# page 9), wrapping, SETTINGS the one exception (there ALGO turns rows and never the page).
 tap SEQ
 wait 40
 expect page 7
 said PAGE THE RIFF
 spin ALGO 1
 wait 40
+expect page 8
+said PAGE THE CRATE
+spin ALGO 1
+wait 40
+expect page 9
+said PAGE GRAVEYARD
+spin ALGO 1
+wait 40
 expect page 1
+spin ALGO -1
+wait 40
+expect page 9
+spin ALGO -1
+wait 40
+expect page 8
 spin ALGO -1
 wait 40
 expect page 7
@@ -1153,7 +1168,7 @@ wait 400
 tap SAVE
 wait 30
 expect dirty 0
-expect setsize 152
+expect setsize 156
 kit DISCO
 drums D-BEAT
 riff 1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2 1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2 1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2 1 1m 1m 1m 1 1 1 3^ 5r2 5r2 5r3 5r3m 5r4 5 C4 F#3r2
@@ -1917,3 +1932,276 @@ expect peak_db_max -60
 key 12 up
 spin K3 9
 wait 300
+# ------------------------------------------------------------ R8 slice 2: the crate ---
+# docs/plan-drafts/R8-2-CRATE.md. The crate is 32 slots of 8 KiB at 0x97000: a 32-byte CRT1
+# header and the .spn file verbatim (crate.h, docs/RECORDS.md). Fixtures built by tools/track.py:
+#   build/records/01-the-riff.spn, 01-the-riff-96.spn, 01-the-riff-max.spn,
+#   01-the-riff-tall.spn, two-bars.spn
+listen
+panic
+seq stop
+tap HOME
+wait 40
+expect crate_live 0
+expect crate_buried 0
+expect crate_cur -1
+# an empty crate: page 8 says so, has no sleeve, and SELECT says CRATE EMPTY
+spin ALGO 7
+wait 60
+expect page 8
+said PAGE THE CRATE
+spin SELECT 1
+wait 40
+said CRATE EMPTY
+expect crate_cur -1
+shot crate-empty.png
+# a record put into flash and adopted: track.py's bytes are the payload, the header is ours
+data build/records/01-the-riff.spn 0x97020
+crate adopt 0
+wait 40
+expect crate_live 1
+expect data.0x97000 0x43
+expect data.0x97001 0x52
+expect data.0x97002 0x54
+expect data.0x97003 0x31
+expect data.0x97004 1
+expect data.0x97020 0x53
+spin PRESET 1                 # wearing it: PRESET browses the crate on its page
+wait 60
+said RECORD THE RIFF
+expect crate_cur 0
+expect mac0 9
+expect mac4 2
+expect mac5 3                 # DETUNE follows SHRED on load, as patch_load does
+expect mac16 5
+expect mac19 2
+expect wave 0
+expect fmode 0
+expect kit 0
+expect seqpat 2
+expect lock 1
+expect tonic 4
+expect mode 0
+expect octave 0
+expect tempo 155
+expect swing 0
+expect gate 6
+expect bars 4
+expect seqsteps 64
+expect lfamt0 4
+expect lfamt1 0
+expect lfamt2 0
+expect lfsel 0
+expect crate_len 228
+expect crate_cw 0
+expect crate_ch 0
+riff_now
+riff_eq 1 . 1m 1m 1 . 1m 1m 1 . 1m 1m 1 3^ 5r2 5r2 1 . 1m 1m 1 . 1m 1m 1+ . 1m+ 1m 6> . 6m> . 4 . 4m 4m 4 . 4m 4m 4 . 4m 4m 5r3 5r3 5r2 5 1 1 1 1 C4 . C4m C4m 1+ 1+ 7r4m^>+ . 5 5 . 1
+expect riff_match 1
+shot crate.png
+# the needle: PLAY runs the record's tune through the sequencer (audio + MIDI out)
+tap PLAY
+wait 800
+expect seq 1
+expect seqhits >0
+expect seqbeats >0
+expect midi_out >0
+shot crate-playing.png
+tap PLAY
+wait 40
+expect seq 0
+# a second record with a 96 x 96 cover (1380 B): PRESET browses and wears it
+data build/records/01-the-riff-96.spn 0x99020
+crate adopt 1
+wait 40
+expect crate_live 2
+spin PRESET 1
+wait 60
+said RECORD THE RIFF
+expect crate_cur 1
+expect crate_len 1380
+expect crate_cw 96
+expect crate_ch 96
+shot crate-sleeve.png
+# K1 on the crate page is page 5's TEMPO macro; with a record worn, edits dirty it
+spin K1 1
+wait 40
+said TEMPO 6
+expect tempo 170
+expect mac16 6
+expect dirty 1
+spin K1 -1
+wait 40
+expect tempo 155
+# a macro on page 1 is the record's too; SAVE writes the record's fixed part back and keeps the cover
+tap HOME
+wait 40
+spin K1 1
+wait 40
+expect mac0 10
+expect dirty 1
+tap SAVE
+wait 60
+said SAVED THE RIFF
+expect dirty 0
+flash_dump out:crate.bin
+# power back on: SPN7 says slot 1 was worn; the record's edit and cover are in flash
+reboot
+wait 600
+expect crate_live 2
+expect crate_cur 1
+expect mac0 10
+expect mac16 5
+expect tempo 155
+expect crate_len 1380
+expect crate_cw 96
+expect crate_ch 96
+# bury the worn record: hold REC, asked at 300 ms, done at 1000 ms, no recorder punch
+spin ALGO 7
+wait 60
+expect page 8
+expect crate_cur 1
+press REC
+wait 350
+said BURY?
+expect crate_buried 0
+wait 750
+release REC
+wait 60
+said BURIED THE RIFF
+expect crate_buried 1
+expect crate_live 1
+expect crate_cur 0
+expect rec 0
+# the graveyard lists it; held REC there clears the tombstones and frees the slot
+spin ALGO 1
+wait 60
+expect page 9
+said PAGE GRAVEYARD
+shot graveyard.png
+spin SELECT 1
+wait 40
+said BURIED THE RIFF
+press REC
+wait 350
+said CLEAR GRAVEYARD?
+wait 750
+release REC
+wait 60
+said GRAVEYARD CLEARED
+expect crate_buried 0
+expect data.0x99000 0xFF
+expect rec 0
+reboot
+wait 600
+expect crate_live 1
+expect crate_buried 0
+expect crate_cur 0
+# a corrupt payload is refused by the scan (the header CRC holds, the file's does not)
+crate bad 0
+wait 40
+expect crate_live 0
+expect crate_cur -1
+tap HOME
+wait 40
+spin ALGO 7
+wait 60
+spin SELECT 1
+wait 40
+said CRATE EMPTY
+# a 2-bar record loops 32 steps: its last 32 steps (all hits) never play; worn and saved
+# untouched, its bytes come back identical (checked outside by crate_flash_check.py vs track.py)
+data build/records/two-bars.spn 0x97020
+crate adopt 0
+wait 40
+expect crate_live 1
+spin PRESET 1
+wait 60
+said RECORD TWO BARS
+expect crate_cur 0
+expect bars 2
+expect seqsteps 32
+expect tempo 120
+riff_now
+riff_eq 1 . . . 1 . . . 1 . . . 1 . . . 1 . . . 1 . . . 1 . . . 1 . . . 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+expect riff_match 1
+tap SAVE
+wait 60
+said SAVED TWO BARS
+flash_dump out:crate-same.bin
+tap PLAY
+wait 6200
+expect seqhits <18
+tap PLAY
+wait 40
+expect seq 0
+# a 240 x 240 cover (the largest legal record, 7428 B) fits the slot and clips to the sleeve window
+data build/records/01-the-riff-max.spn 0x99020
+crate adopt 1
+wait 40
+expect crate_live 2
+spin PRESET 1
+wait 60
+expect crate_cur 1
+expect crate_len 7428
+expect crate_cw 240
+expect crate_ch 240
+shot crate-max.png
+# a 24 x 152 cover (width not a multiple of 8) draws and validates too
+data build/records/01-the-riff-tall.spn 0x9B020
+crate adopt 2
+wait 40
+expect crate_live 3
+crate load 2
+wait 40
+expect crate_cur 2
+expect crate_cw 24
+expect crate_ch 152
+expect crate_len 684
+shot crate-tall.png
+# a Setlist patch takes the face back: the crate detaches and SAVE is the settings' again
+patch 1
+wait 60
+expect crate_cur -1
+expect wave 1
+expect patch 1
+# burying the last live record through the panel leaves CRATE EMPTY (and its tombstones counted)
+crate bury 0
+crate bury 1
+crate load 2
+wait 40
+expect crate_live 1
+expect crate_buried 2
+expect crate_cur 2
+press REC
+wait 350
+said BURY?
+wait 750
+release REC
+wait 60
+said BURIED THE RIFF
+expect crate_live 0
+expect crate_buried 3
+expect crate_cur -1
+shot crate-empty-buried.png
+# the graveyard lists all three; held REC there clears them and the crate is empty again
+spin ALGO 1
+wait 60
+expect page 9
+press REC
+wait 350
+said CLEAR GRAVEYARD?
+wait 750
+release REC
+wait 60
+said GRAVEYARD CLEARED
+expect crate_buried 0
+expect crate_live 0
+spin SELECT 1
+wait 40
+said GRAVEYARD EMPTY
+# R8 slice 3: the crate answers INFO over USB-MIDI SysEx (F0 + pack7(7D 53 43 01) + F7):
+# protocol 1, 32 slots, 0 live, 0 buried, max record 7428 B, 512 B chunks (docs/RECORDS.md)
+sysex F0 7D 26 0D 0A 00 F7
+expect_sysex F0 7D 26 0D 0A 00 20 00 10 00 00 10 68 01 40 00 F7
+sysex_out

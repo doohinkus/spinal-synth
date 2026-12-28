@@ -1,8 +1,9 @@
 # R8 — The Bootleg Crate (records)
 
-Status: **in progress — slice 1 (the `.spn` format, `tools/track.py`, round-trip tests) landed 2026-12-23.**
-Slices 2–5 remain (firmware crate, SysEx exchange, store/maker pages, factory pack). Full spec so PLAN.md
-stays lean.
+Status: **in progress — slice 1 (the `.spn` format, `tools/track.py`, round-trip tests) landed 2026-12-23;
+slices 2 and 3 (the firmware crate, the loader, THE CRATE and GRAVEYARD, and the USB-MIDI SysEx exchange +
+`tools/crate.py`) landed 2026-12-27.**
+Slices 4–5 remain (store/maker pages, factory pack). Full spec so PLAN.md stays lean.
 
 Inspiration: `fm1-lofm` by Stephen Cummins (a lofi record player for the FM-1, GPL-3.0-only).
 **Inspiration only — see the licence rule below.**
@@ -134,8 +135,8 @@ and a trailing zlib CRC-32.
 - Fixed part 224 B + CRC 4 B = **228 B minimum**. A 96×96 cover adds 1152 B → **1380 B**; a 240×140
   cover adds 4200 B → **4428 B**; the largest allowed cover (240×240) gives 7428 B. A record over 8192 B
   is refused with the sleeve envelope's error.
-- The firmware's own saved-settings record (`SPN6`, `OBJ_SETTINGS`, 152 B) and the 8-slot user patch
-  bank (`OBJ_PATCH`) are separate, smaller things; the crate is this new format.
+- The firmware's own saved-settings record (`SPN7`, `OBJ_SETTINGS`, 156 B since R8 slice 2) and the
+  8-slot user patch bank (`OBJ_PATCH`) are separate, smaller things; the crate is this new format.
 
 ## Tools
 
@@ -157,17 +158,127 @@ and a trailing zlib CRC-32.
   `riff_test.c`, text → .spn → text identity, the golden bytes and CRC `C3D26A88`, every rejection, cover
   packing, and the CLI. The repo's sample record is `spinal-synth/tracks/01-the-riff.txt`.
 
-## On the FM-1
+## On the FM-1 (landed 2026-12-27, slice 2)
 
-- **PRESET/SELECT** browses the crate: cover + name on screen (the candle column doubles as the sleeve window)
-- **PLAY** puts the needle down (R5's sequencer runs the record); again lifts it
-- **K1–K4** ride the record's macros live; **SAVE** re-saves the record's band block (wears the file, not the patch)
-- the crate lives in its flash partition (sized in R6); a **graveyard** screen: one tombstone per buried slot
-  (`docs/img/references/drums-tombstone.jpeg` pays off here)
-- MIDI out plays the tune as it sounds (channel 1 lead, chord root+fifth on 1 where locked chords apply, drums
-  on 10 when the pattern's drum lane is enabled) so the band can follow
-- `bars` is in the format but the firmware does not read it yet; slice 2's loader is what makes a record's
-  bars and band drive the instrument.
+The two pages are the ALGO dial's eighth and ninth stops (nine stops now, wrapping; `SETTINGS` is still
+the dial's one exception):
+
+- **THE CRATE (page 8)** is the record player. Its body is the sleeve: a 240 × 140 cover window at the top
+  (the cover drawn 1:1 — a 240×140 sleeve fills it, a smaller one like 96×96 is centred, a taller one up to
+  240×240 is centred and clipped at 140 rows), then the record's name, its tagline, the live position
+  (`n/N`), the envelope label (`4 KB FILLER` / `8 KB SLEEVE`), and either `SLOT n` or `EDITED` (the SAVE
+  lamp's state) with the 16-tick bar cursor while the clock runs. An empty crate shows `CRATE EMPTY` and
+  `NO RECORDS` (or `<n> BURIED`).
+- **SELECT / PRESET** browse the live records, wrapping, and wear each one at once (the band, the lock,
+  the clock, the LFO, the grid) — the same walk on either knob. **PLAY** puts the needle down (the R5
+  sequencer runs the record and MIDI out mirrors it: lead on channel 1, chord root+fifth where `+` is
+  written, drums on 10) and again lifts it; changing records lifts it first.
+- **K1–K4 on THE CRATE** are page 5's four, exactly as on THE RIFF: `TEMPO / CHORUS / DELAY / REVERB`.
+  Every edit made while a record is worn (the twenty macros on pages 1–5, wave, filter, kit, pattern,
+  swing, gate, lock, key, mode, octave, LFO, the clock, the recorder's grid) lights SAVE.
+- **SAVE** while a record is worn rebuilds the `.spn`'s 224-byte fixed part from the live instrument
+  (band **and** tune), keeps the record's name, tagline and cover **byte for byte**, recomputes the
+  CRC-32 and rewrites the slot; it also writes the SPN7 settings record so power-off returns to the same
+  record and face. With no record worn SAVE is the settings save as before.
+  - Two load-time mirrors the instrument already has: `DETUNE` (page 2) follows `SHRED` (page 1), and
+    page 5's `TEMPO` stop follows the clock (`tempo_stop(bpm)`). A record whose file disagrees with
+    those is worn with the mirror applied (exactly as `patch_load` does for a Setlist patch), and SAVE
+    writes the worn values.
+- **Bury and the graveyard.** On THE CRATE, holding **REC** ~300 ms asks `BURY? <name>` and at 1 s clears
+  the record's live bit in place (its payload stays for the tombstone) and wears the next live record if
+  any; the release from the prompt on is swallowed, never a recorder punch. **GRAVEYARD (page 9)** lists
+  one tombstone per buried slot (`SELECT`/`PRESET` scroll the list, `SLOT n` on each row); holding **REC**
+  there asks `CLEAR GRAVEYARD?` and at 1 s erases every buried slot's sectors so the slots are free
+  again. Burying or clearing also refreshes the settings record so boot never points at a buried slot.
+- **A Setlist patch takes the face back**: turning PRESET on any other page, the PATCH row, or SAVE TO
+  loads a patch and detaches the record. While a record is worn the SETTINGS `PATCH` row shows the
+  record's name. The settings file from a computer also detaches.
+- **`BARS` is now read**: the sequencer loops steps `0 .. bars*16-1` (the kit masks loop the same
+  span), so a 2-bar record plays its first 32 steps only and wraps there.
+- **A fresh unit's crate is empty**: records arrive over USB with `tools/crate.py` (the SysEx exchange,
+  slice 3) or in slice 5's factory pack; the store/maker pages are slice 4.
+
+### The crate in flash (the layout `tools/crate.py` and the pages will mirror)
+
+The crate is the first 256 KiB of the flash data area, at `0x97000` (32 slots of 8 KiB = two 4 KiB
+sectors each), and is plain data, not a store object and not a resource region. The update loader never
+writes the data area unless a package carries `res.bin`, and Spinal Synth does not set `resources =`,
+so records survive every install.
+
+```
+0x97000 .. 0xD7000   crate: 32 slots x 0x2000 (slot i at 0x97000 + i*0x2000)
+0xD7000 .. 0xDA000   spare (3 sectors, left erased)
+0xDA000 .. 0xDC000   OBJ_PATCH  (user patch bank, store A/B)
+0xDC000 .. 0xDE000   OBJ_PANEL  (store A/B)
+0xDE000 .. 0xE0000   OBJ_BLE    (store A/B)
+0xFC000 .. 0xFE000   OBJ_SETTINGS (SPN7, 156 B, store A/B)
+```
+
+Each slot is a 32-byte header followed by one complete `.spn` file, all little-endian:
+
+| Offset | Size | Field | Value |
+| --- | --- | --- | --- |
+| 0 | 4 | `magic` | `CRT1` (u32 `0x31545243`) |
+| 4 | 1 | `state` | `0x01` live, `0x00` buried (bit cleared in place), `0xFF` erased |
+| 5 | 1 | `version` | 1 |
+| 6 | 2 | `reserved` | 0 |
+| 8 | 4 | `seq` | write counter (old + 1, 1 if none) |
+| 12 | 4 | `len` | the `.spn`'s exact length, 228..8160 |
+| 16 | 4 | `crc` | zlib CRC-32 of the `.spn` bytes (the whole payload, its trailing CRC included) |
+| 20 | 4 | `reserved` | 0 |
+| 24 | 4 | `hcrc` | zlib CRC-32 of header bytes 0..23 with byte 4 read as `0x01` |
+| 28 | 4 | `reserved` | 0 |
+| 32 | `len` | payload | the complete `.spn` file, byte for byte |
+
+The `state` byte is outside `hcrc` so burying is one `plat_data_write` that clears it. A slot is **live**
+when the header checks, `state == 0x01`, `crc` matches the payload and `spn_check` accepts the file; it is
+**buried** when the same holds with `state == 0x00`; anything else is **empty**. Writing a slot erases its
+two sectors, writes the payload, then writes the header last as the commit record. A power cut during a
+save loses only that slot. The C parser is `spinal-synth/crate.h`; the tests are
+`spinal-synth/tests/crate_test.c`, `spinal-synth/tests/basic.txt`'s crate section and
+`spinal-synth/tests/crate_flash_check.py` (validates a host flash dump with `tools/track.py`).
+
+### The crate exchange (USB-MIDI SysEx, slice 3, landed 2026-12-27)
+
+Records go on and come off over USB-MIDI SysEx. The firmware's handler is `app_sysex` in
+`spinal-synth/app.c` (`#define APP_SYSEX` in app.h); the computer's tool is `tools/crate.py`; the
+host test is `spinal-synth/tests/crate_tool_test.py`.
+
+Wire format: `F0` + `pack7(body)` + `F7`, where `pack7` is `tools/fm1_install.py`'s 7-bit packing
+(the same as `crate_pack7` in `crate.h`). Request body: `7D 53 43 <op> <args...>`. Answer body:
+`7D 53 43 <op> <status> <payload...>`. Multi-byte fields are little-endian.
+
+| Op | Name | Request args | Answer payload |
+| --- | --- | --- | --- |
+| 1 | INFO | — | version (1)=1, slots (1)=32, live (1), buried (1), max record (u16)=7428, chunk (u16)=512 |
+| 2 | LIST | slot (1) | state (1: 0 empty, 1 live, 2 buried), len (u16), cover_w (1), cover_h (1), name[16] |
+| 3 | READ | slot (1), off (u16), n (u16) | off (u16), n (u16), n bytes of that slot's `.spn` |
+| 4 | BEGIN | len (u16) | slot (1): picks the first EMPTY slot, erases its two sectors, opens a receive |
+| 5 | DATA | off (u16), n (u16), n bytes | got (u16): bytes received so far (must come in order) |
+| 6 | COMMIT | — | slot (1), len (u16): validates the `.spn`, writes the header last, rescans, says `SAVED <name>` |
+| 7 | ABORT | — | abandons the receive and erases the slot |
+| 8 | BURY | slot (1) | marks the slot buried (its tombstone) |
+| 9 | CLEAR | — | erases every buried slot's sectors |
+
+Status codes: 0 ok, 1 bad frame, 2 bad slot, 3 bad length, 4 bad record, 5 crate full, 6 flash
+error, 7 out of order, 8 no transfer. The largest frame the platform hands to `app_sysex` is 640
+bytes between `F0`/`F7`; a 512-byte `DATA` chunk is 520 bytes before packing and 597 on the wire.
+
+`tools/crate.py`:
+
+```
+python3 tools/crate.py [--port NAME] info
+python3 tools/crate.py [--port NAME] list
+python3 tools/crate.py [--port NAME] put FILE [FILE ...]      (.spn, or a track text: built here)
+python3 tools/crate.py [--port NAME] get SLOT [OUT]          (default OUT build/records/slot-NN.spn)
+python3 tools/crate.py [--port NAME] bury SLOT
+python3 tools/crate.py [--port NAME] clear                   (erase the graveyard)
+```
+
+`--serve-cmd "CMD"` runs a host simulator (`spinal-synth_host --serve OUTDIR`) instead of an FM-1.
+A record is put into the first EMPTY slot; to replace one, bury it, clear the graveyard, and put
+it again. The firmware validates the whole record with `spn_check` before committing it, and
+`crate.py` validates with `tools/track.py` both before sending and after reading back.
 
 ## The pages
 
@@ -183,8 +294,12 @@ and a trailing zlib CRC-32.
 1. **Done 2026-12-23 (host only):** text grammar + `.spn` packing spec + `tools/track.py` +
    round-trip tests (`tests/track_test.py`, 240 checks, 0 failures; sample track
    `spinal-synth/tracks/01-the-riff.txt`).
-2. firmware: crate partition, loader, record select + needle-down UI, the graveyard
-3. sysex file exchange in firmware + `tools/crate.py` + simulator scripted tests
+2. **Done 2026-12-27:** firmware crate (32 × 8 KiB slots at `0x97000`), `crate.h` loader and
+   validator, THE CRATE and GRAVEYARD pages, SPN7 settings record, `bars` in the sequencer, host
+   tests (`crate_test.c` 99 checks; `basic.txt` crate section; `crate_flash_check.py`).
+3. **Done 2026-12-27:** SysEx file exchange in firmware (`app_sysex`, ops INFO/LIST/READ/BEGIN/DATA/
+   COMMIT/ABORT/BURY/CLEAR) + `tools/crate.py` + `spinal-synth/tests/crate_tool_test.py` (host
+   simulator over `--serve`, 41 checks) + an INFO frame check at the end of `basic.txt`.
 4. store/make pages + headless tests (page logic against the crate.py oracle)
 5. first bootleg pack: five factory records with covers (folds into / replaces R6's factory setlist)
 
@@ -195,8 +310,9 @@ and a trailing zlib CRC-32.
   version bump, so the set is closed for now.
 - ~~R6: crate byte budget → 4/8 KB split and whether the `resources =` window is warranted~~ Decided
   2026-12-23: both envelopes are accepted — a record up to 4 KB is a filler record, up to 8 KB a sleeve
-  record; covers 96×96 and 240×140 both build (1380 B and 4428 B); the `resources =` partition question
-  belongs to slice 2's crate sizing.
+  record; covers 96×96 and 240×140 both build (1380 B and 4428 B). Slice 2 answered the `resources =`
+  question: the crate is plain data in the main data area (`0x97000..0xD7000`), no resource region; a
+  future resource region must not overlap the crate.
 - ~~whether records should be able to name a patch (cross-reference into R6's Setlist) or carry their
   band inline~~ Decided 2026-12-23: **inline and self-contained** — the record carries the full band
   block, not a patch reference.
