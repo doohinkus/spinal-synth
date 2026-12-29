@@ -7,8 +7,8 @@ faces and eight slots of your own, each the whole face:
 twenty macros, the wave, the filter, the drum kit and the pattern. Sixty-four steps of grid
 sequencer with power chords, palm mute and pinch squeal in the hand, and a kit of eight synthesized
 drums with eight faces and six patterns that follow the lock. A key-and-mode scale lock means no
-note is wrong. The screen is strict black-and-white pixel art — a candle for the meter, a tombstone
-for the buried riffs — and the volume goes to eleven, where the stones come down.
+note is wrong. The screen is strict black-and-white pixel art — a tombstone for the buried riffs —
+and the volume goes to eleven, where the stones come down.
 
 ![Spinal Synth playing: the AMP STACK page, SHRED turned to 6, the palm mute on so the strip reads MUTE](manual/img/screen-playing.png "Spinal Synth on the FM-1's screen")
 

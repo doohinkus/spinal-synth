@@ -49,8 +49,7 @@ firmware back. You can recover an FM-1 that doesn't start, too. For details, see
 | Part | What it shows |
 | --- | --- |
 | Header | The screen you're on, and the wave (RIFF, BOTTOM or LEAD) under it. While a key is held, its note shows on the right; after every change a short message rides here for a moment. Past ten on MASTER, the 11 comes up in red. |
-| The four bars | On pages 2–5: four rows, each with its name and its value 0–11. A dial that reaches eleven turns red and shakes the screen — one louder. K1–K4 are those four; EDIT walks the five screens and HOME returns. The LFO page shows two rows at a time (1/2: RATE and SHAPE; 2/2: AMOUNT and the three-way DEST); the ENV page draws its four as framed block meters. **Page 1 (AMP STACK) is the exception:** its body is a one-bit portrait instead of rows — CRUNCH tears the skull's diagonal bands, REZO tears ten-column bands vertically, SHRED tears ten-row bands sideways, and VOLUME reveals the clown from the bottom up. |
-| The candle | The house meter on the right of the macro rows (pages 2–5): ten stones of wax with their scale, and a flame above the nine when the volume runs hot. Page 1 retires it with the rows. |
+| The four bars | On pages 2–5: four rows, each with its name and its value 0–11. A dial that reaches eleven turns red and shakes the screen — one louder. K1–K4 are those four; EDIT walks the five screens and HOME returns. The LFO page shows two rows at a time (1/2: RATE and SHAPE; 2/2: AMOUNT and the three-way DEST, across the full width); the ENV page draws its four as full-width framed block meters. **Page 1 (AMP STACK) is the exception:** its body is a one-bit portrait instead of rows — CRUNCH tears the skull's diagonal bands, REZO tears ten-column bands vertically, SHRED tears ten-row bands sideways, and VOLUME reveals the clown from the bottom up. |
 | The strip | One thin line along the foot: the octave (OCT), the key and scale when the lock is binding (like `E4 PENTA`) or FREE, MUTE and PINCH while they're on, the last cable's message (the port, and its bytes while there's room), and the volume as a number. The keys themselves aren't drawn — the panel has the real twenty-seven, and the header names the note you're holding. |
 
 The nine screens: five of macros — **AMP STACK, OSCILLATORS, LFO, ENV, RIFF & FX** — then the
@@ -101,7 +100,7 @@ all you did was the tap.**
 | OCT− · OCT+ | Set the octave, from −2 to +2. |
 | PRESET | Walks the setlist: seventy-two stops, one a detent, wrapping, each loaded whole — the sixty-four factory patches, then the eight user slots, with a slot's own name once you've saved one there. The macros, the wave, the filter, the kit and the pattern all come with it. The row PATCH on the settings page is the same number. On THE CRATE page PRESET (and SELECT) browses the crate instead. |
 | MASTER | Sets the volume. Past ten the stones come down — the ONE LOUDER collapse plays once over the screen, and the one red the instrument keeps rides the meter. |
-| ALGO | The screen dial: nine stops, one detent a screen, wrapping, each one named as you land. On SETTINGS the knob belongs to the rows instead, so you can work the page without falling off it. |
+| ALGO | The screen dial: nine stops, one detent a screen, wrapping, each one named as you land. SETTINGS is a stop too, but ALGO never turns its rows: turn clockwise to leave for AMP STACK (page 1), counter-clockwise for GRAVEYARD (page 9). |
 | SAVE | Keeps everything the record holds (see Saving). Its light shows while there's something to save. While a crate record is worn, SAVE writes your edits back into that record. |
 | REC | Punches the hand into the riff grid: press to start recording over the rolling bar — every key you play replaces only the step it lands in — and press again to stop with the bar playing on. A note from the bottom ten keys keeps its power-chord fifth when the grid plays it back, a quick tap rings as a normal note (only FX records a palm mute), and a note held across steps is one voice while you audition it. **Held a second, it clears the bar first** (the release does not also punch). Its light means the grid is taking punches. On SETTINGS's BLUETOOTH row a tap instead looks for devices (see MIDI and audio). On THE CRATE a hold buries the worn record; on GRAVEYARD a hold clears the tombstones (see The Bootleg Crate below). |
 | GLO | Opens and shuts the band's page (SETTINGS): thirteen rows of the band's own switches, in a window you walk. Its light shows while the page is up. |
@@ -145,8 +144,9 @@ is SPN7 now (156 bytes); an older saved record is reset once on the first boot a
 ![SETTINGS as GLO opens it: eight of the thirteen rows fit the screen, the cursor on COLOUR, and the tick column down the right edge marks where the window sits](img/screen-page6.png "The band's page, thirteen deep")
 
 Press GLO and the sixth screen comes up: the band's own switches in a windowed list. **SELECT**
-walks the rows (the list scrolls under the cursor); **ALGO and K1–K4** turn whichever row the
-cursor holds; **PRESET** walks the patches, as everywhere; GLO again, or HOME, leaves it.
+walks the rows (the list scrolls under the cursor); **K1–K4** turn whichever row the cursor holds;
+**ALGO** leaves the page (clockwise for AMP STACK, counter-clockwise for GRAVEYARD); **PRESET**
+walks the patches, as everywhere; GLO again, or HOME, leaves it too.
 
 | Row | What it does |
 | --- | --- |
@@ -263,10 +263,10 @@ again to switch it back on. To keep your choice for the next time the FM-1 start
 To connect Spinal Synth to a Bluetooth MIDI device, such as a keyboard or a controller, first put
 the device in its pairing or advertising mode. Then open the settings page, walk to the BLUETOOTH
 row, and press REC: the screen says BLE SCANNING and the row fills with the names it finds. Turn
-ALGO to pick one, and press REC again to connect; the screen says CONNECTING, then DEVICE
+SELECT to pick one, and press REC again to connect; the screen says CONNECTING, then DEVICE
 CONNECTED. The bottom line shows the last message the link brought. To let go, press REC once more.
-The scan is the row's own: walk the cursor away, or leave the page, and it ends — a device already
-connecting rides on, and ALGO goes back to being the screen dial.
+The scan is the row's own: leave the page (GLO, HOME, EDIT, SEQ or ALGO) and it ends — a device
+already connecting rides on, and SELECT goes back to walking the rows.
 
 The keys sense how hard you play them, with no change to the FM-1. The 20 lowest keys
 (F3 to C5) give velocity and pressure — that velocity goes out over MIDI and marks a hard

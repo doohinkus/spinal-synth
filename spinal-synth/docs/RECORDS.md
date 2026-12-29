@@ -160,8 +160,8 @@ and a trailing zlib CRC-32.
 
 ## On the FM-1 (landed 2026-12-27, slice 2)
 
-The two pages are the ALGO dial's eighth and ninth stops (nine stops now, wrapping; `SETTINGS` is still
-the dial's one exception):
+The two pages are the ALGO dial's eighth and ninth stops (nine stops now, wrapping; on `SETTINGS`
+ALGO leaves the page: clockwise → AMP STACK, counter-clockwise → GRAVEYARD):
 
 - **THE CRATE (page 8)** is the record player. Its body is the sleeve: a 240 × 140 cover window at the top
   (the cover drawn 1:1 — a 240×140 sleeve fills it, a smaller one like 96×96 is centred, a taller one up to

@@ -60,23 +60,22 @@ over `bars*16` steps.
 | Term (use this) | Code identifier | Meaning |
 | --- | --- | --- |
 | **macro page** | `set.page` (1–5) | One of the five screens of four macro bars |
-| **the band's page** / **SETTINGS** | `set.page == NPAGE_SET` (6), `PAGE_NAME[5]` = `"SETTINGS"` | The sixth screen: **thirteen setting rows** at a 24 px pitch in an **eight-row window** — slice C scrolled the list under its cursor and lit a tick column for position. GLO opens it; the screen dial's one exception (here ALGO turns rows) |
+| **the band's page** / **SETTINGS** | `set.page == NPAGE_SET` (6), `PAGE_NAME[5]` = `"SETTINGS"` | The sixth screen: **thirteen setting rows** at a 24 px pitch in an **eight-row window** — slice C scrolled the list under its cursor and lit a tick column for position. GLO opens it; it is also a stop on the screen dial, where ALGO leaves it (clockwise → AMP STACK, counter-clockwise → GRAVEYARD) rather than turning rows |
 | **setting row** | `ui.set_row`, `SET_NAME[]` = `COLOUR, BLUETOOTH, TEMPO, KIT, DRUMS, PATCH, SAVE TO, WAVE, MODE, FILTER, SWING, GATE, CLEAR RIFF` | A line on the band's page; WAVE/MODE/FILTER are the row-homes of slice B's combos, SWING/GATE landed D2, SAVE TO is slice B's bank write |
 | **THE RIFF page** | `set.page == NPAGE_RIFF` (7), `PAGE_NAME[6]` = `"THE RIFF"` | The sequencer's own screen, now the band's 1-bit portrait (`band.h`): K1–K3 wipe the three figures face → skull (skull from the top down), K4 lights the twinkling sparkles; the header's far right carries play/pause. SEQ jumps here, the ALGO dial stops here, the record carries it |
 | **THE CRATE page** | `set.page == NPAGE_CRATE` (8), `PAGE_NAME[7]` = `"THE CRATE"` | R8 slice 2's record player: the 240×140 sleeve window (the record's 1-bit cover, 1:1, centred, clipped past 140 rows), name, tagline, `n/N`, envelope label, `SLOT n` or `EDITED`, bar cursor. The ALGO dial's eighth stop; `SELECT`/`PRESET` browse, `PLAY` the needle, `K1`–`K4` page 5's four, `SAVE` the worn record, held `REC` buries it |
 | **GRAVEYARD page** | `set.page == NPAGE_GRAVE` (9), `PAGE_NAME[8]` = `"GRAVEYARD"` | R8 slice 2: one tombstone per buried slot, windowed like SETTINGS; `SELECT`/`PRESET` scroll, held `REC` clears the tombstones (`CLEAR GRAVEYARD?` → `GRAVEYARD CLEARED`) |
 | **crate record** | `crate_cur` (slot worn, −1 none), `crate_ent[APP_CRATE_SLOTS]` (RAM index), `crate_buf` (`.pool` staging) | A `.spn` file in one of 32 8 KiB slots at flash `0x97000` (app.h `APP_CRATE_BASE`): 32-byte `CRT1` header + the file; `crate.h` parses it; see §4b |
-| **screen dial** | `EN_ALGO` in `input()` | The knob walks the nine screens, one detent a stop, wrapping. Exceptions: on SETTINGS it turns rows; on SETTINGS's BLUETOOTH row while scanning it picks devices (D1, slice C: the scan lives only there — leaving the row or page ends it and the dial answers again) |
+| **screen dial** | `EN_ALGO` in `input()` | The knob walks the nine screens, one detent a stop, wrapping. On SETTINGS it never turns rows: clockwise leaves for AMP STACK (page 1), counter-clockwise for GRAVEYARD (page 9) |
 | **combo (held button + knob)** | `ui.hold_t[]`, `ui.hold_acted` in `input()` | SEL / HOME / FX / SEQ act on **release** (REC's rule generalized); held, HOME + SELECT walks the mode, SEQ + SELECT the filter, FX + PRESET cycles the wave; a hold that did something **swallows its tap** |
-| **LFO page** (page 3) | `set.page == 3`, `PAGE_NAME[2]` = `"LFO"`, `ui.lfo_sub` | One oscillator in two halves: **1/2** `K1 RATE + K3 SHAPE` (the shape's label over its waveform), **2/2** `K2 AMOUNT + K4 DEST` (three icon cells, each with its own meter, the selected one framed). The `LFO` button walks 1/2 → 2/2 → back where you came from; a knob whose half is not up does nothing. Synced stops 0–3 (bar/half/beat/eighth), free 2–400 Hz above; five shapes. All three destinations run at once, each keeping its own amount: filter, pitch, amp (per voice) |
-| **ENV page** (page 4) | `set.page == 4`, `PAGE_NAME[3]` = `"ENV"` | A real amp ADSR: `ATTACK / DECAY / SUSTAIN / RELEASE`, replacing the old hardcoded 2 ms / 250 ms / 0.9 / 28 ms. Drawn as four framed cells with twelve-block meters; the `ENV` button toggles the page on and off |
+| **LFO page** (page 3) | `set.page == 3`, `PAGE_NAME[2]` = `"LFO"`, `ui.lfo_sub` | One oscillator in two halves: **1/2** `K1 RATE + K3 SHAPE` (the shape's label over its full-width waveform), **2/2** `K2 AMOUNT + K4 DEST` (three full-width icon cells, each with its own meter, the selected one framed). The `LFO` button walks 1/2 → 2/2 → back where you came from; a knob whose half is not up does nothing. Synced stops 0–3 (bar/half/beat/eighth), free 2–400 Hz above; five shapes. All three destinations run at once, each keeping its own amount: filter, pitch, amp (per voice) |
+| **ENV page** (page 4) | `set.page == 4`, `PAGE_NAME[3]` = `"ENV"` | A real amp ADSR: `ATTACK / DECAY / SUSTAIN / RELEASE`, replacing the old hardcoded 2 ms / 250 ms / 0.9 / 28 ms. Drawn as four full-width framed cells with twelve-block meters; the `ENV` button toggles the page on and off |
 | **REZO** | `MAC_NAME[0][1]`, `apply_macro` case 1 | Page 1's former SUSTAIN: resonance + env-2 depth, now the sole home (no page-3 sync) |
 | **ONE LOUDER modal** | `ui.modal_until`, caption `"ONE LOUDER"`, art `past11.h` | The past-11 stone-collapse overlay |
 | **header** | `cv_begin(240, 28, …)` band, y 0–27 | Page name, wave, note, messages, CPU readout |
-| **body band** | `cv_begin(240, 212, …)` band, y 28–239 | Four macro bars + candle, or the settings list, or the sequencer (`riff_screen` on page 7), or the modal — plus the status strip along its foot (R6: the keys band retired, its 60 rows folded in here) |
+| **body band** | `cv_begin(240, 212, …)` band, y 28–239 | Four full-width macro bars, or the settings list, or the sequencer (`riff_screen` on page 7), or the modal — plus the status strip along its foot (R6: the keys band retired, its 60 rows folded in here) |
 | **status strip** | one `FONT_XS` row at body-band y 198 | `OCT ±n`, scale (`E4 PENTA`) or `FREE`, `MUTE`, `PINCH`, last MIDI in (`<port> <hex>` — bytes only while the line has room), the volume number (red `11` past ten) |
 | **wave** | `set.wave`, `WAVE_NAME[]` = `RIFF, BOTTOM, LEAD` | The three engine faces: RIFF (six-voice poly), BOTTOM (three-voice unison, gliding) and LEAD (one voice, the longest glide) — worn by patches (0/1 are the seeds), switched live by held `FX` + `PRESET` or the WAVE row, cycling |
-| **candle** | `candle.h` (`WAX_BITS`, `FLAME_BITS`) | The house volume meter, right side of the body band |
 | **grid / bar** | `riff[RIFF_STEPS]` (64 steps) | The riff sequencer's 64-step pattern |
 | **punch in/out** | `rec_in()` / `rec_out()`, `rec_run` | REC arming/disarming the recorder over the rolling grid |
 | **scale lock** | `set.locked`, `set.mode`, `set.tonic` | The key/mode no-wrong-note system. SEL toggles the lock (tap, on release), SELECT turns the key, held HOME + SELECT walks the six modes, and the MODE row is the same wheel from the band's page |
@@ -105,7 +104,7 @@ were dropped with R6's D3.)
 | 4 | **LFO** (page 3) | `set.page == 3`, `ui.lfo_sub` | `EDIT` ×2 from home; `LFO` button (1/2) | `LFO` again → 2/2, again → back where you entered; `EDIT`/`HOME`/dial |
 | 5 | **ENV** (page 4) | `set.page == 4` | `EDIT` ×3 from home; `ENV` button | `ENV` again toggles back; `EDIT`/`HOME`/dial |
 | 6 | **RIFF & FX** (page 5) | `set.page == 5` | `EDIT` ×4 from home | `EDIT` wraps to page 1 |
-| 7 | **SETTINGS** (the band's page, page 6) | `set.page == NPAGE_SET` | `GLO` (light shows it's open); ALGO dial from page 5 or 7 | `GLO` again (returns to page 1); `HOME`; `EDIT` (→ page 1) |
+| 7 | **SETTINGS** (the band's page, page 6) | `set.page == NPAGE_SET` | `GLO` (light shows it's open); ALGO dial from page 5 or 7 | `ALGO` clockwise (→ page 1), `ALGO` counter-clockwise (→ page 9); `GLO` again (returns to page 1); `HOME`; `EDIT` (→ page 1) |
 | 8 | **THE RIFF** (the sequencer, page 7) | `set.page == NPAGE_RIFF` | `SEQ` from anywhere; ALGO dial's seventh stop | the dial; `EDIT`/`HOME`; `GLO` (→ SETTINGS) |
 | 9 | **THE CRATE** (the record player, page 8) | `set.page == NPAGE_CRATE` | ALGO dial's eighth stop | the dial; `EDIT`/`HOME`; `GLO` (→ SETTINGS) |
 | 10 | **GRAVEYARD** (page 9) | `set.page == NPAGE_GRAVE` | ALGO dial's ninth stop | the dial; `EDIT`/`HOME`; `GLO` (→ SETTINGS) |
@@ -126,11 +125,11 @@ same firmware UI — it is not a separate screen set.
 
 ## 2. Macro pages 1–5 (AMP STACK · OSCILLATORS · LFO · ENV · RIFF & FX)
 
-Shared layout: header (page name + wave) · body band with **four macro rows** (label, 0–11 bar,
-number) left and the **candle** right · bar's foot cursor (16 ticks) when the sequencer runs · status strip.
-The LFO page splits into halves (1/2: RATE, SHAPE over the waveform; 2/2: AMOUNT, and DEST as three
-framed icon cells with a meter each); the ENV page draws its four macros as framed cells with
-twelve-block meters.
+Shared layout: header (page name + wave) · body band with **four full-width macro rows** (label,
+0–11 bar, number) · bar's foot cursor (16 ticks) when the sequencer runs · status strip.
+The LFO page splits into halves (1/2: RATE, SHAPE over a full-width waveform; 2/2: AMOUNT, and
+DEST as three full-width framed icon cells with a meter each); the ENV page draws its four macros
+as full-width framed cells with twelve-block meters.
 
 **Page 1 is the exception since 2026-12-22 (face removed and CRUNCH re-cut 2026-12-23):** its body
 band is the portrait (`stack.h`, 240 x 196, two cuts of one head on one grid: the skull is the
@@ -140,8 +139,8 @@ the band's normal (0 px at 0–2, ±1 at 3–5, ±2 at 6–8, ±3 at 9–11 — 
 the clean skull and 3–11 tears it. `REZO` tears ten-column bands vertically, `SHRED` tears ten-row
 bands sideways, `VOLUME` reveals the clown from the bottom up (`STACK_H - v·STACK_H/11`: at 0
 nothing, at 11 the clown alone). Every one is a hard cut or a shifted band, no dither; the clown's
-reveal draws over the skull. The four macro rows and the candle retire from this page only; the
-other macro pages keep the shared layout.
+reveal draws over the skull. The four macro rows retire from this page only; the other macro pages
+keep the shared layout (with the bars widened to the full body width since 2026-12-28).
 
 ### Encoders — the four macro knobs, `K1..K4`, always mapped by slot to `MAC_NAME[page-1][slot]`
 
@@ -185,8 +184,8 @@ Sections/actions per macro (`apply_macro`, page-major slot index):
 
 | Encoder | Action | Sections |
 | --- | --- | --- |
-| `SELECT` | turns `set.tonic` ±1 mod 12 — the scale's key; header says `KEY <C..B>` | chromatic circle, 12 stops. On page 6 it walks rows; on page 7 it walks the pattern (§4); on page 8 it browses the crate (`crate_step`) and on page 9 the graveyard (§4b) |
-| `ALGO` | **the screen dial** (UI slice A): one detent, one screen — `1 AMP STACK → 2 OSCILLATORS → 3 LFO → 4 ENV → 5 RIFF & FX → 6 SETTINGS → 7 THE RIFF → 8 THE CRATE → 9 GRAVEYARD`, wrapping; says `PAGE <name>` | exceptions: on SETTINGS it stays the row-turner (§3), and while `ui.looking` it's the Bluetooth device picker (§3, note 4) |
+| `SELECT` | turns `set.tonic` ±1 mod 12 — the scale's key; header says `KEY <C..B>` | chromatic circle, 12 stops. On page 6 it walks rows (while `ui.looking` on the BLUETOOTH row it picks the Bluetooth device instead, §3 note 4); on page 7 it walks the pattern (§4); on page 8 it browses the crate (`crate_step`) and on page 9 the graveyard (§4b) |
+| `ALGO` | **the screen dial** (UI slice A): one detent, one screen — `1 AMP STACK → 2 OSCILLATORS → 3 LFO → 4 ENV → 5 RIFF & FX → 6 SETTINGS → 7 THE RIFF → 8 THE CRATE → 9 GRAVEYARD`, wrapping; says `PAGE <name>`. On SETTINGS it never turns rows: clockwise leaves for AMP STACK (1), counter-clockwise for GRAVEYARD (9) | no exceptions on the dial itself; the Bluetooth device picker is `SELECT` while scanning (§3, note 4) |
 | `PRESET` | **the Setlist walk** (UI slice B): `set.patch` ±1 mod 72, wrapping, each stop a full `patch_load` — says `PATCH <name>`; the same number the PATCH row wears | 72 stops: the 64 factory faces then slice B's user bank (`USER 1`…`USER 8`); on THE CRATE it browses the crate instead and on GRAVEYARD it scrolls the tombstones (§4b); the wave toggle this knob held since the template rides held `FX` + this knob now |
 
 ### Buttons on macro pages
@@ -206,7 +205,7 @@ Sections/actions per macro (`apply_macro`, page-major slot index):
 | `PLAY` | start/stop the grid (`seq_toggle`): `SEQ STOP` / `SEQ <pattern name>` | |
 | `REC` | tap (acts on release): punch in (`REC IN`, starts the clock if stopped) / punch out (`REC OUT`); hold ≥1000 ms: `rec_clear()` — `REC CLEARED`. On THE CRATE (a record worn) a hold ≥1000 ms buries it (`BURY? <name>` at 300 ms, `BURIED <name>` at 1 s); on GRAVEYARD (with tombstones) a hold clears them (`CLEAR GRAVEYARD?` → `GRAVEYARD CLEARED`) — once prompted, the release swallows its tap (§4b) | lit while armed (`rec_run`); dirty bit set by recording |
 | `SAVE` | copy live `riff[]`/`seq_pat`/`seq_kit_sel` into `set`, write `OBJ_SETTINGS`; `SAVED` / `SAVE FAILED`. **On the SAVE TO row** the button writes the worn face into the chosen user slot instead (`OBJ_PATCH`, `SAVED USER n`), a patch save rather than a settings save. **While a crate record is worn** it rewrites that record's `.spn` fixed part from live state and then the settings record (`SAVED <name>`) | lit while `set_dirty` |
-| `MASTER` (pot) | volume; drives the candle and `VOL` (`plat_master·100/4096`, or `11` in red past ten); crossing 3724/4096 (10.0) fires the ONE LOUDER modal once | rearm below 3538 (9.5) |
+| `MASTER` (pot) | volume; drives `VOL` (`plat_master·100/4096`, or `11` in red past ten); crossing 3724/4096 (10.0) fires the ONE LOUDER modal once | rearm below 3538 (9.5) |
 
 ### Held-button combos (UI slice B) — the grammar: a held button + turned knob is a live effect
 
@@ -275,8 +274,9 @@ Encoders on this page (priority order in `input()`):
 
 | Encoder | Action here |
 | --- | --- |
-| `SELECT` | walks the cursor `ui.set_row` ±1 mod `NSET` (13), the window following; says `ROW VALUE` |
-| `ALGO`, `K1..K4` | all four are equivalent: `settings_turn(detent)` — turns the row under the cursor. The per-page macro identities of K1–K4 are **inactive** on this screen |
+| `SELECT` | walks the cursor `ui.set_row` ±1 mod `NSET` (13), the window following; says `ROW VALUE`. While `ui.looking` on the BLUETOOTH row it picks the Bluetooth device instead (§3, note 4) |
+| `ALGO` | leaves SETTINGS: clockwise → AMP STACK (page 1), counter-clockwise → GRAVEYARD (page 9); says `PAGE <name>` and marks dirty |
+| `K1..K4` | `settings_turn(detent)` — turns the row under the cursor. The per-page macro identities of K1–K4 are **inactive** on this screen |
 | `PRESET` | the Setlist walk here too (slice B): every detent loads the next patch — the same state the PATCH row reads and writes |
 
 PATCH (row 5) is R6 slice A's, grown by slice B: `settings_value` answers `patch_name(set.patch)`
@@ -301,24 +301,25 @@ record (old magic) so the magic gate's refusal is tested, not asserted.
 Buttons: `GLO` closes the page. `REC` tap = device-list action **only on the `BLUETOOTH` row**,
 otherwise the normal recorder. `PLAY` is the needle on every row (the TEMPO row's tap tempo was
 removed 2026-12-20: the row's knob is the clock's editor). `SEQ` still jumps to the sequencer from
-here, and the dial never leaves by `ALGO` — that knob belongs to the rows while the page is up.
-All other buttons keep their global actions.
+here, and `ALGO` leaves the page: clockwise for AMP STACK (page 1), counter-clockwise for
+GRAVEYARD (page 9). All other buttons keep their global actions.
 
 Bluetooth device sub-mode (`ui.looking`, `FM1B_BLE_CENTRAL` in `fm1.toml` = true):
 
 1. `REC` tap on the row → `BLE SCANNING`, `ui.looking = 1`.
-2. `ALGO` → `btdev_choose(pick ± detent)` — walks the found-device names in the row's value field.
-   The picker lives **on this row only** (slice C): `ui.looking` cannot survive leaving the row or
-   the page, so the screen dial is never held hostage by a scan any more.
+2. `SELECT` → `btdev_choose(pick ± detent)` — walks the found-device names in the row's value
+   field. The picker lives **on this row only** (slice C): `ui.looking` cannot survive leaving the
+   row or the page, so the screen dial is never held hostage by a scan. (Previously `ALGO` picked;
+   ALGO now always leaves SETTINGS.)
 3. `REC` again → connect (`DEV …` / `btdev_word`); `REC` once more → let it go.
 4. **Code fact (D1 fixed, slice C, 2026-12-16):** `input()` ends the look every frame it finds the
-   cursor off the BLUETOOTH row or the page off SETTINGS — walking away (`SELECT`), closing the
-   page (`GLO`/`HOME`/`EDIT`), or jumping to the sequencer (`SEQ`) all stop the scan; returning to
-   the row starts clean (no zombie list). A device already connecting or connected rides on: the
-   link is `btdev`'s own, and `btdev_page(0)` only stops the scanning. `app_host_reboot` still
-   forgets `ui.looking` with the rest of RAM. (Until this slice the leak — looking surviving every
-   exit and hijacking ALGO on every screen — was the audit's §8 finding; PLAN.md's slice-E note
-   had claimed otherwise and was corrected 2026-12-14. Both debts are closed now.)
+   cursor off the BLUETOOTH row or the page off SETTINGS — leaving the page (`GLO`/`HOME`/`EDIT`/
+   `SEQ`/`ALGO`) stops the scan; returning to the row starts clean (no zombie list). A device
+   already connecting or connected rides on: the link is `btdev`'s own, and `btdev_page(0)` only
+   stops the scanning. `app_host_reboot` still forgets `ui.looking` with the rest of RAM. (Until
+   this slice the leak — looking surviving every exit and hijacking ALGO on every screen — was the
+   audit's §8 finding; PLAN.md's slice-E note had claimed otherwise and was corrected 2026-12-14.
+   Both debts are closed now.)
 
 ---
 
@@ -351,7 +352,7 @@ Controls on this page:
 
 | Control | Action |
 | --- | --- |
-| `ALGO` (turn) | the screen dial — leaves by one stop either way (`6 SETTINGS ← → 1 AMP STACK`, wrapping) |
+| `ALGO` (turn) | the screen dial — from SETTINGS clockwise leaves for AMP STACK (page 1) and counter-clockwise for GRAVEYARD (page 9); elsewhere one stop either way, wrapping |
 | `K1..K4` | wear **page 5's four** — `TEMPO, CHORUS, DELAY, REVERB`, the same `mp[4][0..3]` slots, so THE RIFF and RIFF & FX always agree (a detent here moves the clock under the grid) |
 | `SELECT` | walks the drum pattern ±1 mod `DRUMS_N` (`NONE / PUNK / GALLOP / D-BEAT / BOOM / HALF`), says `DRUMS <name>` — the live name: it answers by ear whatever the kit face is (D7's silence). The kit stays on its SETTINGS row |
 | `PRESET` | the Setlist walk (slice B) — as everywhere; held-`FX` still borrows it for the wave |
@@ -460,7 +461,7 @@ send velocity 100; their probe is still rising when the press is first seen.
 | Non-functional macros under SETTINGS | K1–K4 lose their per-page macro identities there (they become row-turners) — listed, not omitted, because that mapping *is* their function on that screen. |
 | `CLEAR RIFF` row | intentional inert row ("turns nothing; it says HOLD REC") — kept in §3 with its flag. |
 | Swing / gate | **D2 landed with UI slice C (2026-12-16)**: `SWING` / `GATE` rows (§3) drive the live `seq_swung` / `seq_gated`, `SAVE` copies them into the SPN4 bytes they've always had, `settings_apply` loads them back — proven through a `reboot` in `basic.txt` (and the host `swing N` / `gate N` words now dirty the record like `kit`/`drums` do). |
-| BT scan leak (§3 item 4) | **D1 landed with UI slice C**: `input()` ends `ui.looking` the frame the cursor leaves the BLUETOOTH row or the page leaves SETTINGS; the ALGO picker branch is scoped to that row too. A connect in flight rides on (`btdev` owns the link); the dial is never hijacked off the row. Tested by `expect look` in the band-page section. |
+| BT scan leak (§3 item 4) | **D1 landed with UI slice C**: `input()` ends `ui.looking` the frame the cursor leaves the BLUETOOTH row or the page leaves SETTINGS; the SELECT picker branch is scoped to that row too. A connect in flight rides on (`btdev` owns the link); the dial is never hijacked off the row. Tested by `expect look` in the band-page section. |
 | MIDI-learn, patch store ("The Setlist") | The **factory** half built with R6 slice A (2026-12-14): 64 `const` rows, the PATCH row, the record (SPN7 since R8 slice 2, 2026-12-27; SPN6 before). The **user** bank (OBJ_PATCH, CRC32, SAVE TO, the `patches` file) landed with R6 slice B. MIDI learn stays **declined for R6** by `docs/plan-drafts/R6-C-MIDI.md` (fixed CC 20..39 map ships; learn is R7's to want). |
 | Web emulator page (R7) | hosts this same firmware UI; its chrome (font, red-glow frame, keyboard hints) is fork-local page styling, not a firmware screen. |
 

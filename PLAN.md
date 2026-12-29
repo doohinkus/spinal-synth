@@ -3,6 +3,31 @@
 Custom firmware for the M-VAVE FM-1: a heavy-metal / synth-metal riff machine that goes to 11.
 Phase 0 is done (clean fm1-base fork, template renamed and building). Everything below is app-level work in `spinal-synth/`.
 
+## Volume candle removed (2026-12-28)
+
+- The volume candle is gone from every page: the draw block and the `candle.h` include are out of
+  `spinal-synth/app.c`. Pages 2 and 5 keep the four macro rows, now with full-width 228 px bars and
+  right-aligned values; LFO (page 3) and ENV (page 4) keep their own layouts. Volume still reads as
+  the red `11` in the header past ten, the `VOL` number in the status strip, and the ONE LOUDER modal.
+- `candle.h` and the candle art stay in the repo (the site favicon still reads `candle-flame-0.png`).
+- Follow-up: the LFO and ENV pages use the same full width (RATE/AMOUNT bars and the LFO waveform
+  228 px, three DEST cells 72 px each with 6 px gaps, ENV cells 111 px each with a 6 px gap).
+- Docs updated: `docs/UI.md`, `docs/MANUAL.md`, `README.md`, `site/landing.md`.
+
+## ALGO leaves SETTINGS (2026-12-28)
+
+- SETTINGS (page 6, opened by GLO) is a normal ALGO dial stop, but ALGO no longer acts on its rows:
+  clockwise leaves for AMP STACK (page 1), counter-clockwise for GRAVEYARD (page 9). It still lands
+  on SETTINGS from page 5 (+1) or page 7 (−1).
+- K1–K4 remain the row-value knobs and SELECT walks the rows. While a Bluetooth scan is running on
+  the BLUETOOTH row, SELECT picks the device (previously ALGO). HOME and the direct jumps are
+  unchanged.
+- Touches `spinal-synth/app.c` (`input()` encoder loop), `spinal-synth/tests/basic.txt`,
+  `spinal-synth/docs/UI.md`, `spinal-synth/docs/MANUAL.md`, `spinal-synth/docs/RECORDS.md`.
+  Verified: host `basic.txt` and `screens.txt` exit 0 with no `FAIL`; `riff_test` 66 checks;
+  `crate_test` 99 checks; `crate_flash_check.py` and `crate_tool_test.py` pass; web and device builds
+  green (device build `502DB70D`, image 317936 B, package 616816 B). Nothing installed on hardware.
+
 ## Settled decisions (2026-12-09)
 
 1. **Look — DECIDED 2026-12-09 (supersedes the earlier amber/crimson/cyan choice)**: strict **1-bit black-and-white pixel art**, to the references now in `spinal-synth/docs/img/references/`: `candle-meter-11.jpeg` (a vertical scale 0–9 with stacked numerals, the bar filling a burning candle — the home screen's level/macro meter, the flame marking the 10/11 territory above the numerals), `drums-tombstone.jpeg` (the drum kit with a tombstone beside it — the drums/sequencer screen, a tombstone per buried patch) and `logo-spinal-synth.jpeg` (the thrash logo: spiked letters, sparkle accents, dithered perspective extrusion — the boot splash and the site's front mark). One red accent is allowed, only in the past-11 moment ("ONE LOUDER" flash) — a nod to the base README's original line. SMELL THE GLOVE becomes the inverted mode (white-on-black flips to black-on-white: *none more bright*). Replaces: chicken-head dial, VU needle, amber glow palette.

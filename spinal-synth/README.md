@@ -4,7 +4,7 @@ The metal riff machine for the FM-1: a big analog voice with two faces (the RIFF
 BIG BOTTOM unison), one-finger power chords, palm-mute and pinch-harmonic toggles, a synthesized
 eight-lane kit with eight faces and six patterns, seventy-two patches (sixty-four factory, eight of your own), a Bootleg Crate of up to thirty-two records in flash (THE CRATE and GRAVEYARD pages), a key-and-mode lock so no note is wrong, and
 a master volume that goes up to 11.
-Strict 1-bit black-and-white pixel art — the thrash logo splash, the candle meter that goes to 11, the drum kit and its tombstones
+Strict 1-bit black-and-white pixel art — the thrash logo splash, the drum kit and its tombstones
 (see `docs/img/references/`) — with a *SMELL THE GLOVE* inverted mode and one red flash past ten.
 See the repo-root [PLAN.md](../PLAN.md) for the engine and milestones.
 

@@ -4,12 +4,12 @@
  * the scale lock (SEL the key SELECT, the modes under held HOME), one-finger power chords on the
  * low keys, palm mute (FX, the wave under held FX + PRESET) and pinch harmonic (ARP), five pages
  * of macros on K1..K4 (EDIT walks them, HOME returns), the band's page (GLO: colour, Bluetooth,
- * tempo, the kit's two names, the patch worn), SPONTANEOUS COMBUSTION on held SEL —
- * the candle on the right going to eleven with the flame above the nine, and the filter mode
- * under held SEQ. MIDI in plays it, every note out goes to USB and
+ * tempo, the kit's two names, the patch worn), SPONTANEOUS COMBUSTION on held SEL,
+ * and the filter mode under held SEQ. MIDI in plays it, every note out goes to USB and
  * Bluetooth. REC punches the hand into the grid, and held a second it clears the bar first; GLO opens
  * the band's page — the colour, Bluetooth with its device list, the tempo with a tap, the kit and
- * the pattern (slice E). UI slice A: ALGO is the screen dial (seven stops, SETTINGS its exception),
+ * the pattern (slice E). UI slice A: ALGO is the screen dial (nine stops; on SETTINGS the next turn
+ * leaves for AMP STACK clockwise or GRAVEYARD counter-clockwise),
  * SEQ jumps to the grid's own screen — page 7, the lens grown up: the bar as sixty-four columns at
  * their notes' heights, the kit and its tombstone under it, the cursor the beat. SAVE keeps the
  * settings, OCT-/OCT+ the octave, PRESET walks the sixty-four. Turn the pot past ten and the
@@ -22,7 +22,6 @@
 #include "riff.h"
 #include "crate.h"
 #include "splash.h"
-#include "candle.h"
 #include "past11.h"
 #include "band.h"
 #include "stack.h"
@@ -881,7 +880,7 @@ static void ble_toggle(void)
     app_say("BLUETOOTH", set.ble_off ? "OFF" : "ON");
 }
 
-/* REC: a Bluetooth MIDI device (FM1B_BLE_CENTRAL, lib/btdev): look for devices, then connect to the one ALGORITHM
+/* REC: a Bluetooth MIDI device (FM1B_BLE_CENTRAL, lib/btdev): look for devices, then connect to the one SELECT
  * picks, then let it go */
 static void ble_device_say(void)
 {
@@ -1794,9 +1793,9 @@ int app_sysex(const uint8_t *p, uint32_t n)
  * colour, Bluetooth, the clock, the kit's two names, the patch worn, the three faces the grammar
  * displaced (wave, scale mode, filter — each the row-half of a combo's two homes), the two feels
  * (swing, gate, D2 landed with them), and the recorder's undo last (its trigger is a held REC, so
- * it costs no new control). SELECT walks the rows, ALGO and K1..K4 turn the one under the cursor,
- * PRESET walks the patches, and on TEMPO, PLAY keeps time. Thirteen lines, eight to a screen: the
- * list windows under its cursor. */
+ * it costs no new control). SELECT walks the rows (and picks Bluetooth devices while scanning),
+ * K1..K4 turn the one under the cursor, ALGO leaves the page, PRESET walks the patches, and on
+ * TEMPO, PLAY keeps time. Thirteen lines, eight to a screen: the list windows under its cursor. */
 enum { SET_COLOUR, SET_BT, SET_TEMPO, SET_KIT, SET_DRUMS, SET_PATCH, SET_SAVE_TO, SET_WAVE, SET_MODE,
        SET_FILTER, SET_SWING, SET_GATE, SET_CLEAR, NSET };
 static const char *const SET_NAME[NSET] = {"COLOUR", "BLUETOOTH", "TEMPO", "KIT", "DRUMS", "PATCH",
@@ -2525,13 +2524,7 @@ static void input(void)
         ui.turns[k] += e;
         ui.turned_at[k] = plat_ms();
         ui.redraw = 1;
-        if (k == EN_ALGO && FM1B_BLE_CENTRAL && ui.looking &&
-            set.page == NPAGE_SET && ui.set_row == SET_BT) {   /* D1 (slice C): the picker lives on the
-                                            * BLUETOOTH row and nowhere else — the invariant below ends
-                                            * the scan when the hand leaves, so the dial answers again */
-            btdev_choose(btdev_pick() + e);
-            ble_device_say();
-        } else if (k == EN_SELECT && (btn >> B_HOME & 1u) && ui.hold_t[B_HOME]) {   /* UI slice B: the mode
+        if (k == EN_SELECT && (btn >> B_HOME & 1u) && ui.hold_t[B_HOME]) {   /* UI slice B: the mode
                                            * wheel back on the panel, under held HOME: six stops, wrapping.
                                            * One modifier at a time — HOME outranks SEQ by this order */
             int m = ((int)set.mode + e) % NMODES;
@@ -2566,6 +2559,13 @@ static void input(void)
                 patch_face();
             }
             app_say("WAVE", WAVE_NAME[set.wave]);
+        } else if (k == EN_SELECT && FM1B_BLE_CENTRAL && ui.looking &&
+            set.page == NPAGE_SET && ui.set_row == SET_BT) {   /* D1 (slice C): the picker lives on the
+                                            * BLUETOOTH row and nowhere else — while scanning, SELECT
+                                            * picks the device; the invariant below ends the scan when
+                                            * the hand leaves, so ALGO is the dial again */
+            btdev_choose(btdev_pick() + e);
+            ble_device_say();
         } else if (set.page == NPAGE_SET && k == EN_SELECT) {   /* slice E: on the band's page, SELECT walks the rows */
             int r = ((int)ui.set_row + e) % NSET;
             if (r < 0)
@@ -2573,13 +2573,15 @@ static void input(void)
             ui.set_row = (uint8_t)r;
             settings_say();
             ui.redraw = 1;
-        } else if (set.page == NPAGE_SET && (k == EN_ALGO || (k >= EN_K1 && k <= EN_K4))) {
-            settings_turn(e);              /* slice E: any knob turns the row the cursor is on */
+        } else if (set.page == NPAGE_SET && (k >= EN_K1 && k <= EN_K4)) {
+            settings_turn(e);              /* slice E: K1..K4 turn the row the cursor is on */
         } else if (k == EN_ALGO) {         /* UI slice A: the screen dial — nine stops since R8 slice 2,
-                                           * the detent is the destination. SETTINGS is exempt: there
-                                           * (branch above) ALGO turns rows, so the page's own knobs never
-                                           * fall off it. */
-            int p = ((int)set.page - 1 + e) % NPAGE_LAST;
+                                           * the detent is the destination. SETTINGS is a stop too, but
+                                           * ALGO never acts on its rows: clockwise leaves it for AMP
+                                           * STACK, counter-clockwise for GRAVEYARD. */
+            int p = set.page == NPAGE_SET
+                    ? (e > 0 ? 0 : NPAGE_LAST - 1)
+                    : ((int)set.page - 1 + e) % NPAGE_LAST;
             if (p < 0)
                 p += NPAGE_LAST;
             set.page = (uint8_t)(p + 1);
@@ -3088,8 +3090,8 @@ static void riff_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint1
  * portrait is the page. The skull is the picture and K1 tears its ten-pixel diagonal bands (the
  * odd bands slide ±c/3 px along their normal), K2 and K3 tear the picture vertically and
  * horizontally, K4 reveals the clown from the bottom up - all hard cuts and shifted bands, no
- * dither. stack.h holds the two cuts on one grid. The four macro bars and the candle retire
- * from this page only: the picture is their meter. */
+ * dither. stack.h holds the two cuts on one grid. The four macro bars retire from this page
+ * only: the picture is their meter. */
 static void amp_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16_t hi)
 {
     uint8_t rf[STACK_W / 8];
@@ -3256,11 +3258,11 @@ static void lfo_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16
         p = mp[2][0];                          /* K1 RATE */
         y = 8 + dy;
         cv_text(6 + dx, y, &FONT_XS, "K1 RATE", dim);
-        cv_rect(6 + dx, y + 14, 120, 12, dim);
+        cv_rect(6 + dx, y + 14, 228, 12, dim);
         if (p > 0)
-            cv_rect(6 + dx, y + 14, (120 * p + 5) / 11, 12, p >= 11 ? red : hi);
+            cv_rect(6 + dx, y + 14, (228 * p + 5) / 11, 12, p >= 11 ? red : hi);
         int_text(p, t);
-        cv_text(130 - text_w(&FONT_XS, t) + dx, y + 2, &FONT_XS, t, p >= 11 ? red : fg);
+        cv_text(234 - text_w(&FONT_XS, t) + dx, y + 2, &FONT_XS, t, p >= 11 ? red : fg);
         i = lfo_shape_stop(mp[2][2]);           /* K3 SHAPE: its label over the wave, no bar */
         x = 6;
         cv_text(x + dx, 68 + dy, &FONT_XS, "SHAPE", dim);
@@ -3268,31 +3270,31 @@ static void lfo_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16
         cv_text(x + dx, 68 + dy, &FONT_XS, "K3", hi);
         x += text_w(&FONT_XS, "K3") + 5;
         cv_text(x + dx, 68 + dy, &FONT_XS, LSHAPE_NAME[i], fg);
-        lfo_preview(6 + dx, 88 + dy, 164, 96, 36, 1.0f + (float)(mp[2][0] / 4), i, hi, dim);
+        lfo_preview(6 + dx, 88 + dy, 228, 96, 36, 1.0f + (float)(mp[2][0] / 4), i, hi, dim);
     } else {
         p = mp[2][1];                          /* K2 AMOUNT: the selected destination's */
         y = 8 + dy;
         cv_text(6 + dx, y, &FONT_XS, "K2 AMOUNT", dim);
-        cv_rect(6 + dx, y + 14, 120, 12, dim);
+        cv_rect(6 + dx, y + 14, 228, 12, dim);
         if (p > 0)
-            cv_rect(6 + dx, y + 14, (120 * p + 5) / 11, 12, p >= 11 ? red : hi);
+            cv_rect(6 + dx, y + 14, (228 * p + 5) / 11, 12, p >= 11 ? red : hi);
         int_text(p, t);
-        cv_text(130 - text_w(&FONT_XS, t) + dx, y + 2, &FONT_XS, t, p >= 11 ? red : fg);
+        cv_text(234 - text_w(&FONT_XS, t) + dx, y + 2, &FONT_XS, t, p >= 11 ? red : fg);
         cv_text(6 + dx, 48 + dy, &FONT_XS, "K4 DEST", dim);
         for (i = 0; i < 3; i++) {               /* the three destinations, all live, one edited */
             int sel = i == (int32_t)lfo_dest;
-            x = 6 + i * 56 + dx;
+            x = 6 + i * 78 + dx;
             if (sel) {                         /* the frame is the selector's ink */
-                cv_line(x, 64 + dy, x + 51, 64 + dy, hi);
-                cv_line(x, 142 + dy, x + 51, 142 + dy, hi);
+                cv_line(x, 64 + dy, x + 71, 64 + dy, hi);
+                cv_line(x, 142 + dy, x + 71, 142 + dy, hi);
                 cv_line(x, 64 + dy, x, 142 + dy, hi);
-                cv_line(x + 51, 64 + dy, x + 51, 142 + dy, hi);
+                cv_line(x + 71, 64 + dy, x + 71, 142 + dy, hi);
             }
-            icon_draw(x + 10, 70 + dy, i, 2, sel ? hi : dim);
-            cv_text(x + (52 - text_w(&FONT_XS, LDEST_NAME[i])) / 2, 108 + dy, &FONT_XS,
+            icon_draw(x + 20, 70 + dy, i, 2, sel ? hi : dim);
+            cv_text(x + (72 - text_w(&FONT_XS, LDEST_NAME[i])) / 2, 108 + dy, &FONT_XS,
                     LDEST_NAME[i], sel ? hi : dim);
             for (b = 0; b < 11; b++)            /* its amount, a small meter */
-                cv_rect(x + 5 + b * 4, 126 + dy, 3, 6, b < lfo_amt[i] ? (sel ? hi : fg) : dim);
+                cv_rect(x + 14 + b * 4, 126 + dy, 3, 6, b < lfo_amt[i] ? (sel ? hi : fg) : dim);
         }
     }
 }
@@ -3303,17 +3305,17 @@ static void env_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16
     int32_t i, b;
     char t[8];
     for (i = 0; i < 4; i++) {
-        int32_t x = 6 + (i & 1) * 84 + dx, y = 8 + (i >> 1) * 94 + dy;
+        int32_t x = 6 + (i & 1) * 117 + dx, y = 8 + (i >> 1) * 94 + dy;
         int32_t p = mp[3][i];
-        cv_line(x, y, x + 79, y, dim);          /* the frame */
-        cv_line(x, y + 85, x + 79, y + 85, dim);
+        cv_line(x, y, x + 110, y, dim);         /* the frame */
+        cv_line(x, y + 85, x + 110, y + 85, dim);
         cv_line(x, y, x, y + 85, dim);
-        cv_line(x + 79, y, x + 79, y + 85, dim);
+        cv_line(x + 110, y, x + 110, y + 85, dim);
         cv_text(x + 5, y + 5, &FONT_XS, MAC_NAME[3][i], fg);
         int_text(p, t);
-        cv_text(x + 74 - text_w(&FONT_XS, t), y + 5, &FONT_XS, t, p >= 11 ? red : dim);
+        cv_text(x + 105 - text_w(&FONT_XS, t), y + 5, &FONT_XS, t, p >= 11 ? red : dim);
         for (b = 0; b < 12; b++)                /* the meter: twelve blocks, six over six */
-            cv_rect(x + 7 + (b % 6) * 11, y + 34 + (b / 6) * 20, 9, 14, b < p ? hi : dim);
+            cv_rect(x + 23 + (b % 6) * 11, y + 34 + (b / 6) * 20, 9, 14, b < p ? hi : dim);
     }
 }
 
@@ -3534,7 +3536,7 @@ static void draw(void)
     if (vol11 > 10.0f)
         cv_text(234 - text_w(&FONT_XS, "11") + dx, 4 + dy, &FONT_XS, "11", red);
     cv_blit(0, 0);
-    /* the body: four macros left, the candle right — or the stones coming down, which is all there is.
+    /* the body: four macro rows across the width — or the stones coming down, which is all there is.
      * R6: the keys band retired — the hand has a real keyboard under the screen and the mirror only
      * ate sixty rows — so this band is 212 tall, and a thin status strip lives along its own foot. */
     cv_begin(240, 212, bg);
@@ -3583,31 +3585,11 @@ static void draw(void)
             for (i = 0; i < 4u; i++) {
                 int32_t y = 8 + (int32_t)i * 42 + dy, p = mp[set.page - 1][i];   /* forty-two apart: the band grew */
                 cv_text(6 + dx, y, &FONT_XS, MAC_NAME[set.page - 1][i], dim);
-                cv_rect(6 + dx, y + 14, 120, 12, dim);
+                cv_rect(6 + dx, y + 14, 228, 12, dim);
                 if (p > 0)
-                    cv_rect(6 + dx, y + 14, (120 * p + 5) / 11, 12, p >= 11 ? red : hi);
+                    cv_rect(6 + dx, y + 14, (228 * p + 5) / 11, 12, p >= 11 ? red : hi);
                 int_text(p, t);
-                cv_text(130 - text_w(&FONT_XS, t) + dx, y + 2, &FONT_XS, t, p >= 11 ? red : fg);
-            }
-        }
-        /* the candle: the house meter, stood on the band's new foot — ten stones of wax with their
-         * scale, and the flame above the nine */
-        {
-            int32_t cx = 176 + dx, base = 146, seg = 11, c, y, b, cy = 46 + dy;
-            c = (int32_t)(vol11 < 0.0f ? 0.0f : vol11 > 11.0f ? 11.0f : vol11);
-            for (y = 0; y < CANDLE_H; y++) {                           /* one mask, a colour per row */
-                uint16_t col = (y < base - c * seg || (y >= base && !c)) ? dim : c > 10 ? red : hi;
-                for (b = 0; b < CANDLE_W / 8; b++)
-                    if (WAX_BITS[y][b])
-                        bits_row(cx - 5 + 8 * b, y + cy, WAX_BITS[y][b], col);
-            }
-            if (vol11 >= 9.0f) {                                       /* and the flame */
-                uint32_t fr = (now / 90u) % FLAME_FRAMES;
-                uint16_t fc = vol11 > 10.0f ? red : hi;
-                for (y = 0; y < FLAME_H; y++)
-                    for (b = 0; b < CANDLE_W / 8; b++)
-                        if (FLAME_BITS[fr][y][b])
-                            bits_row(cx - 5 + 8 * b, y + cy, FLAME_BITS[fr][y][b], fc);
+                cv_text(234 - text_w(&FONT_XS, t) + dx, y + 2, &FONT_XS, t, p >= 11 ? red : fg);
             }
         }
         if (seq_run) {                                   /* the bar's cursor, along the band's foot */
