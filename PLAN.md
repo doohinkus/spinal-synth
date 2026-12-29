@@ -3,15 +3,31 @@
 Custom firmware for the M-VAVE FM-1: a heavy-metal / synth-metal riff machine that goes to 11.
 Phase 0 is done (clean fm1-base fork, template renamed and building). Everything below is app-level work in `spinal-synth/`.
 
+## Release 1.1 (2026-12-28)
+
+- Release build `6A91B2B1` (`tools/build.py spinal-synth --release 1.1`), identity `FM-1_57010100`,
+  package `spinal-synth/build/spinal-synth-1.1.fwsc` **616816 B**: app image **317136 B**,
+  `.ram_text` 16552 B of 32768, `.data+.bss` **81540 B** of 98304, pool 294840 B of 344064.
+  Release web build: **172566 B** wasm. The manual's release card carries these numbers, and
+  `docs/img/screen-lfo.png`, `screen-lfo2.png` and `screen-env.png` were re-shot from
+  `tests/screens.txt`.
+- Verified on this tree: host `basic.txt` and `screens.txt` exit 0 with no `FAIL`; `riff_test` 66
+  checks, 0 failures; `crate_test` 99 checks, 0 failures; `crate_flash_check.py` and
+  `crate_tool_test.py` pass; web and device release builds green.
+- Installed on hardware with the user's word (2026-12-28): the FM-1 now runs release 1.1, identity
+  `FM-1_57010100`, build `6A91B2B1` (fast install, restart confirmed). The site was published to
+  `gh-pages` with `tools/publish_site.sh spinal-synth 1.1` (site build includes the refreshed
+  manual and the 1.1 package). The hand's panel pass on 1.1 is still pending.
+
 ## Volume candle removed (2026-12-28)
 
 - The volume candle is gone from every page: the draw block and the `candle.h` include are out of
   `spinal-synth/app.c`. Pages 2 and 5 keep the four macro rows, now with full-width 228 px bars and
-  right-aligned values; LFO (page 3) and ENV (page 4) keep their own layouts. Volume still reads as
-  the red `11` in the header past ten, the `VOL` number in the status strip, and the ONE LOUDER modal.
+  right-aligned values. LFO (page 3) uses the same full width: RATE/AMOUNT bars 228 px, waveform
+  228 px, three DEST cells 72 px each with 6 px gaps. ENV (page 4) draws four framed cells 111 px
+  wide with a 6 px gap. Volume still reads as the red `11` in the header past ten, the `VOL` number
+  in the status strip, and the ONE LOUDER modal.
 - `candle.h` and the candle art stay in the repo (the site favicon still reads `candle-flame-0.png`).
-- Follow-up: the LFO and ENV pages use the same full width (RATE/AMOUNT bars and the LFO waveform
-  228 px, three DEST cells 72 px each with 6 px gaps, ENV cells 111 px each with a 6 px gap).
 - Docs updated: `docs/UI.md`, `docs/MANUAL.md`, `README.md`, `site/landing.md`.
 
 ## ALGO leaves SETTINGS (2026-12-28)
@@ -26,7 +42,8 @@ Phase 0 is done (clean fm1-base fork, template renamed and building). Everything
   `spinal-synth/docs/UI.md`, `spinal-synth/docs/MANUAL.md`, `spinal-synth/docs/RECORDS.md`.
   Verified: host `basic.txt` and `screens.txt` exit 0 with no `FAIL`; `riff_test` 66 checks;
   `crate_test` 99 checks; `crate_flash_check.py` and `crate_tool_test.py` pass; web and device builds
-  green (device build `502DB70D`, image 317936 B, package 616816 B). Nothing installed on hardware.
+  green (device build `502DB70D`, image 317936 B, package 616816 B). Installed on hardware with the
+  user's word: build `502DB70D` (2026-12-28), later superseded by `922D74F1`.
 
 ## Settled decisions (2026-12-09)
 

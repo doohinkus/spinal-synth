@@ -126,10 +126,11 @@ same firmware UI — it is not a separate screen set.
 ## 2. Macro pages 1–5 (AMP STACK · OSCILLATORS · LFO · ENV · RIFF & FX)
 
 Shared layout: header (page name + wave) · body band with **four full-width macro rows** (label,
-0–11 bar, number) · bar's foot cursor (16 ticks) when the sequencer runs · status strip.
-The LFO page splits into halves (1/2: RATE, SHAPE over a full-width waveform; 2/2: AMOUNT, and
-DEST as three full-width framed icon cells with a meter each); the ENV page draws its four macros
-as full-width framed cells with twelve-block meters.
+0–11 bar at x 6–233, 228 px wide, number right-aligned at x 234) · bar's foot cursor (16 ticks) when
+the sequencer runs · status strip. The LFO page splits into halves (1/2: RATE, SHAPE over a
+228 px-wide waveform; 2/2: AMOUNT, and DEST as three framed icon cells, 72 px each with 6 px gaps,
+with a meter each); the ENV page draws its four macros as framed cells 111 px wide with a 6 px gap
+(two columns spanning x 6–233) and twelve-block meters.
 
 **Page 1 is the exception since 2026-12-22 (face removed and CRUNCH re-cut 2026-12-23):** its body
 band is the portrait (`stack.h`, 240 x 196, two cuts of one head on one grid: the skull is the
