@@ -206,6 +206,8 @@ def main(app, pkg, version, out):
         page(manual, out / "manual" / "index.html", conf, False, app / "site" / "img")
         if (app / "docs" / "img").is_dir():
             shutil.copytree(app / "docs" / "img", out / "manual" / "img")
+    if (SRC / "web" / "store").is_dir():                                          # the Bootleg Crate store and maker pages
+        shutil.copytree(SRC / "web" / "store", out / "store")
     shutil.copytree(emu, out / "emu")
     shutil.copytree(SRC / "web" / "fonts", out / "fonts", dirs_exist_ok=True)      # the pages' fonts (../fonts/fonts.css): no page asks an outside host
     if (app / "web" / "words").is_dir():
@@ -215,7 +217,8 @@ def main(app, pkg, version, out):
         (out / p).parent.mkdir(parents=True, exist_ok=True)
         (out / p).write_text(h, encoding="utf-8")
     (out / ".nojekyll").write_text("")
-    print(f"site: {out}: index.html, install/ ({product}), {'manual/, ' if manual.exists() else ''}emu/, words/, "
+    print(f"site: {out}: index.html, install/ ({product}), {'manual/, ' if manual.exists() else ''}"
+          f"{'store/, ' if (SRC / 'web' / 'store').is_dir() else ''}emu/, words/, "
           f"{''.join(d + '/, ' for d in dict.fromkeys(p.split('/')[0] for p in tools if '/' in p))}firmware/{name} ({len(raw)} B)"
           f"{f', firmware/{res_name}' if res_src.exists() else ''}")
 

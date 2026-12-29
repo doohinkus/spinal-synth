@@ -224,8 +224,9 @@ name below it, then its tagline, how many records there are (`n/N`), whether it'
   tagline and cover kept exactly as they were. Power-off then returns to the same record.
 - A Setlist patch (PRESET on any other page, the PATCH row, SAVE TO) takes the face back and
   leaves the crate. The SETTINGS PATCH row shows the record's name while one is worn.
-- A fresh FM-1's crate is empty until records are put on over USB with `tools/crate.py` (the store
-  and maker web pages are a later update). An empty screen says `CRATE EMPTY`.
+- A fresh FM-1's crate is empty until records are put on over USB with `tools/crate.py`, the
+  [record store](../store/) or the [record maker](../store/make.html) in Chrome or Edge. An empty
+  screen says `CRATE EMPTY`.
 
 ![GRAVEYARD, page nine: a tombstone and the buried record's name](img/screen-graveyard.png "GRAVEYARD")
 

@@ -22,6 +22,8 @@ This is version {{VERSION}}. You install it at your own risk, and the installer 
   need one.
 - [Install](install/) it from Chrome or Edge, with the FM-1 connected by USB.
 - The [Manual](manual/) explains the screen, the controls, saving and MIDI.
+- [The Bootleg Crate](store/) puts records on your FM-1 and takes them off; [make a record](store/make.html)
+  from a text source, a beat and a cover right in the browser.
 - [Download {{PKG}}](firmware/{{PKG}}) to use the command-line installer: `python3 tools/fm1_install.py {{PKG}}`.
 - The [Source](https://github.com/charlesvestal/fm1-base) is under MPL-2.0. It's built on fm1-base and
   felucca-bsp, which come from Felucca by Leo Kuroshita, Hügelton Instruments.

@@ -2,8 +2,9 @@
 
 Status: **in progress — slice 1 (the `.spn` format, `tools/track.py`, round-trip tests) landed 2026-12-23;
 slices 2 and 3 (the firmware crate, the loader, THE CRATE and GRAVEYARD, and the USB-MIDI SysEx exchange +
-`tools/crate.py`) landed 2026-12-27.**
-Slices 4–5 remain (store/maker pages, factory pack). Full spec so PLAN.md stays lean.
+`tools/crate.py`) landed 2026-12-27; slice 4 (the store and maker pages and their headless tests) landed
+2026-12-28.**
+Slice 5 remains (the factory bootleg pack). Full spec so PLAN.md stays lean.
 
 Inspiration: `fm1-lofm` by Stephen Cummins (a lofi record player for the FM-1, GPL-3.0-only).
 **Inspiration only — see the licence rule below.**
@@ -41,9 +42,9 @@ packs it; `tools/track.py unpack` prints the canonical text back.
 The **STEPS grammar is decided** (2026-12-10, R5's first slice): positional, one token per step, always
 sixty-four, canonical flag order, implemented once in `spinal-synth/riff.h` (`riff_parse` /
 `riff_format`), tested in `spinal-synth/tests/riff_test.c` and in the simulator (`tests/basic.txt`, `riff` /
-`riff_eq` / `expect riff_*`). `tools/track.py` and (in slice 4) `store/make.html` mirror that file; they do
-not invent a second rule. The Python mirror is `tools/track.py`'s `parse_step_token` / `step_token` /
-`parse_steps` / `format_steps`.
+`riff_eq` / `expect riff_*`). `tools/track.py` and `web/store/spn.js` (used by `store/make.html`) mirror
+that file; they do not invent a second rule. The Python mirror is `tools/track.py`'s `parse_step_token` /
+`step_token` / `parse_steps` / `format_steps`.
 
 ```
 NAME    SMOKED E STORM
@@ -196,7 +197,8 @@ ALGO leaves the page: clockwise → AMP STACK, counter-clockwise → GRAVEYARD):
 - **`BARS` is now read**: the sequencer loops steps `0 .. bars*16-1` (the kit masks loop the same
   span), so a 2-bar record plays its first 32 steps only and wraps there.
 - **A fresh unit's crate is empty**: records arrive over USB with `tools/crate.py` (the SysEx exchange,
-  slice 3) or in slice 5's factory pack; the store/maker pages are slice 4.
+  slice 3), the [record store](store/) or the [record maker](store/make.html) (slice 4), or in slice 5's
+  factory pack.
 
 ### The crate in flash (the layout `tools/crate.py` and the pages will mirror)
 
@@ -282,12 +284,22 @@ it again. The firmware validates the whole record with `spn_check` before commit
 
 ## The pages
 
+Status: **landed 2026-12-28 (slice 4)**. Sources live in `web/store/`; `tools/make_site.py` copies that folder
+into the site as `store/`. Both pages share `style.css`, `spn.js` (the `.spn` codec mirroring `tools/track.py`),
+`crate.js` (the crate SysEx client mirroring `tools/crate.py`) and `port.js` (Web MIDI port discovery using
+`web/fm1ports.js`).
+
 - `store/index.html` — the record store: a sleeve grid; reads the FM-1's crate over **Web MIDI** (Chrome/Edge),
-  puts records on and takes them off. Reuses the base's sysex plumbing (`plat_sysex`, the installer's MIDI idioms).
+  puts records on (`.spn` or track text) and takes them off (bury, plus clear graveyard). Each live record's
+  cover is drawn from its packed bits. Reuses the base's sysex plumbing (`plat_sysex`, the installer's MIDI idioms).
 - `store/make.html` — the record maker: type the text → build the `.spn` in the browser (WASM-free, plain JS
-  packing mirroring `tools/track.py`) → onto the FM-1 or download; "start from a beat" seeds the steps from a
-  gallop/d-beat drum pattern (our answer to `.sty` import — metal people don't bring Yamaha style files).
+  packing mirroring `tools/track.py`) → onto the FM-1 or download; "start from a beat" seeds the steps from the
+  kick lane of `DRUM_L` (GALLOP, D-BEAT, PUNK, BOOM, HALF — our answer to `.sty` import: metal people don't bring
+  Yamaha style files); a cover image can be loaded and is thresholded into 1-bit bits.
 - Both pages ride the site build (`tools/make_site.py` layout, fork-local additions), fonts and all, no outside hosts.
+- Headless tests: `node spinal-synth/tests/store_test.mjs` — `spn.js` byte-for-byte against `tools/track.py` (text,
+  cover, unpack, errors), `crate.js` encode/decode against `tools/crate.py`, the JS `Client` against
+  `spinal-synth_host --serve`, beat seeding, and the site copy.
 
 ## Milestone slices
 
@@ -300,7 +312,8 @@ it again. The firmware validates the whole record with `spn_check` before commit
 3. **Done 2026-12-27:** SysEx file exchange in firmware (`app_sysex`, ops INFO/LIST/READ/BEGIN/DATA/
    COMMIT/ABORT/BURY/CLEAR) + `tools/crate.py` + `spinal-synth/tests/crate_tool_test.py` (host
    simulator over `--serve`, 41 checks) + an INFO frame check at the end of `basic.txt`.
-4. store/make pages + headless tests (page logic against the crate.py oracle)
+4. **Done 2026-12-28:** store/make pages (`web/store/index.html`, `make.html`, `spn.js`, `crate.js`,
+   `port.js`) + headless tests (`spinal-synth/tests/store_test.mjs`, 129 checks, 0 failures)
 5. first bootleg pack: five factory records with covers (folds into / replaces R6's factory setlist)
 
 ## Decisions and open questions

@@ -21,6 +21,7 @@ button plus a turned knob is a live effect, and nothing destructive rides a bare
 | `dsp/` | The engine: PolyBLEP voices, tube drive, ZDF filters, envelopes, arena FX, the kit |
 | `riff.h` | The grid's text grammar, shared by firmware, `tools/track.py` and the tests |
 | `crate.h` | R8 slice 2: the `.spn` record validator and the crate slot header (32-byte `CRT1` + the file) |
+| `../web/store/` | R8 slice 4: the Bootleg Crate record store and record maker pages (`spn.js` mirrors `tools/track.py`, `crate.js` mirrors `tools/crate.py`) |
 | `fm1.toml` | Build and site settings: name, package identity, USB names, tagline, source, licence, and firmware.json's |
 | `words.tsv` | The screen reader's words (fm1-reader) |
 | `tests/basic.txt` | Host simulator checks (738 checks; needs `build/records/*.spn`, see AGENTS.md) |
@@ -28,6 +29,7 @@ button plus a turned knob is a live effect, and nothing destructive rides a bare
 | `tests/crate_test.c` | the `.spn` parser and slot header on their own (no platform) |
 | `tests/crate_tool_test.py` | the crate SysEx exchange through `tools/crate.py` on the host simulator |
 | `tests/crate_flash_check.py` | validates a `flash_dump` crate against `tools/track.py` |
+| `tests/store_test.mjs` | headless store/maker logic against `tools/track.py`, `tools/crate.py` and the host simulator |
 | `tests/screens.txt` | The manual's screenshots |
 | `../tools/crate.py` (repo root `tools/`) | Put records on an FM-1 over USB-MIDI, list/get/bury/clear them |
 | `docs/MANUAL.md` | The manual |
