@@ -53,6 +53,7 @@ PY
   cc -O2 -Wall -Wextra -Wno-unused-function -I spinal-synth -o /tmp/crate_test spinal-synth/tests/crate_test.c && /tmp/crate_test
   python3 spinal-synth/tests/crate_flash_check.py spinal-synth/build/host/crate.bin
   python3 spinal-synth/tests/crate_tool_test.py
+  python3 spinal-synth/tests/lfo_shapes_check.py
   ```
 
   (`riff_test` is R5's grid grammar on its own and `crate_test` R8 slice 2's `.spn` parser and slot

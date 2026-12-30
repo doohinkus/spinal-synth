@@ -64,7 +64,7 @@ macro screens.
 
 ### The two modulation pages
 
-![LFO 1/2: RATE at 1, SHAPE at sine, the wave above the meter](img/screen-lfo.png "The LFO's first page")
+![LFO 1/2: RATE at 1, SHAPE at sine with its waveform icon, the wave above the meter](img/screen-lfo.png "The LFO's first page")
 ![LFO 2/2: AMOUNT at 4, DEST at filter, the three destinations and their meters](img/screen-lfo2.png "The LFO's second page")
 
 **LFO** (page 3) is one oscillator, not three old tricks, and it sits on two pages: the **LFO**
@@ -72,10 +72,11 @@ button walks **1/2** (RATE, SHAPE) → **2/2** (AMOUNT, DEST) → back to where 
 the knobs on the page that's up do anything. **RATE**'s first four stops are tied to the clock — a
 whole bar, a half note, a beat, an eighth; stop 1 is the old wah-on-the-beat sweep. Above that it
 runs free, from about 2 Hz up to 400 Hz. **SHAPE** has five stops — sine, triangle, saw, square,
-sample-and-hold — and says its name when you turn it; turning past the last shape wraps back to
-sine, and turning back from sine lands on sample-and-hold. Sample-and-hold takes a new value at each
-tempo edge when the rate is synced. On 2/2, **AMOUNT** is how far the selected destination moves,
-and **DEST** picks which of the three you're editing: the **filter** (the old wah), the **pitch**
+sample-and-hold — and says its name when you turn it; a small waveform icon of the shape sits beside
+the name, and at the top stop (eleven) it turns red like the meters do. Turning past the last shape
+wraps back to sine, and turning back from sine lands on sample-and-hold. Sample-and-hold takes a new
+value at each tempo edge when the rate is synced. On 2/2, **AMOUNT** is how far the selected
+destination moves, and **DEST** picks which of the three you're editing: the **filter** (the old wah), the **pitch**
 (vibrato low, growl high), or the **amp** (a per-voice tremolo). All three run at once, each with its
 own amount, so DEST never switches one off — the icon frame and the three meters under them say
 which amount the knob has. The wave on 1/2 is the shape, drawn tighter as RATE climbs.

@@ -26,6 +26,7 @@
 #include "band.h"
 #include "stack.h"
 #include "meters.h"
+#include "lfo_shapes.h"
 
 #define SET_MAGIC 0x53504E37u            /* "SPN7": R8 slice 2 (2026-12-27) — the crate's worn slot and
                                          * the tune's bars joined the record (154 bytes). Another magic (or
@@ -3119,16 +3120,17 @@ static float lfo_shape_at(int stop, float p)
     }
 }
 
-/* the preview: `cycles` of the shape at the depth, a solid column where the value jumps */
+/* the preview: `cycles` of the shape at the depth, a solid column where the value jumps; no
+ * zero line, and the first column starts at its own sample (no line back to the centre) */
 static void lfo_preview(int32_t x, int32_t y, int32_t w, int32_t h, int32_t amp, float cycles,
-                        int stop, uint16_t ink, uint16_t dim)
+                        int stop, uint16_t ink)
 {
-    int32_t i, mid = y + h / 2, py = mid;
-    cv_rect(x, mid, w, 1, dim);                 /* the zero line */
+    int32_t i, mid = y + h / 2, py = 0;
     for (i = 0; i < w; i++) {
         float p = (float)i / (float)w * cycles;
         float v = lfo_shape_at(stop, p - (float)(int32_t)p);
-        int32_t yy = mid - (int32_t)(v * (float)amp), a = yy < py ? yy : py, b = yy < py ? py : yy;
+        int32_t yy = mid - (int32_t)(v * (float)amp);
+        int32_t a = i ? (yy < py ? yy : py) : yy, b = i ? (yy < py ? py : yy) : yy;
         cv_rect(x + i, a, 1, b - a + 2, ink);   /* the jump between columns stays unbroken */
         py = yy;
     }
@@ -3203,6 +3205,16 @@ static void icon_draw(int32_t x, int32_t y, int which, int32_t s, uint16_t ink)
                 cv_rect(x + c * s, y + r * s, s, s, ink);
 }
 
+/* the 16 x 16 waveform icon for mp[2][2] (lfo_shapes.h): the shape it wears, red at eleven */
+static void shape_icon(int32_t x, int32_t y, int32_t p, uint16_t ink)
+{
+    int32_t row, b;
+    p = p < 0 ? 0 : p > SHAPE_N - 1 ? SHAPE_N - 1 : p;
+    for (row = 0; row < SHAPE_H; row++)
+        for (b = 0; b < SHAPE_W / 8; b++)
+            bits_row(x + 8 * b, y + row, SHAPE_BITS[p][row][b], ink);
+}
+
 /* one icon-led macro meter row: the 24 x 24 motif at x, its label, eleven chunky segments and the
  * value right-aligned. Shared by the standard macro pages (draw) and the LFO page's K1/K2. */
 static void meter_row(int32_t x, int32_t y, int which, int32_t p, const char *label,
@@ -3239,7 +3251,9 @@ static void lfo_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16
         cv_text(x + dx, 68 + dy, &FONT_XS, "K3", hi);
         x += text_w(&FONT_XS, "K3") + 5;
         cv_text(x + dx, 68 + dy, &FONT_XS, LSHAPE_NAME[i], fg);
-        lfo_preview(6 + dx, 88 + dy, 228, 96, 36, 1.0f + (float)(mp[2][0] / 4), i, hi, dim);
+        x += text_w(&FONT_XS, LSHAPE_NAME[i]) + 6;
+        shape_icon(x + dx, 68 + dy, mp[2][2], mp[2][2] >= 11 ? red : hi);
+        lfo_preview(6 + dx, 88 + dy, 228, 96, 36, 1.0f + (float)(mp[2][0] / 4), i, hi);
     } else {
         p = mp[2][1];                          /* K2 AMOUNT: the selected destination's */
         y = 8 + dy;

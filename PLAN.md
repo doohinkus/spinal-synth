@@ -3,6 +3,58 @@
 Custom firmware for the M-VAVE FM-1: a heavy-metal / synth-metal riff machine that goes to 11.
 Phase 0 is done (clean fm1-base fork, template renamed and building). Everything below is app-level work in `spinal-synth/`.
 
+## LFO preview: zero line and left anchor removed (2026-12-29)
+
+- `lfo_preview()` in `spinal-synth/app.c` no longer draws the dim zero line across the middle of
+  the LFO 1/2 waveform (`cv_rect(x, mid, w, 1, dim)` deleted) and no longer anchors the first
+  column at the vertical centre: the first column draws only at its own sample's y (2 px tall), and
+  later columns connect as before. That removes the vertical line on **TRIANGLE** and **SAW** (from
+  the centre down to the bottom) and the same artifact on **SQUARE** (centre up to the top) and
+  **S&H** (a ~16 px stub); SINE already started at the centre. The unused `dim` parameter was
+  dropped from `lfo_preview()` and its call.
+- `spinal-synth/tests/lfo_shapes_check.py` now also checks the preview in both colour modes: every
+  pixel in the preview band (x 6..233, screen y 116..211) must be background or ink (never the dim
+  zero-line colour), and the first ink column (x 6) must be exactly the first sample's two rows
+  (screen y 164 SINE, 200 TRIANGLE/SAW, 128 SQUARE, 178 S&H). Now **6170 checks, 0 failures**.
+- `docs/img/screen-lfo.png` re-shot (only that one of the 15 shots changed).
+- Verified: host `basic.txt` 772 ok lines, 0 `FAIL`; `screens.txt` exit 0; `riff_test` 66 checks;
+  `crate_test` 99 checks; `crate_flash_check.py`, `crate_tool_test.py`, `store_test.mjs` (129
+  checks) and `lfo_shapes_check.py` pass. Device build `8ECE7849`: image **317712 B** (−16),
+  `.ram_text` 16552 B, `.data+.bss` 81540 B, pool 294840 B, package 616816 B; web **165579 B**
+  wasm.
+- Installed on hardware with the user's word (2026-12-29): the FM-1 now runs build `8ECE7849`
+  (fast install, restart confirmed). Read back after install: `SPINAL SYNTH. OCTAVE +0. WAVE RIFF`,
+  `no crash recorded`.
+
+## LFO SHAPE waveform icons (2026-12-29)
+
+- Twelve 16 × 16 waveform icons drawn in Aseprite as `spinal-synth/art/lfo-shapes.aseprite`
+  (192 × 16 strip, layer `shapes`, palette black/white/red) and exported to
+  `spinal-synth/art/lfo-shapes.png`, one tile per `mp[2][2]` state 0..11: SINE, SINE, TRIANGLE,
+  TRIANGLE, TRIANGLE, SAW, SAW, SQUARE, SQUARE, SQUARE, S&H, S&H. Each tile shows the shape
+  `lfo_shape_stop(p) = clamp((int)(p*4.0f/11.0f + 0.5f), 0, 4)` picks; state 11 is red
+  (the value-11 highlight), the rest white ink on transparency.
+- `spinal-synth/art/png2shapes.py` packs the strip into `spinal-synth/lfo_shapes.h` (`SHAPE_W`/
+  `SHAPE_H` 16, `SHAPE_N` 12, `SHAPE_BITS[12][16][2]`, MSB first, 1 = ink), mirroring
+  `png2meters.py` → `meters.h`. The existing `art/lfo-icons.aseprite` (the 3 DEST icons) is
+  untouched.
+- `app.c` includes `lfo_shapes.h`; `shape_icon()` draws `SHAPE_BITS[mp[2][2]]` on LFO 1/2 next to
+  the `SHAPE K3 <NAME>` text (6 px after the name, body y 68, 16 × 16), white for 0–10 and the
+  value-11 `red` for 11 (black ink under NONE MORE BRIGHT).
+- New `spinal-synth/tests/lfo_shapes_check.py`: header-to-art parity plus 12 states × 2 colour
+  modes × 256 pixels on the host screen = **6146 checks, 0 failures** (later grown to 6170 by the
+  waveform-preview checks in the section above).
+- Docs and shots: `docs/UI.md`, `docs/MANUAL.md`, `docs/img/screen-lfo.png` re-shot (only that
+  shot changed among the 15), `spinal-synth/README.md`, `AGENTS.md`.
+- Verified: host `basic.txt` (772 ok lines) and `screens.txt` exit 0 with no `FAIL`; `riff_test` 66
+  checks, 0 failures; `crate_test` 99 checks, 0 failures; `crate_flash_check.py`,
+  `crate_tool_test.py`, `store_test.mjs` (129 checks) and `lfo_shapes_check.py` pass. Dev device
+  build `23C7577B`: image **317728 B** (+480), `.ram_text` 16552 B, `.data+.bss` 81540 B, pool
+  294840 B, package 616816 B; web **165771 B** wasm.
+- Installed on hardware with the user's word (2026-12-29): the FM-1 now runs build `23C7577B`
+  (fast install, restart confirmed). Read back after install: `SPINAL SYNTH. OCTAVE +0. WAVE RIFF`,
+  `no crash recorded`.
+
 ## LFO SHAPE wrap and inverted meters (2026-12-29)
 
 - LFO page K3 SHAPE now wraps modulo 12 in the K1–K4 handler: S&H (11) → SINE (0) clockwise, and
