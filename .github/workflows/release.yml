@@ -89,9 +89,20 @@ jobs:
         set -euo pipefail
         pkg=spinal-synth                                     # <- yours
         [ -f "spinal-synth/build/$pkg.fwsc" ]
+        # R8 slice 2's .spn fixtures for basic.txt (AGENTS.md; track.py resolves a relative cover
+        # against the text file's directory, so the cover paths are absolute)
+        root=$(pwd)
+        mkdir -p build/records
+        python3 -c "from PIL import Image; Image.open('spinal-synth/art/splash-stone.png').convert('L').resize((96, 96)).save('build/records/cover96.png')"
+        python3 tools/track.py build spinal-synth/tracks/01-the-riff.txt -o build/records/01-the-riff.spn
+        python3 tools/track.py build spinal-synth/tracks/01-the-riff.txt -o build/records/01-the-riff-96.spn --cover "$root/build/records/cover96.png"
+        python3 tools/track.py build spinal-synth/tracks/01-the-riff.txt -o build/records/01-the-riff-max.spn --cover "$root/spinal-synth/art/splash-stone.png"
+        python3 tools/track.py build spinal-synth/tracks/01-the-riff.txt -o build/records/01-the-riff-tall.spn --cover "$root/spinal-synth/art/candle-flame-0.png"
+        python3 tools/track.py build spinal-synth/tests/records/two-bars.txt -o build/records/two-bars.spn
         tools/build.py spinal-synth --host
         "spinal-synth/build/host/${pkg}_host" spinal-synth/tests/basic.txt spinal-synth/build/host
         "spinal-synth/build/host/${pkg}_host" spinal-synth/tests/companion.txt spinal-synth/build/host
+        python3 spinal-synth/tests/lfo_shapes_check.py
         sh tests/run_tests.sh
       packages: build/release-assets/*
 
