@@ -49,7 +49,7 @@ firmware back. You can recover an FM-1 that doesn't start, too. For details, see
 | Part | What it shows |
 | --- | --- |
 | Header | The screen you're on, and the wave (RIFF, BOTTOM or LEAD) under it. While a key is held, its note shows on the right; after every change a short message rides here for a moment. Past ten on MASTER, the 11 comes up in red. |
-| The four bars | On pages 2–5: four rows, each with its name and its value 0–11. A dial that reaches eleven turns red and shakes the screen — one louder. K1–K4 are those four; EDIT walks the five screens and HOME returns. The LFO page shows two rows at a time (1/2: RATE and SHAPE; 2/2: AMOUNT and the three-way DEST, across the full width); the ENV page draws its four as full-width framed block meters. **Page 1 (AMP STACK) is the exception:** its body is a one-bit portrait instead of rows — CRUNCH tears the skull's diagonal bands, REZO tears ten-column bands vertically, SHRED tears ten-row bands sideways, and VOLUME reveals the clown from the bottom up. |
+| The four bars | On pages 2 and 5: four rows, each with its own pixel-art motif — a star, lightning bolt, potion, shield on OSCILLATORS; an hourglass, cherry, ring and skull on RIFF & FX — beside eleven chunky segments and its value 0–11. A dial that reaches eleven turns the motif and all eleven segments red and shakes the screen — one louder. K1–K4 are those four; EDIT walks the five screens and HOME returns. The LFO page shows two rows at a time (1/2: RATE and SHAPE; 2/2: AMOUNT and the three-way DEST, across the full width), with RATE and AMOUNT wearing the same segmented meter capped by a sword; the ENV page draws its four as full-width framed block meters. **Page 1 (AMP STACK) is the exception:** its body is a one-bit portrait instead of rows — CRUNCH tears the skull's diagonal bands, REZO tears ten-column bands vertically, SHRED tears ten-row bands sideways, and VOLUME reveals the clown from the bottom up. |
 | The strip | One thin line along the foot: the octave (OCT), the key and scale when the lock is binding (like `E4 PENTA`) or FREE, MUTE and PINCH while they're on, the last cable's message (the port, and its bytes while there's room), and the volume as a number. The keys themselves aren't drawn — the panel has the real twenty-seven, and the header names the note you're holding. |
 
 The nine screens: five of macros — **AMP STACK, OSCILLATORS, LFO, ENV, RIFF & FX** — then the
@@ -58,6 +58,9 @@ and its **GRAVEYARD**. The ALGO knob is the dial between them: one detent, one s
 buttons go where their labels point: **SEQ** to THE RIFF, **LFO** through its two pages and back,
 **ENV** in and out, **GLO** to SETTINGS, **HOME** back to AMP STACK, and **EDIT** walks only the five
 macro screens.
+
+![OSCILLATORS: star, lightning bolt, potion and shield motifs beside their segmented meters](img/screen-osc.png "OSCILLATORS: the four icon-led meters")
+![RIFF & FX: hourglass, cherry, ring and skull motifs beside their segmented meters](img/screen-riff-fx.png "RIFF & FX: the four icon-led meters")
 
 ### The two modulation pages
 

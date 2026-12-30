@@ -25,6 +25,7 @@
 #include "past11.h"
 #include "band.h"
 #include "stack.h"
+#include "meters.h"
 
 #define SET_MAGIC 0x53504E37u            /* "SPN7": R8 slice 2 (2026-12-27) — the crate's worn slot and
                                          * the tune's bars joined the record (154 bytes). Another magic (or
@@ -3248,21 +3249,33 @@ static void icon_draw(int32_t x, int32_t y, int which, int32_t s, uint16_t ink)
                 cv_rect(x + c * s, y + r * s, s, s, ink);
 }
 
+/* one icon-led macro meter row: the 24 x 24 motif at x, its label, eleven chunky segments and the
+ * value right-aligned. Shared by the standard macro pages (draw) and the LFO page's K1/K2. */
+static void meter_row(int32_t x, int32_t y, int which, int32_t p, const char *label,
+                       uint16_t fg, uint16_t dim, uint16_t hi, uint16_t red)
+{
+    char t[8];
+    int32_t row, b;
+    for (row = 0; row < METER_H; row++)
+        for (b = 0; b < METER_W / 8; b++)
+            if (METER_BITS[which][row][b])
+                bits_row(x + 8 * b, y + 8 + row, METER_BITS[which][row][b], p >= 11 ? red : hi);
+    cv_text(x + 32, y, &FONT_XS, label, dim);
+    for (b = 0; b < 11; b++)
+        cv_rect(x + 32 + b * 18, y + 14, 16, 12, b < p ? (p >= 11 ? red : hi) : dim);
+    int_text(p, t);
+    cv_text(x + 228 - text_w(&FONT_XS, t), y + 2, &FONT_XS, t, p >= 11 ? red : fg);
+}
+
 /* the LFO page in its two halves: 1/2 RATE + SHAPE over the wave, 2/2 AMOUNT + the three
  * destination cells (the selected one framed, each with its own meter) */
 static void lfo_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16_t hi, uint16_t red)
 {
-    char t[8];
     int32_t i, b, x, y, p;
     if (!ui.lfo_sub) {
         p = mp[2][0];                          /* K1 RATE */
         y = 8 + dy;
-        cv_text(6 + dx, y, &FONT_XS, "K1 RATE", dim);
-        cv_rect(6 + dx, y + 14, 228, 12, dim);
-        if (p > 0)
-            cv_rect(6 + dx, y + 14, (228 * p + 5) / 11, 12, p >= 11 ? red : hi);
-        int_text(p, t);
-        cv_text(234 - text_w(&FONT_XS, t) + dx, y + 2, &FONT_XS, t, p >= 11 ? red : fg);
+        meter_row(6 + dx, y, METER_SWORD, p, "K1 RATE", fg, dim, hi, red);
         i = lfo_shape_stop(mp[2][2]);           /* K3 SHAPE: its label over the wave, no bar */
         x = 6;
         cv_text(x + dx, 68 + dy, &FONT_XS, "SHAPE", dim);
@@ -3274,12 +3287,7 @@ static void lfo_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16
     } else {
         p = mp[2][1];                          /* K2 AMOUNT: the selected destination's */
         y = 8 + dy;
-        cv_text(6 + dx, y, &FONT_XS, "K2 AMOUNT", dim);
-        cv_rect(6 + dx, y + 14, 228, 12, dim);
-        if (p > 0)
-            cv_rect(6 + dx, y + 14, (228 * p + 5) / 11, 12, p >= 11 ? red : hi);
-        int_text(p, t);
-        cv_text(234 - text_w(&FONT_XS, t) + dx, y + 2, &FONT_XS, t, p >= 11 ? red : fg);
+        meter_row(6 + dx, y, METER_SWORD, p, "K2 AMOUNT", fg, dim, hi, red);
         cv_text(6 + dx, 48 + dy, &FONT_XS, "K4 DEST", dim);
         for (i = 0; i < 3; i++) {               /* the three destinations, all live, one edited */
             int sel = i == (int32_t)lfo_dest;
@@ -3584,12 +3592,8 @@ static void draw(void)
         } else {
             for (i = 0; i < 4u; i++) {
                 int32_t y = 8 + (int32_t)i * 42 + dy, p = mp[set.page - 1][i];   /* forty-two apart: the band grew */
-                cv_text(6 + dx, y, &FONT_XS, MAC_NAME[set.page - 1][i], dim);
-                cv_rect(6 + dx, y + 14, 228, 12, dim);
-                if (p > 0)
-                    cv_rect(6 + dx, y + 14, (228 * p + 5) / 11, 12, p >= 11 ? red : hi);
-                int_text(p, t);
-                cv_text(234 - text_w(&FONT_XS, t) + dx, y + 2, &FONT_XS, t, p >= 11 ? red : fg);
+                int32_t which = (set.page == 2 ? 0 : 4) + (int32_t)i;
+                meter_row(6 + dx, y, which, p, MAC_NAME[set.page - 1][i], fg, dim, hi, red);
             }
         }
         if (seq_run) {                                   /* the bar's cursor, along the band's foot */

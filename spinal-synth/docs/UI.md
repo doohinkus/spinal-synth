@@ -68,12 +68,12 @@ over `bars*16` steps.
 | **crate record** | `crate_cur` (slot worn, −1 none), `crate_ent[APP_CRATE_SLOTS]` (RAM index), `crate_buf` (`.pool` staging) | A `.spn` file in one of 32 8 KiB slots at flash `0x97000` (app.h `APP_CRATE_BASE`): 32-byte `CRT1` header + the file; `crate.h` parses it; see §4b |
 | **screen dial** | `EN_ALGO` in `input()` | The knob walks the nine screens, one detent a stop, wrapping. On SETTINGS it never turns rows: clockwise leaves for AMP STACK (page 1), counter-clockwise for GRAVEYARD (page 9) |
 | **combo (held button + knob)** | `ui.hold_t[]`, `ui.hold_acted` in `input()` | SEL / HOME / FX / SEQ act on **release** (REC's rule generalized); held, HOME + SELECT walks the mode, SEQ + SELECT the filter, FX + PRESET cycles the wave; a hold that did something **swallows its tap** |
-| **LFO page** (page 3) | `set.page == 3`, `PAGE_NAME[2]` = `"LFO"`, `ui.lfo_sub` | One oscillator in two halves: **1/2** `K1 RATE + K3 SHAPE` (the shape's label over its full-width waveform), **2/2** `K2 AMOUNT + K4 DEST` (three full-width icon cells, each with its own meter, the selected one framed). The `LFO` button walks 1/2 → 2/2 → back where you came from; a knob whose half is not up does nothing. Synced stops 0–3 (bar/half/beat/eighth), free 2–400 Hz above; five shapes. All three destinations run at once, each keeping its own amount: filter, pitch, amp (per voice) |
+| **LFO page** (page 3) | `set.page == 3`, `PAGE_NAME[2]` = `"LFO"`, `ui.lfo_sub` | One oscillator in two halves: **1/2** `K1 RATE + K3 SHAPE` (the shape's label over its full-width waveform), **2/2** `K2 AMOUNT + K4 DEST` (three full-width icon cells, each with its own meter, the selected one framed). K1 RATE and K2 AMOUNT use the icon-led eleven-segment meter with the sword motif (`METER_SWORD`), like pages 2 and 5. The `LFO` button walks 1/2 → 2/2 → back where you came from; a knob whose half is not up does nothing. Synced stops 0–3 (bar/half/beat/eighth), free 2–400 Hz above; five shapes. All three destinations run at once, each keeping its own amount: filter, pitch, amp (per voice) |
 | **ENV page** (page 4) | `set.page == 4`, `PAGE_NAME[3]` = `"ENV"` | A real amp ADSR: `ATTACK / DECAY / SUSTAIN / RELEASE`, replacing the old hardcoded 2 ms / 250 ms / 0.9 / 28 ms. Drawn as four full-width framed cells with twelve-block meters; the `ENV` button toggles the page on and off |
 | **REZO** | `MAC_NAME[0][1]`, `apply_macro` case 1 | Page 1's former SUSTAIN: resonance + env-2 depth, now the sole home (no page-3 sync) |
 | **ONE LOUDER modal** | `ui.modal_until`, caption `"ONE LOUDER"`, art `past11.h` | The past-11 stone-collapse overlay |
 | **header** | `cv_begin(240, 28, …)` band, y 0–27 | Page name, wave, note, messages, CPU readout |
-| **body band** | `cv_begin(240, 212, …)` band, y 28–239 | Four full-width macro bars, or the settings list, or the sequencer (`riff_screen` on page 7), or the modal — plus the status strip along its foot (R6: the keys band retired, its 60 rows folded in here) |
+| **body band** | `cv_begin(240, 212, …)` band, y 28–239 | Four icon-led macro rows, or the settings list, or the sequencer (`riff_screen` on page 7), or the modal — plus the status strip along its foot (R6: the keys band retired, its 60 rows folded in here) |
 | **status strip** | one `FONT_XS` row at body-band y 198 | `OCT ±n`, scale (`E4 PENTA`) or `FREE`, `MUTE`, `PINCH`, last MIDI in (`<port> <hex>` — bytes only while the line has room), the volume number (red `11` past ten) |
 | **wave** | `set.wave`, `WAVE_NAME[]` = `RIFF, BOTTOM, LEAD` | The three engine faces: RIFF (six-voice poly), BOTTOM (three-voice unison, gliding) and LEAD (one voice, the longest glide) — worn by patches (0/1 are the seeds), switched live by held `FX` + `PRESET` or the WAVE row, cycling |
 | **grid / bar** | `riff[RIFF_STEPS]` (64 steps) | The riff sequencer's 64-step pattern |
@@ -125,12 +125,23 @@ same firmware UI — it is not a separate screen set.
 
 ## 2. Macro pages 1–5 (AMP STACK · OSCILLATORS · LFO · ENV · RIFF & FX)
 
-Shared layout: header (page name + wave) · body band with **four full-width macro rows** (label,
-0–11 bar at x 6–233, 228 px wide, number right-aligned at x 234) · bar's foot cursor (16 ticks) when
-the sequencer runs · status strip. The LFO page splits into halves (1/2: RATE, SHAPE over a
-228 px-wide waveform; 2/2: AMOUNT, and DEST as three framed icon cells, 72 px each with 6 px gaps,
-with a meter each); the ENV page draws its four macros as framed cells 111 px wide with a 6 px gap
-(two columns spanning x 6–233) and twelve-block meters.
+Shared layout: header (page name + wave) · body band · bar's foot cursor (16 ticks) when the
+sequencer runs · status strip. On **OSCILLATORS (page 2)** and **RIFF & FX (page 5)** each of the
+four rows is an **icon-led meter**: a 24 × 24 motif at x 6 (`meters.h`, `METER_BITS`), the macro
+label at x 38, **eleven chunky segments** at x 38 (16 px wide, 2 px gaps, 12 px tall at y + 14)
+and the value right-aligned at x 234. The icon and all eleven segments turn `red` at value 11; the
+empty segments are `dim`. The motifs are:
+
+| Page | Row 1 | Row 2 | Row 3 | Row 4 |
+| --- | --- | --- | --- | --- |
+| **OSCILLATORS (2)** | `SHAPE` star | `DETUNE` lightning bolt | `XMOD` potion bottle | `BIG BOTTOM` shield |
+| **RIFF & FX (5)** | `TEMPO` hourglass | `CHORUS` cherry | `DELAY` gold ring | `REVERB` skull |
+
+The LFO page's **K1 RATE** (1/2) and **K2 AMOUNT** (2/2) use the same icon-led meter with the
+**sword** motif (`METER_SWORD`). The LFO page splits into halves (1/2: RATE, SHAPE over a 228 px-wide
+waveform; 2/2: AMOUNT, and DEST as three framed icon cells, 72 px each with 6 px gaps, with a meter
+each); the ENV page draws its four macros as framed cells 111 px wide with a 6 px gap (two columns
+spanning x 6–233) and twelve-block meters.
 
 **Page 1 is the exception since 2026-12-22 (face removed and CRUNCH re-cut 2026-12-23):** its body
 band is the portrait (`stack.h`, 240 x 196, two cuts of one head on one grid: the skull is the
@@ -475,9 +486,10 @@ When changing the UI, update this file at the named anchor:
 - Screen dial (ALGO) / row-turn / picker → the `input()` encoder loop (`EN_ALGO`, `EN_SELECT`, `EN_PRESET`)
 - THE RIFF page drawing → `riff_screen` (page 7, reached by `set.page == NPAGE_RIFF`)
 - Macro names and mappings → `MAC_NAME`, `apply_macro`
+- Macro meter motifs → `meters.h` (`METER_BITS`, generated by `art/png2meters.py` from `art/meters.png`; the reference art is `docs/img/references/spinal-meter.jpeg`)
 - Setting rows → `SET_NAME`, `NSET`, `settings_value`, `settings_turn`
 - Button behavior → `input()` button loop (`B_*`) · encoder behavior → `input()` encoder loop (`EN_*`)
 - Modal → `app_frame` past-11 block, `past11.h`
 - Header/status-strip texts → `draw()`
-- Screenshots → `tests/screens.txt` emits 13: `screen-ready/playing/settings/rec/page6/patch/riff/riff-run.png`, the redesign's `screen-lfo/lfo2/env.png`, and R8 slice 2's `screen-crate/graveyard.png`. `docs/img/` holds them all. `screen-riff`/`screen-riff-run` are page 7; `screen-lfo`/`lfo2` are the LFO's two halves; `screen-crate`/`screen-graveyard` are pages 8 and 9 (the latter needs `build/records/01-the-riff-96.spn`). Re-shoot with `spinal-synth_host tests/screens.txt`, then copy the manual's set to `docs/img/`
+- Screenshots → `tests/screens.txt` emits 15: `screen-ready/playing/settings/rec/page6/patch/riff/riff-run.png`, the redesign's `screen-lfo/lfo2/env.png`, the icon-led macro meters `screen-osc/riff-fx.png`, and R8 slice 2's `screen-crate/graveyard.png`. `docs/img/` holds them all. `screen-osc`/`screen-riff-fx` are pages 2 and 5; `screen-riff`/`screen-riff-run` are page 7; `screen-lfo`/`lfo2` are the LFO's two halves; `screen-crate`/`screen-graveyard` are pages 8 and 9 (the latter needs `build/records/01-the-riff-96.spn`). Re-shoot with `spinal-synth_host tests/screens.txt`, then copy the manual's set to `docs/img/`
 - Spoken forms → `words.tsv`: the redesign added `PAGE LFO`, `PAGE ENV`, `REZO`, `RATE`, `AMOUNT`, `K1`–`K4`, the five `SHAPE <name>` and three `DEST <name>` forms, the ADSR macro names, and the LFO's `1/2` / `2/2` page cue

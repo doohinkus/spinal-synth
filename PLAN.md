@@ -3,6 +3,29 @@
 Custom firmware for the M-VAVE FM-1: a heavy-metal / synth-metal riff machine that goes to 11.
 Phase 0 is done (clean fm1-base fork, template renamed and building). Everything below is app-level work in `spinal-synth/`.
 
+## Icon-led macro meters (2026-12-29)
+
+- The four macro rows on **OSCILLATORS (page 2)** and **RIFF & FX (page 5)** now draw a 24 × 24 1-bit
+  motif from `spinal-synth/meters.h` at the row's left, followed by eleven chunky segments (16 px wide,
+  2 px gaps, x 38–233) and the value right-aligned at x 234. The icon and all eleven segments turn
+  the one red accent at value 11; empty segments are `dim`.
+- Motifs, from `spinal-synth/docs/img/references/spinal-meter.jpeg`: `SHAPE` star, `DETUNE`
+  lightning bolt, `XMOD` potion bottle, `BIG BOTTOM` shield, `TEMPO` hourglass, `CHORUS` cherry,
+  `DELAY` gold ring, `REVERB` skull. The **LFO page's K1 RATE and K2 AMOUNT** use the same meter with
+  the ninth motif, `METER_SWORD` (a sword). Source sheet `spinal-synth/art/meters.png` (9 tiles,
+  216 x 24), generator `spinal-synth/art/png2meters.py`, generated header `spinal-synth/meters.h`
+  (`METER_N` 9, 648 B of flash, no RAM). The row drawing is shared by `meter_row()`.
+- Unchanged: page 1 portrait, ENV page, SETTINGS, THE RIFF, THE CRATE, GRAVEYARD; no spoken text,
+  macro mapping, CC or record format changes.
+- `spinal-synth/tests/screens.txt` now shoots pages 2 and 5 (`screen-osc.png`, `screen-riff-fx.png`, 15
+  shots); `spinal-synth/docs/img/` carries both, and the LFO shots were re-shot for the sword. Docs:
+  `docs/UI.md`, `docs/MANUAL.md`, `spinal-synth/README.md`.
+- Verified: host `basic.txt` and `screens.txt` exit 0 with no `FAIL`; `riff_test` 66 checks, 0
+  failures; `crate_test` 99 checks, 0 failures; `crate_flash_check.py`, `crate_tool_test.py` and
+  `store_test.mjs` (129 checks) pass. Dev device build `71F37189`: image **317744 B**, `.ram_text`
+  16552 B, `.data+.bss` 81540 B, pool 294840 B, package 616816 B; web **164547 B** wasm. The earlier
+  `0D845C10` build was flashed; `71F37189` is not flashed.
+
 ## Release 1.1 (2026-12-28)
 
 - Release build `6A91B2B1` (`tools/build.py spinal-synth --release 1.1`), identity `FM-1_57010100`,

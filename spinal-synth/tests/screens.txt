@@ -32,9 +32,8 @@ wait 200
 shot screen-patch.png
 tap GLO
 wait 60
-# R5 the grid's own screen, now page 7: SEQ jumps to it. The band's page keeps its ALGO
-# (SETTINGS is the dial's one exception). 2026-12-21: the page is the band's portrait now
-# (band.h): K1-K3 face-to-skull, K4 the sparkles, transport in the header's corner.
+# R5 the grid's own screen, now page 7: SEQ jumps to it. 2026-12-21: the page is the band's
+# portrait now (band.h): K1-K3 face-to-skull, K4 the sparkles, transport in the header's corner.
 tap SEQ
 wait 200
 shot screen-riff.png
@@ -42,6 +41,19 @@ seq start
 wait 300
 shot screen-riff-run.png
 seq stop
+tap HOME
+wait 40
+# the icon-led macro meters on the two standard macro pages (OSCILLATORS and RIFF & FX)
+tap EDIT
+wait 60
+shot screen-osc.png
+tap EDIT
+wait 40
+tap EDIT
+wait 40
+tap EDIT
+wait 60
+shot screen-riff-fx.png
 tap HOME
 wait 40
 # the redesign's two dedicated modulation pages, both LFO halves (1/2, then 2/2)
