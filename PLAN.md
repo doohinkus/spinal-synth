@@ -3,6 +3,24 @@
 Custom firmware for the M-VAVE FM-1: a heavy-metal / synth-metal riff machine that goes to 11.
 Phase 0 is done (clean fm1-base fork, template renamed and building). Everything below is app-level work in `spinal-synth/`.
 
+## Release 1.2 and GitHub Releases (2026-12-30)
+
+- Release 1.2 is the first release published on GitHub. `.github/workflows/release.yml` was fixed
+  first: its test step now builds the `build/records/*.spn` fixtures `basic.txt` needs (the same
+  commands as `AGENTS.md`) and runs `spinal-synth/tests/lfo_shapes_check.py`. The manual's release
+  card was updated to Spinal Synth 1.2, identity `FM-1_57010200`, package 616816 B, image 317712 B.
+- Tag `v1.2` at commit `b09fba2` pushed; the tag-triggered **Build and attest firmware** workflow
+  (run `52709785912`) built, tested, attested and published the release "Spinal Synth 1.2" with
+  assets `spinal-synth-1.2.fwsc` (616816 B, sha256 `b5ccd461…`), `spinal-synth-1.2-app.bin`
+  (317712 B), `spinal-synth-1.2.rfm1`, `firmware.json` and `SHA256SUMS`.
+- GitHub Pages republished with `tools/publish_site.sh spinal-synth 1.2 <attested .fwsc>` (no local
+  rebuild of the package): gh-pages commit `235fb3d` ("Site for spinal-synth 1.2 (from b09fba2)").
+  The live site now says version 1.2, serves `store/` and `store/make.html`, and its
+  `firmware/spinal-synth-1.2.fwsc` is byte-identical to the release asset.
+- Device build numbers (local `tools/build.py spinal-synth --release 1.2`, build `2F171E14`): image
+  **317712 B**, `.ram_text` 16552 B, `.data+.bss` 81540 B, pool 294840 B, package 616816 B. The
+  hand's panel pass on 1.2 is pending.
+
 ## LFO preview: zero line and left anchor removed (2026-12-29)
 
 - `lfo_preview()` in `spinal-synth/app.c` no longer draws the dim zero line across the middle of
