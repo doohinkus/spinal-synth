@@ -72,7 +72,8 @@ button walks **1/2** (RATE, SHAPE) → **2/2** (AMOUNT, DEST) → back to where 
 the knobs on the page that's up do anything. **RATE**'s first four stops are tied to the clock — a
 whole bar, a half note, a beat, an eighth; stop 1 is the old wah-on-the-beat sweep. Above that it
 runs free, from about 2 Hz up to 400 Hz. **SHAPE** has five stops — sine, triangle, saw, square,
-sample-and-hold — and says its name when you turn it; sample-and-hold takes a new value at each
+sample-and-hold — and says its name when you turn it; turning past the last shape wraps back to
+sine, and turning back from sine lands on sample-and-hold. Sample-and-hold takes a new value at each
 tempo edge when the rate is synced. On 2/2, **AMOUNT** is how far the selected destination moves,
 and **DEST** picks which of the three you're editing: the **filter** (the old wah), the **pitch**
 (vibrato low, growl high), or the **amp** (a per-voice tremolo). All three run at once, each with its
@@ -153,10 +154,10 @@ walks the patches, as everywhere; GLO again, or HOME, leaves it too.
 
 | Row | What it does |
 | --- | --- |
-| COLOUR | The screen, black on white or white on black — NONE MORE BLACK or NONE MORE BRIGHT. |
+| COLOUR | The screen, black on white or white on black — NONE MORE BLACK or NONE MORE BRIGHT. The meters keep a light-grey track in NONE MORE BRIGHT so the filled segments stay visible. |
 | BLUETOOTH | ON or OFF. With it on, the row is also where you connect a Bluetooth MIDI device — see MIDI and audio. |
 | TEMPO | The clock, 40 to 245 bpm. |
-| KIT | What the sticks wear: ANALOG, PUNK, BLAST, DISCO, or a machine face — 666.8, 666.9, 666.6, 666.7. Turning the row plays a short demo of the face you landed on, grid or no grid. |
+| KIT | What the sticks wear: ANALOG, PUNK, BLAST, DISCO, or a machine face — 666.8, 666.9, 666.6, 666.7. |
 | DRUMS | The pattern the kit plays under the bar: NONE, PUNK, GALLOP, D-BEAT, BOOM or HALF. |
 | PATCH | Which patch the band is wearing, of seventy-two — the same walk PRESET gives the knob. Past the sixty-four factory faces come the eight user slots, USER 1 to USER 8 (or the name you sent them). |
 | SAVE TO | Picks one of the eight user slots. Press SAVE while this row is up and the face you're wearing is written into it, name and all. |

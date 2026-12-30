@@ -14,7 +14,7 @@ Decisions graduate into `PLAN.md` (repo root) — this folder is working paper: 
   change/clock/learn declined with reasons.
 - `R6-D-DEBTS.md` — **all debts closed 2026-12-20**: scan life, swing/gate rows, dead fallbacks,
   CPU cut 3 (unit read 34–52 %), and what the hand found on the panel: D5 (lens ink), D6 (keys
-  band retired), D7 (kit audition, passed on the unit).
+  band retired), D7 (kit audition, passed on the unit; the audition was removed 2026-12-29).
 - `R6-E-SHIP.md` — **shipped 2026-12-21**: manual whole-rewrite, site, frozen numbers (release
   1.0, `EE2AC717`), hardware checklist (the hand: PASS). Publish is the last step, on the word.
 - `R8-2-CRATE.md` — **landed 2026-12-27**: R8 slice 2 — the crate in flash (32 × 8 KiB slots at

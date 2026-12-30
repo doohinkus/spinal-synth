@@ -3,6 +3,34 @@
 Custom firmware for the M-VAVE FM-1: a heavy-metal / synth-metal riff machine that goes to 11.
 Phase 0 is done (clean fm1-base fork, template renamed and building). Everything below is app-level work in `spinal-synth/`.
 
+## LFO SHAPE wrap and inverted meters (2026-12-29)
+
+- LFO page K3 SHAPE now wraps modulo 12 in the K1–K4 handler: S&H (11) → SINE (0) clockwise, and
+  SINE (0) → S&H (11) counter-clockwise; the stored macro byte stays 0..11 and `lfo_shape_stop()`
+  still maps it to the five shapes. `tests/basic.txt` asserts both wraps and the macro byte.
+- Under **NONE MORE BRIGHT** (`set.glove`), the meters' empty segments now use `C_GRAY` (light grey)
+  instead of the dark `C_LINE` so the black filled segments stay visible: fixed in `meter_row()`
+  (pages 2/5 and LFO K1/K2), the LFO DEST mini meters, and `env_screen()`'s twelve-block meters.
+- Docs updated: `docs/UI.md` and `docs/MANUAL.md`.
+- Verified: host `basic.txt` and `screens.txt` exit 0 with no `FAIL`; `riff_test` 66 checks, 0
+  failures; `crate_test` 99 checks, 0 failures; `crate_flash_check.py`, `crate_tool_test.py` and
+  `store_test.mjs` (129 checks) pass. Dev device build `4A9B522B`: image **317248 B**, `.ram_text`
+  16552 B, `.data+.bss` 81540 B, pool 294840 B, package 616816 B; web **164271 B** wasm. Not flashed.
+
+## Kit audition removed (2026-12-29)
+
+- Turning the KIT row on SETTINGS no longer plays the D7 backbeat audition. The `aud_req` signal,
+  its `AUD_EV` figure, `audition_start()` / `audition_run()` and the `app_render()` call are gone
+  from `spinal-synth/app.c`; `settings_turn()`'s `SET_KIT` still cycles the face (`eng_kit`), marks
+  dirty and speaks `KIT <name>`.
+- `tests/basic.txt` now asserts a KIT turn produces no drum hits (`seqdrums 0`), no recorder state and
+  no MIDI out. Docs updated: `docs/UI.md` and `docs/MANUAL.md`.
+- Verified: host `basic.txt` and `screens.txt` exit 0 with no `FAIL`; `riff_test` 66 checks, 0
+  failures; `crate_test` 99 checks, 0 failures; `crate_flash_check.py`, `crate_tool_test.py` and
+  `store_test.mjs` (129 checks) pass. Dev device build `9B35032E`: image **317168 B** (−576),
+  `.ram_text` 16552 B, `.data+.bss` 81540 B, pool 294840 B, package 616816 B; web **164165 B** wasm.
+  Not flashed.
+
 ## Icon-led macro meters (2026-12-29)
 
 - The four macro rows on **OSCILLATORS (page 2)** and **RIFF & FX (page 5)** now draw a 24 × 24 1-bit

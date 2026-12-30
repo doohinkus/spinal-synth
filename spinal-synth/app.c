@@ -578,52 +578,6 @@ static const char RIFF_DEFAULT[] =
     " 1 1 2 2 3 3 4 4 1 1 2 2 3 3 4 4"
     " 5r2 5r2 5 5 4r2 4r2 4 4 3 3 2 2 1^ . . .";
 
-/* D7 (R6-D, docs/plan-drafts/R6-D-DEBTS.md): a KIT turn answers by ear. The figure is about a
- * second of backbeat, one hit at a time, 140 ms apart (each sound heard before the next; the first
- * attempt fired three lanes at once, then all eight, and sounded like mush on the unit), played
- * through eng_drum's slot path from the render. The UI leaves one word (aud_req) and the render
- * owns the rest, so no half-written plan is ever read; a turn while the figure plays queues one
- * replay at its end, so the face you settle on is the one you hear whole. No grid step is written
- * and the recorder is not armed. */
-#define AUD_GAP 6175u                        /* 140 ms at 44.1 kHz */
-static const struct { uint32_t at; uint8_t lane, vel; } AUD_EV[] = {
-    {0u * AUD_GAP, DR_KICK,  120u}, {1u * AUD_GAP, DR_CHAT,  80u},
-    {2u * AUD_GAP, DR_SNARE, 112u}, {3u * AUD_GAP, DR_CHAT,  80u},
-    {4u * AUD_GAP, DR_KICK,  120u}, {5u * AUD_GAP, DR_CHAT,  80u},
-    {6u * AUD_GAP, DR_SNARE, 112u}, {7u * AUD_GAP, DR_CHAT,  80u},
-};
-#define AUD_LEN 50000u                       /* ~1.1 s: the last hat and the kick under it ring out */
-static volatile uint32_t aud_req;            /* the UI's one word: one more request each turn */
-static uint32_t aud_seen, aud_left, aud_next, aud_pending;   /* the render's own */
-static void audition_start(void)
-{
-    aud_seen = aud_req;
-    aud_left = AUD_LEN;
-    aud_next = 0;
-    aud_pending = 0;
-}
-static void audition_run(uint32_t n)
-{
-    if (aud_req != aud_seen) {               /* a turn asked */
-        if (!aud_left)
-            audition_start();               /* nothing playing: start now */
-        else
-            aud_pending = 1;                /* let this one finish; replay once, in the last face */
-    }
-    if (!aud_left)
-        return;
-    {
-        uint32_t played = AUD_LEN - aud_left;
-        while (aud_next < sizeof AUD_EV / sizeof AUD_EV[0] && AUD_EV[aud_next].at < played + n) {
-            eng_drum(AUD_EV[aud_next].lane, AUD_EV[aud_next].vel);
-            aud_next++;
-        }
-    }
-    aud_left = aud_left > n ? aud_left - n : 0u;
-    if (!aud_left && aud_pending)
-        audition_start();
-}
-
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     float f = 0.45f + 0.85f * (float)mp[0][3] / 11.0f;
@@ -632,7 +586,6 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         f = 1.0f;                          /* VOLUME: eleven is the pot's own word, and only below it does it trim */
     g = (uint32_t)((float)master_q12 * f);
     midi_in();
-    audition_run(n);                       /* D7: the KIT row's figure, if one is playing */
     if (seq_run)
         seq_walk(lr, n, g);                /* R5: the grid, rendered up to each edge */
     else
@@ -1869,7 +1822,6 @@ static void settings_turn(int e)
             i += KIT_N;
         eng_kit(i);
         seq_kit_sel = (uint8_t)i;
-        aud_req++;                           /* D7: the row answers by ear (the figure from the render) */
         set_dirty = 1;                       /* the face rides in the record (slice D) */
         app_say("KIT", KIT_NAME[i]);
         break; }
@@ -2633,7 +2585,9 @@ static void input(void)
             } else if (pg == 2 && (slot & 1) != (int32_t)ui.lfo_sub) {
                 /* the LFO's other half is not on screen: its knobs wait for their page */
             } else {
-                mp[pg][slot] = pg == 2 && slot == 3
+                mp[pg][slot] = pg == 2 && slot == 2
+                    ? (int8_t)((((int)mp[pg][slot] + e) % 12 + 12) % 12)   /* SHAPE: wraps 11 -> 0 and 0 -> 11 */
+                    : pg == 2 && slot == 3
                     ? (int8_t)clamp(mp[pg][slot] + e, 0, 2)     /* DEST: three stops, not a dial */
                     : (int8_t)clamp(mp[pg][slot] + e, 0, 11);
                 apply_macro(pg, slot);
@@ -3256,13 +3210,14 @@ static void meter_row(int32_t x, int32_t y, int which, int32_t p, const char *la
 {
     char t[8];
     int32_t row, b;
+    uint16_t empty = set.glove ? C_GRAY : dim;   /* NONE MORE BRIGHT: a light track under the black fill */
     for (row = 0; row < METER_H; row++)
         for (b = 0; b < METER_W / 8; b++)
             if (METER_BITS[which][row][b])
                 bits_row(x + 8 * b, y + 8 + row, METER_BITS[which][row][b], p >= 11 ? red : hi);
     cv_text(x + 32, y, &FONT_XS, label, dim);
     for (b = 0; b < 11; b++)
-        cv_rect(x + 32 + b * 18, y + 14, 16, 12, b < p ? (p >= 11 ? red : hi) : dim);
+        cv_rect(x + 32 + b * 18, y + 14, 16, 12, b < p ? (p >= 11 ? red : hi) : empty);
     int_text(p, t);
     cv_text(x + 228 - text_w(&FONT_XS, t), y + 2, &FONT_XS, t, p >= 11 ? red : fg);
 }
@@ -3272,6 +3227,7 @@ static void meter_row(int32_t x, int32_t y, int which, int32_t p, const char *la
 static void lfo_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16_t hi, uint16_t red)
 {
     int32_t i, b, x, y, p;
+    uint16_t empty = set.glove ? C_GRAY : dim;
     if (!ui.lfo_sub) {
         p = mp[2][0];                          /* K1 RATE */
         y = 8 + dy;
@@ -3302,7 +3258,7 @@ static void lfo_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16
             cv_text(x + (72 - text_w(&FONT_XS, LDEST_NAME[i])) / 2, 108 + dy, &FONT_XS,
                     LDEST_NAME[i], sel ? hi : dim);
             for (b = 0; b < 11; b++)            /* its amount, a small meter */
-                cv_rect(x + 14 + b * 4, 126 + dy, 3, 6, b < lfo_amt[i] ? (sel ? hi : fg) : dim);
+                cv_rect(x + 14 + b * 4, 126 + dy, 3, 6, b < lfo_amt[i] ? (sel ? hi : fg) : empty);
         }
     }
 }
@@ -3312,6 +3268,7 @@ static void env_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16
 {
     int32_t i, b;
     char t[8];
+    uint16_t empty = set.glove ? C_GRAY : dim;   /* NONE MORE BRIGHT: a light track under the black fill */
     for (i = 0; i < 4; i++) {
         int32_t x = 6 + (i & 1) * 117 + dx, y = 8 + (i >> 1) * 94 + dy;
         int32_t p = mp[3][i];
@@ -3323,7 +3280,7 @@ static void env_screen(int32_t dx, int32_t dy, uint16_t fg, uint16_t dim, uint16
         int_text(p, t);
         cv_text(x + 105 - text_w(&FONT_XS, t), y + 5, &FONT_XS, t, p >= 11 ? red : dim);
         for (b = 0; b < 12; b++)                /* the meter: twelve blocks, six over six */
-            cv_rect(x + 23 + (b % 6) * 11, y + 34 + (b / 6) * 20, 9, 14, b < p ? hi : dim);
+            cv_rect(x + 23 + (b % 6) * 11, y + 34 + (b / 6) * 20, 9, 14, b < p ? hi : empty);
     }
 }
 

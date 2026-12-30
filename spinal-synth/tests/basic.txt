@@ -326,6 +326,16 @@ expect mac10 6
 spin K3 5
 wait 60
 said SHAPE S&H
+expect mac10 11
+# K3 wraps at both ends: S&H -> SINE clockwise, SINE -> S&H counter-clockwise
+spin K3 1
+wait 60
+said SHAPE SINE
+expect mac10 0
+spin K3 -1
+wait 60
+said SHAPE S&H
+expect mac10 11
 # the LFO button turns to 2/2: AMOUNT and the three-way DEST
 tap LFO
 wait 60
@@ -1241,7 +1251,7 @@ wait 60
 expect row 2
 # PLAY is the needle on every screen (the tap-tempo detour is gone, 2026-12-20): on the TEMPO row
 # it starts the grid like anywhere, and the second press stops it. Panic clears the kit's tails so
-# the audition counts below start from silence.
+# the KIT section below starts from silence.
 tap PLAY
 wait 300
 expect seq 1
@@ -1287,12 +1297,13 @@ spin K1 1
 wait 60
 said KIT ANALOG
 expect kit 0
-# D7: a KIT turn answers by ear — a backbeat figure played from the render — and writes nothing:
-# no grid step, no recorder, no MIDI out. Its envelopes open on the turn and fall silent after.
+# a KIT turn no longer auditions the drums (the D7 backbeat figure was removed 2026-12-29): no drum
+# hits, no grid step, no recorder, no MIDI out.
 out
 spin K1 1
 wait 120
-expect seqdrums >0
+expect kit 1
+expect seqdrums 0
 expect rec 0
 wait 3500
 expect seqdrums 0

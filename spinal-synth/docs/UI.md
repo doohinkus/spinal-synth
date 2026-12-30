@@ -48,6 +48,8 @@ tombstone per buried record). `SELECT`/`PRESET` browse the crate on its page and
 record); held `REC` buries a record on THE CRATE and clears the tombstones on GRAVEYARD. The settings
 record is **SPN7, 156 bytes** (`bars` + `crate`; `expect setsize 156`). `BARS` now loops the sequencer
 over `bars*16` steps.
+**2026-12-29:** the KIT-row drum audition (D7) was removed; turning KIT changes the face and speaks its
+name, with no drum hits.
 
 > **Resolved 2026-12-14:** `PLAN.md`'s "Encoder map (5 pages)" table has been corrected to match
 > `MAC_NAME` in `app.c` (pages 4 and 5 were stale). `MAC_NAME` remains the source of truth; the two
@@ -130,7 +132,8 @@ sequencer runs · status strip. On **OSCILLATORS (page 2)** and **RIFF & FX (pag
 four rows is an **icon-led meter**: a 24 × 24 motif at x 6 (`meters.h`, `METER_BITS`), the macro
 label at x 38, **eleven chunky segments** at x 38 (16 px wide, 2 px gaps, 12 px tall at y + 14)
 and the value right-aligned at x 234. The icon and all eleven segments turn `red` at value 11; the
-empty segments are `dim`. The motifs are:
+empty segments are `dim`, or `C_GRAY` under NONE MORE BRIGHT (a light-grey track so the black fill
+stays readable). The LFO DEST and ENV meters use the same inverted empty track. The motifs are:
 
 | Page | Row 1 | Row 2 | Row 3 | Row 4 |
 | --- | --- | --- | --- | --- |
@@ -181,7 +184,7 @@ Sections/actions per macro (`apply_macro`, page-major slot index):
 | `BIG BOTTOM` | `P_SUB` (sub mix) | |
 | `RATE` | `P_LRATE` | **0–3 synced**: whole bar / half note / beat / eighth (stop 1 = the old `bpm/120` wah sweep); **4–11 free Hz**, exponential 2 → 400 Hz |
 | `AMOUNT` | `P_LFAMT` / `P_LPAMT` / `P_LAAMT`, by the selected destination | edits `lfo_amt[lfo_dest]`; all three amounts stay live in the engine (cents for PITCH, cutoff swing for FILTER, per-voice tremolo for AMP) |
-| `SHAPE` | `P_LSHAPE`; drawn above the waveform, spoken by name | five stops: SINE, TRIANGLE, SAW, SQUARE, S&H (re-aim at the tempo edge when synced) |
+| `SHAPE` | `P_LSHAPE`; drawn above the waveform, spoken by name | five stops: SINE, TRIANGLE, SAW, SQUARE, S&H (re-aim at the tempo edge when synced). The K3 dial wraps modulo 12: S&H → SINE clockwise, SINE → S&H counter-clockwise |
 | `DEST` | the selector (no engine param); drawn as three icons + labels | three stops: FILTER, PITCH, AMP — it only picks which amount `AMOUNT` edits; all three run at once. AMP is **per voice** now. GROWL/VIBRATO live on as PITCH presets, WAH as a FILTER preset |
 | `ATTACK` | `P_ATT` (exponential 1 ms → 1.5 s, linear ramp) | the amp envelope is no longer hardcoded |
 | `DECAY` | `P_DEC` (5 ms → 3 s time constant) | exponential to SUSTAIN |
@@ -271,7 +274,7 @@ Row list with exact value strings (`settings_value`):
 | `COLOUR` | `NONE MORE BLACK` / `NONE MORE BRIGHT` | any turn knob | flips `set.glove`; full `lcd_fill` invert lands whole |
 | `BLUETOOTH` | `ON` / `OFF` (or the scan list, below) | knob → `ble_toggle()`; **tap `REC` → device list** | `plat_ble_enable(!set.ble_off)`; held REC does nothing on this row |
 | `TEMPO` | bpm number | ±1 detent | `tempo_set`: clamps **40 … 245**, `eng_tempo`, and the patch's TEMPO byte mirrors the nearest knob stop (80 + 15p); the record (SPN7) keeps the exact number |
-| `KIT` | `ANALOG / PUNK / BLAST / DISCO / 666.8 / 666.9 / 666.6 / 666.7` (`KIT_NAME`) | ±1 detent | cycles `seq_kit_sel`, `eng_kit(i)`, marks dirty, and asks for a short audition figure (D7: kick/hat/snare backbeat from the render, no grid write) |
+| `KIT` | `ANALOG / PUNK / BLAST / DISCO / 666.8 / 666.9 / 666.6 / 666.7` (`KIT_NAME`) | ±1 detent | cycles `seq_kit_sel`, `eng_kit(i)`, marks dirty (no drum audition since 2026-12-29) |
 | `DRUMS` | `NONE / PUNK / GALLOP / D-BEAT / BOOM / HALF` (`DRUMS_NAME`) | ±1 detent | cycles `seq_pat`, marks dirty |
 | `PATCH` | `patch_name(set.patch)` — one of 72: the 64 factory names (`THE RIFF`, `BIG BOTTOM`, …, `ENCORE`) then `USER 1`…`USER 8` (a filled slot shows its saved name) | ±1 detent, wraps | `patch_load(i)`: seeds all twenty macros, wears the patch's `wave`, `fmode`, `kit`, `pat`; marks dirty. Rows stay live overrides (see slice A below). A user slot with no valid CRC loads the RIFF seed face and keeps its number worn |
 | `SAVE TO` | `USER 1` … `USER 8` | ±1 detent, wraps | slice B: picks the target only; **`SAVE` pressed here** writes the worn face (name included) into that bank slot with its CRC-32, reloads it (`SAVED USER n`) and marks dirty. The bank is the `patches` companion file too |
