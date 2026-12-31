@@ -51,6 +51,12 @@ Phase 0 is done (clean fm1-base fork, template renamed and building). Everything
   scroll inside their own box and the emulator's panel scrolls inside its own box as designed), the
   adaptive nav collapses to the Menu popover below ~800 px and opens there, and there are no console
   errors beyond the base emulator's known optional `reader/words.js` and `/favicon.ico` 404s.
+- Committed as `89d7ff8` and pushed to `origin/main`; published to GitHub Pages with
+  `tools/publish_site.sh spinal-synth 1.2 <attested v1.2 .fwsc>` (the attested release asset, sha256
+  `b5ccd461…`): gh-pages commit `fd7e971` ("Site for spinal-synth 1.2 (from 89d7ff8)"). The live
+  site (https://doohinkus.github.io/spinal-synth/) serves every page with the dark theme (all 13
+  pages and assets checked 200). The downloadable release firmware is still 1.2, which predates the
+  factory pack, the dial fix and the recorder fix; the unit itself runs `9C82E41E`.
 
 ## Recorder: the palm mute and the live switches (2026-12-30)
 
