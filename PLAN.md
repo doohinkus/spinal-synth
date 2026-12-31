@@ -3,6 +3,28 @@
 Custom firmware for the M-VAVE FM-1: a heavy-metal / synth-metal riff machine that goes to 11.
 Phase 0 is done (clean fm1-base fork, template renamed and building). Everything below is app-level work in `spinal-synth/`.
 
+## Supply chain: Node 24.24.0, the build image's newer digest, Pillow accepted (2026-12-31)
+
+- The **supply chain** workflow failed on the push of `89d7ff8` (run 52933802705, job 163882835791):
+  `osv_scan.sh python node build-image espeak` reported Pillow 13.0.0 (GHSA-rr9w-vmjp-9cg9), a newer
+  Node security release (v24.24.0), and the build image's 9 findings plus a newer digest that fixed
+  19 accepted ones.
+- Took fm1-base's own fixes (upstream commits 654ad88, 3a13209, 2cc52f3):
+  - `tools/toolchain.lock`: Node 24.22.3 → **24.24.0** (the 7 December 2026 security release) for
+    `darwin-arm64` and `linux-x64`, hashes checked against nodejs.org's `SHASUMS256.txt`; the
+    `build-image` digest 36978857… → **c366020d…** (the same distroless build as
+    `cc-debian13:nonroot 14722696`).
+  - `tools/osv-build-image.toml`: the 19 ids the newer image fixes are gone; the newer image's
+    remaining findings that had no entry are accepted until 2027-01-15 (glibc 145112, 146837, 146838,
+    148716; openssl 120664), and then four more openssl findings published 2026-12-29 with no fix in
+    any Debian release yet (107495, 133887, 136763, 72896), each with its reason and the same expiry.
+  - `tools/osv-python.toml` (new): accepts Pillow 13.0.0's GHSA-rr9w-vmjp-9cg9 (ImageMath
+    `INT32_MIN / -1`) until 2027-01-15 — no fixed release exists (13.0.0 is PyPI's latest, the
+    advisory's `last_affected`). `tools/osv_scan.sh` passes it to the python scan with `--config`.
+- Verified locally with osv-scanner 2.7.0 (`darwin_amd64`, SHA256SUMS-checked), Docker and a
+  checkout of fm1-reader at `2f49d91`: `tools/osv_scan.sh` → python 12 packages clean, node v24.24.0
+  clean, build-image 14 packages clean, espeak 4 known and accepted → `osv_scan: clean`, exit 0.
+
 ## Site: one look for every page, on Modern Web Guidance (2026-12-31)
 
 - The GitHub Pages site now follows the hand's mockup on **every** page: none-more-black,
