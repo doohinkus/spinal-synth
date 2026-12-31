@@ -23,7 +23,18 @@ Phase 0 is done (clean fm1-base fork, template renamed and building). Everything
     advisory's `last_affected`). `tools/osv_scan.sh` passes it to the python scan with `--config`.
 - Verified locally with osv-scanner 2.7.0 (`darwin_amd64`, SHA256SUMS-checked), Docker and a
   checkout of fm1-reader at `2f49d91`: `tools/osv_scan.sh` → python 12 packages clean, node v24.24.0
-  clean, build-image 14 packages clean, espeak 4 known and accepted → `osv_scan: clean`, exit 0.
+  clean, build-image 14 packages clean, espeak 4 known and accepted → `osv_scan: clean`, exit 0, and a
+  device build with the new image is byte-identical (`9C82E41E`, 340208 B).
+- Once the vulnerabilities step passed, the workflow's second step, **zizmor**, ran for the first
+  time and flagged two unpinned action references in `.github/workflows/release.yml` (pre-existing):
+  `zvenson/fm1-build/.github/workflows/build.yml@v1` (line 50) and `actions/download-artifact@v4`
+  (line 117). Both are pinned to their commit SHAs now — `85a003ab455b1c074b0bd6d7c282c096a464b973`
+  (`# v1`) and `d3f86a106a0bac45b974a628896c90dbdf5c8093` (`# v4.3.0`) — and
+  `uv run --frozen --only-group audit zizmor --format github .github/workflows` exits 0 with no
+  findings.
+- The separate **host tests** run on the same push failed on `tools/setup_toolchain.sh` with
+  `fatal: unable to access 'https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git/': SSL connection
+  timeout` — a transient Gitee failure, not code.
 
 ## Site: one look for every page, on Modern Web Guidance (2026-12-31)
 
