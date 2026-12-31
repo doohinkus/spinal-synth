@@ -25,10 +25,11 @@ voices plus the Big Bottom unison), the tube drive and ZDF filter, the arena FX
 and the past-11 stage, the candle UI with its five macro pages, the scale lock,
 one-finger power chords, palm mute and the pinch. R5 (the 64-step grid and the
 recorder), R6 (patches, persistence, MIDI, ship) and R7 (the play page) are
-done. R8 (the Bootleg Crate) is in progress: slice 1 — the `.spn` record format,
-`tools/track.py` and the round-trip tests — landed 2026-12-23; the firmware
-crate, SysEx exchange, store pages and factory pack are next
-(`spinal-synth/docs/RECORDS.md`).
+done. R8 (the Bootleg Crate) is complete: the `.spn` record format and
+`tools/track.py` (slice 1), the firmware crate, THE CRATE and GRAVEYARD pages
+(slice 2), the USB-MIDI SysEx exchange and `tools/crate.py` (slice 3), the
+store and record-maker web pages (slice 4) and the factory bootleg pack built
+into the firmware (slice 5, 2026-12-30) — see `spinal-synth/docs/RECORDS.md`.
 
 The design decisions and the milestone plan live in [PLAN.md](PLAN.md).
 

@@ -1,0 +1,158 @@
+/* SPDX-License-Identifier: MPL-2.0
+   The Spinal Synth site theme: none more black, Departure Mono (web/fonts, SIL OFL 1.1), white
+   ink on black and one yellow accent for the thing to press. tools/make_site.py copies this file to
+   the site's root as theme.css; the front page, the manual, the store, the installer and the
+   companion page all read it. Tokens first, then the base, then the shell (header, nav, footer),
+   then the manual's overrides (manual_html.py keeps its structural CSS; the overrides restyle it). */
+:root {
+  --bg: #000000;
+  --ink: #f2f2f2;
+  --dim: #a8a8a8;
+  --line: #f2f2f2;
+  --rule: #2e2e2e;
+  --card: #0b0b0b;
+  --accent: #ffe600;
+  --on-accent: #000000;
+  --bad: #ff6b60;
+  --focus: #ffe600;
+  --mono: "Departure Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --sheet-max: 80rem;
+  --pad: clamp(1rem, 4vw, 2rem);
+  /* a fluid type scale: rem minimum and maximum (each at most 2.5x the last: WCAG 1.4.4 holds at
+     browser zoom and OS text scale), a rem base and a small vw term in the middle */
+  --fs-small: clamp(0.82rem, 0.78rem + 0.2vw, 0.95rem);
+  --fs-body: clamp(0.95rem, 0.9rem + 0.25vw, 1.0625rem);
+  --fs-lead: clamp(1rem, 0.95rem + 0.4vw, 1.2rem);
+  --fs-h2: clamp(1.25rem, 1.1rem + 0.7vw, 1.85rem);
+  --fs-tag: clamp(1.3rem, 1.1rem + 1.1vw, 1.85rem);
+  --fs-h1: clamp(1.9rem, 1.3rem + 3vw, 3.8rem);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 var(--fs-body)/1.5 var(--mono);
+  padding-inline: var(--pad);
+  padding-block: 0 2rem;
+}
+img { max-inline-size: 100%; height: auto; }
+a { color: inherit; text-decoration-color: var(--dim); text-underline-offset: 3px; }
+a:hover { color: var(--accent); text-decoration-color: var(--accent); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.sr, .skip {
+  position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+.skip { inset-inline-start: 12px; inset-block-start: -100px; background: var(--ink); color: var(--bg);
+        padding: 8px 14px; z-index: 10; }
+.skip:focus { inset-block-start: 8px; inline-size: auto; block-size: auto; clip: auto; }
+h1, h2 { font-family: var(--mono); font-weight: 700; line-height: 1.05; letter-spacing: .04em;
+         text-transform: uppercase; text-wrap: balance; margin: 0; }
+h3 { font-family: var(--mono); font-weight: 700; line-height: 1.15; text-wrap: balance; }
+p, li { text-wrap: pretty; }
+
+/* ------------------------------------------------------------------ the shell ---
+   .site-top: the logo (wordmark + stones) and the page links. Adaptive nav from Modern Web
+   Guidance's navbar pattern: the list is a native popover ("Menu") until the script measures that
+   the inline row fits, then .is-wide shows it inline. Without script the Menu button works. */
+.sheet { max-inline-size: var(--sheet-max); margin-inline: auto; }
+.site-top {
+  display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between;
+  gap: .75rem 2rem; margin: 0; padding-block: .8rem; border-block-end: 1px solid var(--line);
+}
+.site-top > * { flex-shrink: 0; }
+.site-top .logo { display: inline-flex; align-items: center; gap: .9rem; text-decoration: none; }
+.site-top .logo img { display: block; block-size: clamp(2.25rem, 1rem + 3vw, 3.25rem); inline-size: auto; }
+.site-top .logo img:last-child { block-size: clamp(2.4rem, 1rem + 3.3vw, 3.5rem); }
+.site-top nav { margin-inline-start: auto; }
+.menu-button {
+  anchor-name: --menu-button;
+  font: inherit; font-size: 1.0625rem; color: var(--ink); background: transparent;
+  border: 1px solid var(--line); border-radius: 0; padding: .35rem .8rem; cursor: pointer;
+}
+.menu-button:hover { background: var(--accent); color: var(--on-accent); }
+.site-menu {
+  position: fixed; inset: auto;
+  inset-block-start: 4.5rem;
+  inset-block-start: anchor(--menu-button bottom);
+  inset-inline-end: 1rem;
+  inline-size: min(80dvw, 20rem);
+  max-inline-size: calc(100dvw - 2rem);
+  block-size: fit-content;
+  max-block-size: calc(100dvh - 6rem);
+  margin: .5rem 0 0;
+  padding: .4rem 0;
+  list-style: none;
+  overflow: auto;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.site-menu a { display: block; padding: .5rem 1rem; color: var(--ink); text-decoration: none;
+                font-size: 1.0625rem; }
+.site-menu a:hover, .site-menu a:focus-visible { background: var(--accent); color: var(--on-accent); }
+.site-top.is-wide .menu-button { display: none; }
+.site-top.is-wide .site-menu {
+  position: static; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 2.2rem;
+  inline-size: auto; max-inline-size: none; block-size: auto; max-block-size: none;
+  margin: 0; padding: 0; overflow: visible; border: 0; background: transparent;
+}
+.site-top.is-wide .site-menu::backdrop { display: none; }
+.site-top.is-wide .site-menu a { padding: 0; }
+.site-top.is-wide .site-menu a:hover, .site-top.is-wide .site-menu a:focus-visible {
+  background: none; color: var(--accent);
+}
+.site-top .site-menu a[aria-current="page"] { color: var(--accent); }
+.site-top.is-measuring .site-menu { transition: none !important; }
+/* no Popover API: the list stays in the header, wrapping, and the Menu button is not needed */
+@supports not selector(:popover-open) {
+  .site-top .menu-button { display: none; }
+  .site-top .site-menu { position: static; display: flex; flex-wrap: wrap; gap: .3rem 1.6rem;
+                           inline-size: auto; max-inline-size: none; border: 0; padding: 0; }
+}
+.site-foot { padding-block: .9rem 0; text-align: center; font-size: var(--fs-small); }
+.site-foot p { margin: 0; }
+
+/* manual_html.py's header (.site): brand home link, then the page links */
+.site {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1.6rem;
+  padding-block: .8rem; border-block-end: 1px solid var(--line);
+}
+.site .home { font-size: 1.15rem; font-weight: 700; letter-spacing: .06em; text-decoration: none; }
+.site nav { margin-inline-start: auto; display: flex; flex-wrap: wrap; gap: .3rem 1.6rem;
+             font-size: 1.0625rem; }
+.site nav a { text-decoration: none; }
+.site nav a[aria-current="page"] { color: var(--accent); }
+
+/* ------------------------------------------------------- the manual's overrides ---
+   tools/manual_html.py's CSS (paper and ink) reads these custom properties; overriding them here
+   turns the manual to the site's black, and the rules below set its type and spacing. Scoped to
+   body.manual so the other pages can share theme.css. */
+body.manual {
+  --paper: #000000; --sheet: #0b0b0b; --rule: #2e2e2e; --ink: #f2f2f2; --muted: #a8a8a8;
+  --hot: #ffe600; --hot-t: #1c1c00; --cool: #ffe600; --cool-t: #141400; --hot-ink: #ffe600;
+  padding-block: 0 3rem;
+}
+body.manual .page > .site, body.manual main { max-inline-size: 50rem; }
+body.manual main { margin-inline: auto; }
+body.manual h1 { font-size: clamp(1.7rem, 1.3rem + 2vw, 2.6rem); margin-block: 1.2rem .6rem; }
+body.manual h2 { border-block-start: 1px solid var(--line); padding-block-start: .8rem; }
+body.manual h2 .num { color: var(--accent); }
+body.manual h3 { text-transform: none; letter-spacing: 0; font-size: 1.15rem; }
+body.manual p, body.manual li { font-size: var(--fs-body); }
+body.manual code, body.manual pre { font-family: var(--mono); }
+body.manual pre { border: 1px solid var(--rule); border-radius: 0; }
+body.manual .callout { border-radius: 0; border-inline-start: 3px solid var(--accent); }
+body.manual .status { border-radius: 0; border: 1px solid var(--rule); }
+body.manual details { border-radius: 0; }
+body.manual figure.shot img { border-radius: 0; box-shadow: 0 0 0 1px var(--rule); }
+body.manual th { color: var(--ink); border-block-end: 1px solid var(--line); }
+body.manual td { border-block-end: 1px solid var(--rule); }
+body.manual a { text-decoration-color: var(--accent); }

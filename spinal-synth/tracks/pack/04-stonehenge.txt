@@ -1,0 +1,23 @@
+# R8 slice 5: the factory bootleg pack, record 4 of 5 (spinal-synth/docs/RECORDS.md).
+# The Setlist's STONEHENGE (SETLIST[4]): the arena, the long ring, the stones coming down.
+NAME    STONEHENGE
+TAGLINE the stones come down
+COVER   ../../art/records/04-stonehenge.png
+TEMPO   128
+SWING   0
+GATE    8
+LOCK    ON E NAT MINOR
+OCTAVE  0
+BARS    4
+DRUMS   BOOM
+KIT     666.8
+WAVE    RIFF
+FILTER  LADDER
+PAGE1   CRUNCH 8 REZO 4 SHRED 4 VOLUME 9
+PAGE2   SHAPE 3 DETUNE 4 XMOD 2 BIG BOTTOM 5
+PAGE3   RATE 0 AMOUNT 4 SHAPE 3 DEST 0
+PAGE4   ATTACK 1 DECAY 4 SUSTAIN 9 RELEASE 2
+PAGE5   TEMPO 3 CHORUS 9 DELAY 9 REVERB 11
+LFO     4,0,0
+LFO SEL FILTER
+STEPS   E3^ E3^ E3^ E3^ E3^ E3 E3m E3m E3^ E3^ E3^ E3^ 3^ 3 3m 3m E3^ E3^ E3^ E3^ E3^ E3 E3m E3m 5^ 5^ 5^ 5^ 4^ 4 5^ 5 E3^ E3^ E3^ E3^ E3^ E3 E3m E3m 6^ 6^ 6^ 6^ 6 6m 6m 6m 1^ 1^ 6^ 6^ 5^ 5^ 4^ 4^ 3^ 3^ 2^ 2^ 1^ 1^ 1^ 1

@@ -4,8 +4,12 @@
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments (product_of, strip_module: Felucca's)
 """Make a firmware's site (GitHub Pages) from its app directory and a release package:
 
-  index.html                  the front page (APP_DIR/site/landing.md, with {{VERSION}} and {{PKG}} filled in; its
-                              images from APP_DIR/site/img)
+  index.html                  the front page: APP_DIR/site/landing.html, a complete page with {{VERSION}}, {{PKG}},
+                              {{NAME}}, {{REPO}}, {{LICENCE}} and {{TAGLINE}} filled in, if there is one; else
+                              APP_DIR/site/landing.md converted with {{VERSION}} and {{PKG}} filled in; its
+                              images from APP_DIR/site/img
+  theme.css, site.js         APP_DIR/site/theme.css and APP_DIR/site/site.js, if present: the site's shared theme
+                              (tokens, header, footer) and adaptive nav; manual_html.py links theme.css with --css
   install/index.html          the web installer (web/installer.html, with fm1ports.js, fm1pkg.js, fm1ota.js and the
                               package's metadata inlined; Chrome or Edge, Web MIDI)
   manual/index.html, img/     the manual (APP_DIR/docs/MANUAL.md, its images from APP_DIR/docs/img), if there is one
@@ -120,12 +124,14 @@ def tool_pages(app, conf=None, values=None):
     return out
 
 
-def page(md, dst, conf, home, art=None):
+def page(md, dst, conf, home, art=None, css=None):
     args = [sys.executable, str(SRC / "tools" / "manual_html.py"), str(md), str(dst), "--name", conf["name"],
             "--repo", conf.get("repo", ""), "--tagline", conf.get("tagline", "")]
     for what, flag in (("mark.png", "--mark"), ("favicon.png", "--icon")):   # the site's art (site/img), if drawn
         if art and (art / what).exists():
             args += [flag, f"img/{what}"]
+    if css:                                                                  # a site theme over manual_html's CSS
+        args += ["--css", css]
     subprocess.run(args + (["--home"] if home else []), check=True, capture_output=True)
 
 
@@ -189,21 +195,39 @@ def main(app, pkg, version, out):
     app_js = (app / conf["install_app"]).read_text(encoding="utf-8") if conf.get("install_app") else "null"
     (out / "install" / "index.html").write_text(html.replace("/*LIB*/", lib).replace("/*META*/", meta)
                                                 .replace("/*APP*/", app_js), encoding="utf-8")
-    # the front page and the manual (complete pages, their images beside them)
-    landing = app / "site" / "landing.md"
-    if not landing.exists():
-        raise SystemExit(f"no {landing}: the site's front page")
-    filled = out / "_landing.md"                    # the version and the package's file name, known only now
-    filled.write_text(landing.read_text(encoding="utf-8").replace("{{VERSION}}", version).replace("{{PKG}}", name),
-                      encoding="utf-8")
-    page(filled, out / "index.html", conf, True, app / "site" / "img")
-    filled.unlink()
+    # the front page: site/landing.html, a complete page of the app's own with {{VERSION}}, {{PKG}} (and
+    # {{NAME}}, {{REPO}}, {{LICENCE}}, {{TAGLINE}}) filled in, or site/landing.md converted by manual_html.py;
+    # then the manual (complete pages, their images beside them)
+    landing_html, landing_md = app / "site" / "landing.html", app / "site" / "landing.md"
+    theme = (app / "site" / "theme.css").exists()   # one look for every page: theme.css at the site's root
+    if theme:
+        shutil.copy(app / "site" / "theme.css", out / "theme.css")
+    if (app / "site" / "site.js").exists():          # the adaptive nav the header uses
+        shutil.copy(app / "site" / "site.js", out / "site.js")
+    values = {"{{VERSION}}": version, "{{PKG}}": name, "{{NAME}}": conf["name"],
+              "{{REPO}}": conf.get("repo", ""), "{{LICENCE}}": conf.get("licence", "MPL-2.0"),
+              "{{TAGLINE}}": conf.get("tagline", "")}
+    if landing_html.exists():
+        html = landing_html.read_text(encoding="utf-8")
+        for k, v in values.items():
+            html = html.replace(k, v)
+        (out / "index.html").write_text(html, encoding="utf-8")
+    elif landing_md.exists():
+        filled = out / "_landing.md"            # the version and the package's file name, known only now
+        filled.write_text(landing_md.read_text(encoding="utf-8").replace("{{VERSION}}", version)
+                           .replace("{{PKG}}", name), encoding="utf-8")
+        page(filled, out / "index.html", conf, True, app / "site" / "img",
+             css="theme.css" if theme else None)
+        filled.unlink()
+    else:
+        raise SystemExit(f"no {landing_html} or {landing_md}: the site's front page")
     if (app / "site" / "img").is_dir():
         shutil.copytree(app / "site" / "img", out / "img")
     manual = app / "docs" / "MANUAL.md"
     if manual.exists():
         (out / "manual").mkdir()
-        page(manual, out / "manual" / "index.html", conf, False, app / "site" / "img")
+        page(manual, out / "manual" / "index.html", conf, False, app / "site" / "img",
+             css="../theme.css" if theme else None)
         if (app / "docs" / "img").is_dir():
             shutil.copytree(app / "docs" / "img", out / "manual" / "img")
     if (SRC / "web" / "store").is_dir():                                          # the Bootleg Crate store and maker pages

@@ -1,0 +1,163 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0
+     Spinal Synth's front page. tools/make_site.py copies this to index.html, filling the version,
+     package name, app name, repo URL, licence and tagline from fm1.toml and the release.
+     The look: none-more-black terminal, Departure Mono, one yellow accent; the shared tokens and
+     the site header live in site/theme.css. The art in img/ comes from art/png2site.py:
+       wordmark.png / stones.png  the splash's words and the stones, cropped apart
+       clown.png                   stack.h STACK_CLOWN, the AMP STACK page's portrait
+       favicon.png                 the candle's flame -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="text-scale" content="scale">
+<title>{{NAME}} · {{TAGLINE}}</title>
+<meta name="description" content="Spinal Synth, a metal riff machine for the M-VAVE FM-1: a big analog voice, a 64-step riff machine, the Bootleg Crate, the emulator, the installer and the manual.">
+<link rel="icon" href="img/favicon.png" type="image/png">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="theme.css">
+<style>
+.sheet { padding-block-end: clamp(1.5rem, 3vw, 2.4rem); }
+
+/* main is the measurement container: the hero and the two-column bands stack by their own room */
+main { container-type: inline-size; padding-block-start: clamp(1.4rem, 3vw, 2.6rem); }
+.hero { display: grid; grid-template-columns: 1fr; gap: clamp(1.2rem, 2.4vw, 2.8rem);
+        align-items: start; padding-block-end: clamp(1.4rem, 2.6vw, 2.4rem);
+        border-block-end: 1px solid var(--line); }
+h1 { font-size: var(--fs-h1); margin-block-end: .6em; }
+.tagline { font-size: var(--fs-tag); font-weight: 700; line-height: 1.2; margin-block: 0 .85em;
+            text-wrap: balance; }
+.lede { font-size: var(--fs-lead); line-height: 1.45; margin-block: 0 1.1em; max-inline-size: 62ch; }
+.cta { display: inline-block; border: 2px solid var(--accent); color: var(--accent);
+       text-decoration: none; padding: .42em .85em;
+       font-size: clamp(1.05rem, 0.95rem + 0.6vw, 1.5rem); font-weight: 700; letter-spacing: .03em; }
+.cta:hover, .cta:focus-visible { background: var(--accent); color: var(--on-accent);
+                                    text-decoration-color: currentColor; }
+.hero-art { margin: 0; inline-size: 100%; max-inline-size: 28rem; justify-self: start; }
+.hero-art img { display: block; inline-size: 100%; block-size: auto; aspect-ratio: 240 / 196;
+                  border: 2px solid var(--line); image-rendering: pixelated; }
+
+.two { display: grid; grid-template-columns: 1fr; gap: clamp(1.1rem, 2vw, 1.8rem)
+       clamp(1.6rem, 3vw, 3.2rem);
+       padding-block: clamp(1.4rem, 2.6vw, 2.4rem); border-block-end: 1px solid var(--line); }
+.two h2 { font-size: var(--fs-h2); margin-block-end: .5em; }
+.plus, .arrows { list-style: none; margin: 0; padding: 0; }
+.plus li, .arrows li { position: relative; padding-inline-start: 1.5em; }
+.plus li { font-size: clamp(0.95rem, 0.9rem + 0.35vw, 1.2rem); line-height: 1.38; margin-block: .35em; }
+.plus li::before { content: "+"; position: absolute; inset-inline-start: 0; inset-block-start: 0; }
+.install p { margin-block: 0 .25em; font-size: clamp(0.85rem, 0.82rem + 0.2vw, 1rem); line-height: 1.42; }
+.install .version { font-weight: 700; font-size: clamp(0.95rem, 0.9rem + 0.3vw, 1.125rem);
+                      margin-block-end: .4em; }
+.arrows { margin-block-start: 1.1em; }
+.arrows li { font-size: clamp(0.85rem, 0.82rem + 0.2vw, 1rem); line-height: 1.4; margin-block: .45em; }
+.arrows li::before { content: "→"; position: absolute; inset-inline-start: 0; inset-block-start: 0; }
+.arrows a { text-decoration: underline; text-decoration-color: var(--dim); text-underline-offset: 2px; }
+.arrows a:hover, .arrows a:focus-visible { text-decoration-color: var(--accent); }
+.arrows code { font: inherit; }
+.brand { border-block-start: 1px solid var(--line); padding-block-start: clamp(1.1rem, 2vw, 1.8rem); }
+.brand-art { display: flex; flex-direction: column; align-items: center; gap: clamp(.6rem, 1.2vw, 1rem);
+              margin-block: .5em 1.4em; }
+.brand-art img { display: block; inline-size: auto; max-inline-size: 100%; }
+.brand-art img:first-child { block-size: clamp(3rem, 5vw, 4.5rem); }
+.brand-art img:last-child { block-size: clamp(4rem, 6.4vw, 6rem); }
+.brand .source { border-block-start: 1px solid var(--line); padding-block-start: 1.1rem; }
+.brand .source + p { font-size: clamp(0.8rem, 0.78rem + 0.2vw, 0.95rem); margin-block: 0;
+                       max-inline-size: 42ch; }
+
+/* the mockup's two-column bands once the page is wide enough for two readable columns */
+@container (min-width: 54rem) {
+  .hero { grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); }
+  .hero-art { max-inline-size: none; }
+  .two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .brand { border-block-start: 0; padding-block-start: 0; border-inline-start: 1px solid var(--line);
+           padding-inline-start: clamp(1.6rem, 3vw, 3.2rem); }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="sheet">
+<header class="site-top">
+  <a class="logo" href="./">
+    <img src="img/wordmark.png" alt="Spinal Synth" width="149" height="75">
+    <img src="img/stones.png" alt="" width="179" height="101">
+  </a>
+  <nav aria-label="Site">
+    <button class="menu-button" type="button" popovertarget="site-menu" popovertargetaction="toggle" aria-controls="site-menu">Menu</button>
+    <ul id="site-menu" class="site-menu" popover="auto">
+      <li><a href="emu/">Demo</a></li>
+      <li><a href="install/">Install</a></li>
+      <li><a href="manual/">Manual</a></li>
+      <li><a href="store/">Bootleg Crate</a></li>
+      <li><a href="{{REPO}}">Source</a></li>
+    </ul>
+  </nav>
+</header>
+<main id="content" tabindex="-1">
+  <section class="hero" aria-labelledby="title">
+    <div class="hero-copy">
+      <h1 id="title">{{NAME}}</h1>
+      <p class="tagline">a metal riff machine for the FM-1:<br>turned up to 11</p>
+      <p class="lede">Spinal Synth is a metal riff machine for the M-VAVE FM-1: a big analog voice with two faces -- the RIFF and the gliding BIG BOTTOM unison -- under tube drive, a switchable filter that screams, and arena FX that put the band in a stadium.</p>
+      <p><a class="cta" href="emu/">Try it in the browser <span aria-hidden="true">→</span></a></p>
+    </div>
+    <figure class="hero-art">
+      <img src="img/clown.png" alt="The AMP STACK portrait: a clown's face in 1-bit halftone" width="240" height="196" decoding="async" fetchpriority="high">
+    </figure>
+  </section>
+
+  <section class="two" aria-labelledby="features">
+    <div>
+      <h2 id="features">Features</h2>
+      <ul class="plus">
+        <li>72 patches: 64 factory faces and 8 slots of your own</li>
+        <li>Each patch stores the whole face: 20 macros, the wave, the filter, the drum kit and the pattern</li>
+        <li>64-step grid sequencer with power chords, palm mute and pinch squeal</li>
+        <li>8 synthesized drums, 8 faces and 6 patterns that follow the lock</li>
+        <li>Key-and-mode scale lock means no note is wrong.</li>
+      </ul>
+    </div>
+    <div>
+      <h2 id="accessibility">Accessibility</h2>
+      <ul class="plus">
+        <li>Every control says its own name as you use it</li>
+        <li>Screen reader can have the whole panel spoken</li>
+        <li>A tap jumps or toggles -- nothing destructive rides a bare tap</li>
+        <li>Hold a button and turn a knob for a live effect.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="two" aria-labelledby="install">
+    <div class="install">
+      <h2 id="install">Installation &amp; download</h2>
+      <p class="version">Version {{VERSION}}</p>
+      <p>Install at your own risk<br>Installer can restore M-VAVE's own firmware.</p>
+      <ul class="arrows">
+        <li><a href="emu/">Try it in the browser</a> -- play it right here, with sound. Same code as the FM-1; no FM-1 needed to try.</li>
+        <li><a href="install/">Install</a> from Chrome or Edge with the FM-1 connected by USB.</li>
+        <li><a href="manual/">Manual</a>: screen, controls, saving and MIDI.</li>
+        <li><a href="store/">Bootleg Crate</a>: put records on your FM-1 and take them off; <a href="store/make.html">make a record</a> from a text source, a beat and a cover in the browser.</li>
+        <li><a href="firmware/{{PKG}}">Download {{PKG}}</a> -- command-line installer:<br><code>python3 tools/fm1_install.py {{PKG}}</code>.</li>
+      </ul>
+    </div>
+    <div class="brand">
+      <h2>The Spinal Synth brand</h2>
+      <p class="brand-art">
+        <img src="img/wordmark.png" alt="" width="149" height="75">
+        <img src="img/stones.png" alt="" width="179" height="101">
+      </p>
+      <h2 class="source">Source</h2>
+      <p>{{LICENCE}}: built on fm1-base and felucca-bsp from Felucca by Leo Kuroshita, Hügelton Instruments.</p>
+    </div>
+  </section>
+</main>
+<footer class="site-foot">
+  <p>M-VAVE and FM-1 are trademarks of their owners. Spinal Synth is not affiliated with M-VAVE.</p>
+</footer>
+</div>
+<script src="site.js" defer></script>
+</body>
+</html>

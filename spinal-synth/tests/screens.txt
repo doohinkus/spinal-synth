@@ -66,10 +66,9 @@ shot screen-lfo2.png
 tap ENV
 wait 1400
 shot screen-env.png
-# R8 slice 2: THE CRATE (a 96 x 96 sleeve) and GRAVEYARD. Needs build/records/01-the-riff-96.spn
-# (tools/track.py build, see docs/plan-drafts/R8-2-CRATE.md).
-data build/records/01-the-riff-96.spn 0x97020
-crate adopt 0
+# R8 slice 5: THE CRATE with the factory bootleg pack (a fresh unit's first sleeve, 1/5) and
+# GRAVEYARD after burying it (the next factory record is worn). No fixture needed: pack.h is in the
+# firmware (tracks/pack/*.txt, tracks/pack2c.py).
 tap HOME
 wait 40
 spin ALGO 7

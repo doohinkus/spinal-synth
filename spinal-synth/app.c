@@ -8,8 +8,8 @@
  * and the filter mode under held SEQ. MIDI in plays it, every note out goes to USB and
  * Bluetooth. REC punches the hand into the grid, and held a second it clears the bar first; GLO opens
  * the band's page — the colour, Bluetooth with its device list, the tempo with a tap, the kit and
- * the pattern (slice E). UI slice A: ALGO is the screen dial (nine stops; on SETTINGS the next turn
- * leaves for AMP STACK clockwise or GRAVEYARD counter-clockwise),
+ * the pattern (slice E). UI slice A: ALGO is the screen dial (nine stops, one ring either way:
+ * AMP STACK ... SETTINGS, THE RIFF, THE CRATE, GRAVEYARD, back to AMP STACK),
  * SEQ jumps to the grid's own screen — page 7, the lens grown up: the bar as sixty-four columns at
  * their notes' heights, the kit and its tombstone under it, the cursor the beat. SAVE keeps the
  * settings, OCT-/OCT+ the octave, PRESET walks the sixty-four. Turn the pot past ten and the
@@ -21,6 +21,7 @@
 #include "dsp/engine.h"
 #include "riff.h"
 #include "crate.h"
+#include "pack.h"
 #include "splash.h"
 #include "past11.h"
 #include "band.h"
@@ -64,7 +65,14 @@ typedef struct {
                                          * 0xFF = none (the Setlist patch and the record rule) */
     riff_step riff[RIFF_STEPS];          /* R5 slice D: the grid itself, the same 128 bytes the text
                                           * grammar writes (riff.h). */
+    uint8_t pack;                       /* R8 slice 5: the factory bootleg pack was already given its one
+                                          * chance (1) or this is a fresh unit / an old record (0). It
+                                          * rides the two bytes of tail padding SPN7 already had, after
+                                          * the grid (offset 154), so sizeof stays 156 and every saved
+                                          * record keeps its grid byte for byte; an old record's
+                                          * zeroed padding reads 0 */
 } settings_t;
+_Static_assert(sizeof(settings_t) == 156, "SPN7's record: slice 5's pack flag rides the tail padding, the size stands");
 static settings_t set;
 static uint8_t set_dirty;                /* changed since the last save: SAVE is lit */
 
@@ -606,6 +614,7 @@ static void patch_load(int n);           /* R6: a Setlist row worn whole (define
 static void crate_scan(void);            /* R8 slice 2: the crate's slots into the RAM index (defined below) */
 static int crate_wear(int slot, int say); /* a crate slot worn whole (defined with the Setlist, below) */
 static void crate_detach(void);          /* back to the Setlist/settings rule */
+static void crate_seed_pack(void);       /* R8 slice 5: an empty crate gets the factory bootleg pack */
 static void settings_defaults(void)
 {
     set.magic = SET_MAGIC;
@@ -631,6 +640,7 @@ static void settings_defaults(void)
     set.bpm = 155;                       /* the clock (SPN6), as it has always booted */
     set.bars = 4;                        /* R8 slice 2 (SPN7): the tune's length in bars */
     set.crate = 0xFFu;                  /* ... and no crate record worn */
+    set.pack = 0;                        /* R8 slice 5: the factory pack not yet given */
     riff_parse(RIFF_DEFAULT, set.riff, 0, 0, 0);   /* an empty record carries the boot riff, so a
                                                     * unit with nothing saved shows the boot grid */
 }
@@ -649,6 +659,11 @@ static void settings_load(void)          /* the saved settings, or the defaults 
         || set.bars < 1u || set.bars > 4u         /* SPN7: the tune's bars ... */
         || (set.crate != 0xFFu && set.crate >= APP_CRATE_SLOTS))   /* ... and the crate slot worn */
         settings_defaults();
+    /* the palm mute (FX) and the pinch (ARP) are live switches, not saved state: the record still
+     * carries their bytes, but power-on always starts with both off. A session that ended with FX
+     * lit must not leave every later note choked (and every recording muted). */
+    set.mute = 0;
+    set.pinch = 0;
     /* the grid needs no gate: bytes the sixteenths cannot make of, seq_note_of clamps anyway
      * (degrees past the scale's last fold down to it, and nothing indexes off a step raw) */
 }
@@ -660,6 +675,11 @@ void app_init(void)
     bank_load();                         /* R6 slice B: the user bank before the patch that may live in it */
     eng_init();
     crate_scan();                        /* R8 slice 2: the crate's slots, header by header, CRC-checked */
+    if (!set.pack) {                     /* R8 slice 5: the factory bootleg pack, once, into an empty crate */
+        if (!crate_live_n && !crate_buried_n)
+            crate_seed_pack();           /* slots 0..PACK_N-1 */
+        set.pack = 1;
+    }
     if (set.crate < APP_CRATE_SLOTS && crate_ent[set.crate].state == CRATE_LIVE)
         crate_wear(set.crate, 0);       /* the record worn at the last save is the instrument again */
     else {
@@ -1384,6 +1404,26 @@ static int crate_write_slot(int slot, const uint8_t *spn, uint32_t len)
     return 0;
 }
 
+/* R8 slice 5: the factory bootleg pack (pack.h, generated by tracks/pack2c.py from the text files in
+ * tracks/pack/ and the sleeves in art/records/). A fresh unit -- no settings record, and a crate with
+ * nothing in it -- gets the pack in slots 0..PACK_N-1 at boot, before anything is worn, once:
+ * set.pack records it was given (app_init), so clearing the crate later leaves it empty. Each record
+ * is copied through crate_buf first: plat_data_write reads its source from RAM (fl_write's
+ * FL_RAM_OK) and the pack is const flash beside the code. A slot the write refuses stays empty and
+ * the boot goes on (crate_scan below sees what really landed). */
+static void crate_seed_pack(void)
+{
+    int i;
+    for (i = 0; i < PACK_N && i < (int)APP_CRATE_SLOTS; i++) {
+        uint32_t len = PACK_LEN[i];
+        if (len < SPN_MIN || len > sizeof crate_buf)
+            continue;
+        memcpy(crate_buf, PACK_DATA[i], len);
+        crate_write_slot(i, crate_buf, len);
+    }
+    crate_scan();
+}
+
 /* SAVE on a worn record: the record's fixed part rewritten from live state, then the SPN7 settings
  * record beside it (so power-off returns to the same record and face) */
 static void crate_save(void)
@@ -1922,6 +1962,20 @@ static uint32_t seq_len(uint32_t i)
     return (uint32_t)(d * (i & 1u ? 1.0f - s : 1.0f + s));
 }
 
+/* the palm-mute choke: a fifth of a step at the clock's tempo, the same length the grid's m chokes
+ * to. The live FX toggle and playback both read it, so a muted note recorded from the hand plays
+ * back as long as it sounded. (The live palm gate was a fixed 90 ms while m was a fifth of a step:
+ * at 155 bpm a recorded chug lasted a fifth as long as the hand's note.) */
+static uint32_t palm_frames(void)
+{
+    return seq_span() / 5u;
+}
+static uint32_t palm_ms(void)
+{
+    uint32_t ms = (palm_frames() * 1000u) / 44100u;
+    return ms ? ms : 1u;
+}
+
 /* how long a step's note is held: its own length, plus every step tied onto it after it. The tie
  * reads forward rather than waiting to be asked, because the let-go has to be scheduled when the
  * note is struck — by the time the tied step's edge arrives, the envelope would be gone. */
@@ -2025,6 +2079,12 @@ static void seq_edge(void)
         uint32_t i;
         for (i = 0; i < 128; i++)
             if (rec_step_of[i] == (int8_t)end) {
+                if (riff[end].art & R_MUTE) {
+                    /* a chug does not tie: the palm let go at its stroke, however long the finger
+                     * stayed. A tie written here would replay as a gap then an un-muted re-strike */
+                    rec_step_of[i] = -1;
+                    continue;
+                }
                 riff[seq_pos].pit = riff[end].pit;
                 riff[seq_pos].art = R_TIE;
                 rec_step_of[i] = (int8_t)seq_pos;
@@ -2302,11 +2362,11 @@ static void input(void)
             key_release(k);
             if (rec_run)
                 rec_release(note);                 /* R5: the key is up: the tie watcher stops here */
-        } else if ((keys & bit) && set.mute && !ui.gated[k] && plat_ms() - ui.down_t[k] >= 90u) {
+        } else if ((keys & bit) && set.mute && !ui.gated[k] && plat_ms() - ui.down_t[k] >= palm_ms()) {
             ui.gated[k] = 1;                 /* chug: the stroke was the pick's, the finger can keep holding */
             key_gate(k);
             if (rec_run)
-                rec_release(note);                 /* the pick let go at 90 ms even if the finger did not: a chug does not tie */
+                rec_release(note);                 /* the pick let go at its stroke even if the finger did not: a chug does not tie */
             ui.redraw = 1;
         } else if ((keys & bit) && touch_pressure(k) != ui.prs[k]) {   /* pressure: poly aftertouch */
             ui.prs[k] = touch_pressure(k);
@@ -2530,12 +2590,14 @@ static void input(void)
         } else if (set.page == NPAGE_SET && (k >= EN_K1 && k <= EN_K4)) {
             settings_turn(e);              /* slice E: K1..K4 turn the row the cursor is on */
         } else if (k == EN_ALGO) {         /* UI slice A: the screen dial — nine stops since R8 slice 2,
-                                           * the detent is the destination. SETTINGS is a stop too, but
-                                           * ALGO never acts on its rows: clockwise leaves it for AMP
-                                           * STACK, counter-clockwise for GRAVEYARD. */
-            int p = set.page == NPAGE_SET
-                    ? (e > 0 ? 0 : NPAGE_LAST - 1)
-                    : ((int)set.page - 1 + e) % NPAGE_LAST;
+                                           * the detent is the destination, one ring either way:
+                                           * 1 AMP STACK .. 6 SETTINGS, 7 THE RIFF, 8 THE CRATE,
+                                           * 9 GRAVEYARD, wrapping back to 1. (2026-12-28 made
+                                           * SETTINGS exit clockwise to 1 and counter-clockwise to 9,
+                                           * which split the dial in two loops and hid pages 7-9 from
+                                           * a forward scroll — fixed 2026-12-30 on the hand's
+                                           * report.) ALGO never acts on SETTINGS's rows: K1-K4 do. */
+            int p = ((int)set.page - 1 + e) % NPAGE_LAST;
             if (p < 0)
                 p += NPAGE_LAST;
             set.page = (uint8_t)(p + 1);
@@ -2808,9 +2870,16 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         plat_store_save(OBJ_SETTINGS, buf, sizeof buf);
         return 1;
     }
+    if (!strcmp(cmd, "oldpack")) {                   /* an SPN7 settings record from before R8 slice 5:
+                                                      * the pack flag (the tail padding byte) is 0 */
+        settings_t tmp = set;
+        tmp.pack = 0;
+        plat_store_save(OBJ_SETTINGS, &tmp, sizeof tmp);
+        return 1;
+    }
     if (!strcmp(cmd, "crate")) {                    /* R8 slice 2: the crate driven by the script.
                                                       * Sub-commands: adopt N, put NAME, load N, bury N,
-                                                      * clear, scan, bad N (the whole line in
+                                                      * clear, wipe, scan, bad N (the whole line in
                                                       * host_arg, see the header comment) */
         const char *t = host_arg();
         int n;
@@ -2839,6 +2908,14 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             crate_bury(n);
         } else if (!strncmp(t, "clear", 5)) {
             crate_clear_grave();
+        } else if (!strncmp(t, "wipe", 4)) {   /* erase every slot (live or buried) in place, no settings store */
+            int i;
+            for (i = 0; i < (int)APP_CRATE_SLOTS; i++)
+                if (crate_ent[i].state != CRATE_EMPTY) {
+                    plat_data_erase(crate_off(i));
+                    plat_data_erase(crate_off(i) + 0x1000u);
+                }
+            crate_scan();
         } else if (!strncmp(t, "scan", 4)) {
             crate_scan();
         } else if (!strncmp(t, "bad", 3)) {          /* clear a bit in a payload: the header holds, the CRC does not */

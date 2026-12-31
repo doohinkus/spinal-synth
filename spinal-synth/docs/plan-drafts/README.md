@@ -21,7 +21,8 @@ Decisions graduate into `PLAN.md` (repo root) — this folder is working paper: 
   `0x97000`), `crate.h`, SPN7 settings record, `bars` in the sequencer, THE CRATE (page 8) and
   GRAVEYARD (page 9), host tests; followed the same day by slice 3 (the USB-MIDI SysEx exchange in
   `app_sysex`, `tools/crate.py`, `tests/crate_tool_test.py`), installed on the unit. Its spec lives
-  in `docs/RECORDS.md`; slice 4 (the store and maker pages) landed 2026-12-28; slice 5 remains.
+  in `docs/RECORDS.md`; slice 4 (the store and maker pages) landed 2026-12-28; slice 5 (the factory
+  bootleg pack, `pack.h`) landed 2026-12-30.
 - The UI flow pass (control grammar) had no paper of its own — it ran from the machine-wide plan
   (`~/.opencode/plan/spinal-ui-flow.md`, retired once folded): slices A (page model, the screen
   dial, THE RIFF page seven), B (the held-button combos, PRESET's Setlist walk) and C (the

@@ -1,0 +1,178 @@
+# R8 slice 5: the factory bootleg pack in the host simulator, on a fresh unit (a new process: an
+# erased flash and no settings record). The firmware writes the five records of pack.h into slots
+# 0..4 at boot. Run by spinal-synth/tests/pack_check.py (which also checks pack.h against the text
+# and cover sources), or directly:
+#   spinal-synth/build/host/spinal-synth_host spinal-synth/tests/pack.txt spinal-synth/build/host
+listen
+wait 400
+expect crate_live 5
+expect crate_buried 0
+expect crate_cur -1
+tap HOME
+wait 40
+spin ALGO 7                  # page 8: entering THE CRATE wears the first live record
+wait 60
+expect page 8
+said PAGE THE CRATE
+expect crate_cur 0
+expect crate_len 4428        # 240 x 140 sleeve
+expect crate_cw 240
+expect crate_ch 140
+expect wave 0
+expect fmode 0
+expect kit 0
+expect seqpat 2
+expect lock 1
+expect tonic 4
+expect mode 0
+expect octave 0
+expect tempo 155
+expect swing 0
+expect gate 6
+expect bars 4
+expect seqsteps 64
+expect lfamt0 4
+expect lfamt1 0
+expect lfamt2 0
+expect lfsel 0
+expect mac0 9
+expect mac1 2
+expect mac2 3
+expect mac3 9
+expect mac4 2
+expect mac5 3
+expect mac6 3
+expect mac7 3
+expect mac8 1
+expect mac9 4
+expect mac10 0
+expect mac11 0
+expect mac12 0
+expect mac13 3
+expect mac14 9
+expect mac15 1
+expect mac16 5
+expect mac17 3
+expect mac18 2
+expect mac19 2
+riff_now
+riff_eq 1 . 1m 1m 1 . 1m 1m 1 . 1m 1m 1 3^ 5r2 5r2 1 . 1m 1m 1 . 1m 1m 1+ . 1m+ 1m 6> . 6m> . 4 . 4m 4m 4 . 4m 4m 4 . 4m 4m 5r3 5r3 5r2 5 1 1 1 1 C4 . C4m C4m 1+ 1+ 7r4m^>+ . 5 5 . 1
+expect riff_match 1
+expect riff_bad -1
+# the needle: PLAY runs the factory record's tune
+tap PLAY
+wait 800
+expect seq 1
+expect seqhits >0
+expect seqbeats >0
+tap PLAY
+wait 40
+expect seq 0
+# PRESET walks the pack in slot order and wraps
+spin PRESET 1
+wait 60
+said RECORD BIG BOTTOM
+expect crate_cur 1
+expect crate_len 4428
+expect wave 1
+expect kit 4
+expect seqpat 4
+expect tempo 132
+expect octave -1
+expect lfamt0 0
+expect lfamt1 3
+expect lfamt2 0
+expect lfsel 1
+spin PRESET 1
+wait 60
+said RECORD GOES TO 11
+expect crate_cur 2
+expect wave 0
+expect kit 2
+expect seqpat 3
+expect tempo 176
+expect mac0 11
+expect mac19 9
+spin PRESET 1
+wait 60
+said RECORD STONEHENGE
+expect crate_cur 3
+expect wave 0
+expect kit 4
+expect seqpat 4
+expect tempo 128
+expect mode 1
+expect gate 8
+expect mac19 11
+spin PRESET 1
+wait 60
+said RECORD SHREDDER
+expect crate_cur 4
+expect wave 2
+expect kit 0
+expect seqpat 1
+expect tempo 168
+expect mode 3
+spin PRESET 1
+wait 60
+said RECORD THE RIFF
+expect crate_cur 0
+# a factory record is an ordinary record: an edit, SAVE and a reboot keep the cover and the name
+# (K2 on THE CRATE is page 5's CHORUS, mac17)
+spin K2 1
+wait 40
+expect mac17 4
+expect dirty 1
+tap SAVE
+wait 60
+said SAVED THE RIFF
+expect dirty 0
+reboot
+wait 600
+expect crate_live 5
+expect crate_cur 0
+expect crate_len 4428
+expect crate_cw 240
+expect crate_ch 140
+expect mac17 4
+# the pack is given once: burying every record and clearing the graveyard leaves the crate empty,
+# and a later boot does not put the pack back (set.pack says it was given)
+crate bury 0
+crate bury 1
+crate bury 2
+crate bury 3
+crate bury 4
+expect crate_live 0
+expect crate_buried 5
+expect crate_cur -1
+crate clear
+expect crate_live 0
+expect crate_buried 0
+expect crate_cur -1
+reboot
+wait 600
+expect crate_live 0
+expect crate_buried 0
+expect crate_cur -1
+# an upgraded unit: a saved SPN7 record from before slice 5 (pack flag 0 in the tail padding) with
+# an empty crate gets the factory pack on its first boot (HOME first: a saved page 8 would wear the
+# first record as soon as the boot's frame runs)
+tap HOME
+wait 40
+oldpack
+reboot
+wait 600
+expect crate_live 5
+expect crate_buried 0
+expect crate_cur -1
+# ... and one whose crate already holds records keeps them and gets no pack on top
+crate bury 0
+crate bury 1
+expect crate_live 3
+expect crate_buried 2
+oldpack
+reboot
+wait 600
+expect crate_live 3
+expect crate_buried 2
+expect crate_cur 2

@@ -124,13 +124,14 @@ MARK, ICON = "", ""                                   # --mark, --icon: the site
 def site_header():
     """the site's header: home, then the pages; links relative to the page (the root, or manual/)"""
     up = "" if HOME else "../"
-    links = [(up + "emu/", "Emulator", False), (up + "install/", "Install", False), (up + "manual/", "Manual", not HOME)]
+    links = [(up + "emu/", "Demo", False), (up + "install/", "Install", False),
+             (up + "manual/", "Manual", not HOME), (up + "store/", "Bootleg Crate", False)]
     if REPO:
         links.append((REPO, "Source", False))
     current = ' aria-current="page"'
     nav = "".join(f'<a href="{h}"{current if here else ""}>{t}</a>' for h, t, here in links)
     home = f'<a class="home" href="{up or "./"}"{current if HOME else ""}>{html.escape(NAME)}</a>'
-    return f'<header class="site">{home}<nav>{nav}</nav></header>'
+    return f'<header class="site">{home}<nav aria-label="Site">{nav}</nav></header>'
 
 
 
@@ -206,8 +207,7 @@ def convert(md):
                 if HOME and MARK:
                     out.append(f'<img class="mark" src="{html.escape(MARK, quote=True)}" alt="" '
                                'width="240" height="240">')
-                up = "" if HOME else "../"              # at the root, the home link is the root itself
-                out.append(f'<a class="home" href="{up or "./"}">{NAME}</a>\n<h1>{inline(t)}</h1>')
+                out.append(site_header() + f'\n<h1>{inline(t)}</h1>')   # the manual: same site header as the root
         elif ln.startswith("## "):
             t = ln[3:].strip()
             where = plain(t)
@@ -281,6 +281,7 @@ def main():
     ap.add_argument("--tagline", default="")
     ap.add_argument("--mark", default="")                 # the site's logo, root-relative (site/img/logo.png)
     ap.add_argument("--icon", default="")                 # the site's favicon, root-relative (site/img/favicon.png)
+    ap.add_argument("--css", default="")                  # a site theme stylesheet, linked after the built-in CSS
     ap.add_argument("--home", action="store_true")
     ap.add_argument("--fragment", action="store_true")
     a = ap.parse_args()
@@ -298,10 +299,11 @@ def main():
         title, what = (f"Manual · {NAME}", "The manual") if not h1 or h1.group(1) == NAME else (f"{NAME}: {h1.group(1)}", h1.group(1))
     body = convert(md)
     icon = f'<link rel="icon" href="{html.escape(ICON, quote=True)}" type="image/png">\n' if ICON else ""
+    theme = f'<link rel="stylesheet" href="{html.escape(a.css, quote=True)}">\n' if a.css else ""
     page = (f"<title>{html.escape(title)}</title>\n"
             f'<meta name="description" content="{html.escape(what)} for {html.escape(NAME)}, a firmware for the M-VAVE FM-1.">\n'
             f"{icon}"
-            f"<style>{CSS}</style>\n<main id=\"content\" tabindex=\"-1\">\n{body}\n</main>\n")
+            f"<style>{CSS}</style>\n{theme}<main id=\"content\" tabindex=\"-1\">\n{body}\n</main>\n")
     if not fragment:
         head, _, rest = page.partition('<main id="content" tabindex="-1">')
         site = ""                                     # the site's header before <main>, a way past it first
@@ -309,8 +311,10 @@ def main():
         if m:
             site, rest = m.group(1) + "\n", rest[m.end():]
         page = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
-                '<meta name="viewport" content="width=device-width, initial-scale=1">\n' + head +
-                '</head>\n<body>\n<a class="skip" href="#content">Skip to content</a>\n<div class="page">\n' + site +
+                '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+                '<meta name="color-scheme" content="dark">\n' + head +
+                '</head>\n<body class="' + ("home" if HOME else "manual") + '">\n'
+                '<a class="skip" href="#content">Skip to content</a>\n<div class="page">\n' + site +
                 '<main id="content" tabindex="-1">' + rest.rstrip() + "\n</div>\n</body>\n</html>\n")
     dst.write_text(page)
     print(f"{dst}: {len(page)} bytes")

@@ -33,8 +33,8 @@ Read **PLAN.md** (repo root) at the start of any session working on this project
   export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
   export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
   export PATH="$HOME/emsdk:$HOME/emsdk/upstream/emscripten:$PATH"
-  # R8 slice 2's .spn fixtures for basic.txt and screens.txt (tools/track.py resolves a relative --cover
-  # against the text file's directory, so pass an absolute cover path)
+  # R8 slice 2's .spn fixtures for basic.txt (tools/track.py resolves a relative --cover against the
+  # text file's directory, so pass an absolute cover path); screens.txt since slice 5 needs none
   ROOT=$(pwd)
   python3 - <<PY
 from PIL import Image
@@ -53,12 +53,19 @@ PY
   cc -O2 -Wall -Wextra -Wno-unused-function -I spinal-synth -o /tmp/crate_test spinal-synth/tests/crate_test.c && /tmp/crate_test
   python3 spinal-synth/tests/crate_flash_check.py spinal-synth/build/host/crate.bin
   python3 spinal-synth/tests/crate_tool_test.py
+  python3 spinal-synth/tests/pack_check.py
   python3 spinal-synth/tests/lfo_shapes_check.py
+  # R8 slice 5: the factory pack's sources -> sleeves -> pack.h (both scripts are deterministic; rerun
+  # after changing tracks/pack/*.txt, art/records/, or the art headers they are cut from)
+  python3 spinal-synth/art/make_covers.py
+  python3 spinal-synth/tracks/pack2c.py
   ```
 
   (`riff_test` is R5's grid grammar on its own and `crate_test` R8 slice 2's `.spn` parser and slot
   header, no platform; the same behaviour also runs in the simulator, and `crate_flash_check.py` checks
-  the crate records the simulator dumped with `tools/track.py`.)
+  the crate records the simulator dumped with `tools/track.py`. `pack_check.py` checks the factory pack
+  end to end: sleeves vs `art/make_covers.py`, `pack.h` vs `tracks/pack2c.py`, each packed record vs
+  `tools/track.py`'s build of its text, and `tests/pack.txt` in a fresh host simulator.)
 
 - Every milestone ends verified in the host simulator before hardware; keep `tests/basic.txt`, `tests/screens.txt` and `words.tsv` current with each feature.
 

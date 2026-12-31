@@ -3,6 +3,169 @@
 Custom firmware for the M-VAVE FM-1: a heavy-metal / synth-metal riff machine that goes to 11.
 Phase 0 is done (clean fm1-base fork, template renamed and building). Everything below is app-level work in `spinal-synth/`.
 
+## Site: one look for every page, on Modern Web Guidance (2026-12-31)
+
+- The GitHub Pages site now follows the hand's mockup on **every** page: none-more-black,
+  Departure Mono (`web/fonts`, SIL OFL), white ink, one yellow accent. The shared theme is
+  `spinal-synth/site/theme.css` (tokens, base, `.site-top` header, `.site-foot` footer, the manual's
+  overrides) and the shared adaptive-nav script is `spinal-synth/site/site.js`; `tools/make_site.py`
+  copies both to the site root. Front page, manual, store, record maker, installer, companion and
+  emulator all read the theme.
+- **First version was hand-rolled and rejected by the hand** ("it is not responsive, are you using
+  the google skills?"). The Modern Web Guidance skill had not been run when it was built; it was run
+  then (`responsive-design`, `css-layout`, `navbar`, `respect-os-text-scale`, `fluid-scaling`,
+  `size-aware-styling`, `improve-text-layout-and-legibility`) and the theme was rewritten to it:
+  - **Fluid rem typography**: `--fs-small/body/lead/h2/tag/h1` are `clamp(min-rem, rem-base + vw,
+    max-rem)` scales whose max is at most 2.5x the min (WCAG 1.4.4 at 200% zoom), relative to the
+    root font size; `<meta name="text-scale" content="scale">` opts into OS text scaling; no
+    `html { font-size }` override.
+  - **Intrinsic layout**: the hero and the two-column bands stack/column by their own container
+    (`main { container-type: inline-size }`, `@container (min-width: 54rem)`) instead of one
+    `@media (max-width: 840px)` switch; the hero portrait fills the column when stacked (no 340 px
+    cap), `aspect-ratio: 240 / 196` reserves its space, `image-rendering: pixelated` only on the
+    upscaled clown (the downscaled logo stays smooth).
+  - **Adaptive navbar** (navbar guide): one `<nav>`/list per page; inline when the row fits, a native
+    `popover="auto"` "Menu" button when it does not, decided by measuring the row (`site.js`,
+    `ResizeObserver`, no hard-coded breakpoint, no `<details>`); without the script the popover still
+    works; `aria-current="page"` on the active link.
+  - **Text and media**: `text-wrap: balance` on `h1`/`h2`/tagline, `text-wrap: pretty` on `p`/`li`;
+    logical properties throughout (`padding-inline`, `border-block-end`, `margin-block`,
+    `inline-size`); `color-scheme: dark` meta; `width`/`height` + `decoding`/`fetchpriority` on the
+    hero image; `prefers-reduced-motion`, focus-visible and skip links kept.
+- Pages touched: `site/landing.html` (rewritten), `site/theme.css` + `site/site.js` (new; `site/landing.md`
+  is gone), `tools/make_site.py` (prefers `site/landing.html`, copies theme files, passes `--css` to
+  the manual), `tools/manual_html.py` (`--css` option, the manual gets the site nav header and
+  `body class="manual"`), `web/store/style.css` + both store pages (dark theme, shared header),
+  `web/installer.html` (fork-local theme block + shared header), `web/companion/index.html`
+  (fork-local theme block + shared header), `web/emu/index.html` (shared header, yellow page accent;
+  the panel's lit controls keep the instrument's red).
+- Art: `art/png2site.py` writes `wordmark.png` (the splash words alone, 149×75), `stones.png` (the
+  stones alone, 179×101) and `clown.png` (`stack.h` `STACK_CLOWN`, 240×196) beside `mark.png` and
+  `favicon.png`; `site/img/` is copied to the site's `img/`.
+- Tests: `spinal-synth/tests/store_test.mjs` now checks the built `index.html` is the filled-in
+  template (version, package link, nav links, art, no leftover placeholders), that `theme.css`,
+  `site.js` and the art are in the site, that the manual links `../theme.css` with the manual body
+  class, and that every page links the theme — **136 checks, 0 failures** (was 130).
+- Rendered with Playwright (fresh contexts, so no stale CSS) at 320, 390, 768, 1024 and 1400 px on all
+  seven pages: no page has horizontal overflow (`scrollWidth == innerWidth`; the manual's tables
+  scroll inside their own box and the emulator's panel scrolls inside its own box as designed), the
+  adaptive nav collapses to the Menu popover below ~800 px and opens there, and there are no console
+  errors beyond the base emulator's known optional `reader/words.js` and `/favicon.ico` 404s.
+
+## Recorder: the palm mute and the live switches (2026-12-30)
+
+- The hand reported that notes played on the keys and then recorded to the grid did not sound the
+  same when the grid played them back ("they muted or something"). Three causes:
+  - **The palm mute was choking playback much harder than the hand.** The live `FX` palm gate was
+    a fixed 90 ms, while the grid's `m` chokes to a fifth of a step (`len / 5`): 19 ms at 155 bpm.
+    A note played live with `FX` lit lasted 90 ms, its recorded `m` step 19 ms. Now both read one
+    choke: `palm_frames()` / `palm_ms()` in `app.c` = a fifth of a step at the clock's tempo (19 ms
+    at 155 bpm, 37 ms at 80 bpm), which is the length `m` always had.
+  - **A palm-muted step could still write a tie.** When the step edge fell inside the palm choke
+    while the key was still held, the tie watcher wrote `R_TIE` after an `R_MUTE` step. On playback
+    the muted step hushed at `len / 5`, then the tie step re-struck at the next step as a fresh,
+    un-muted note with no power-chord fifth. Fixed in `seq_edge`: a step carrying `R_MUTE` never
+    writes a tie ("a chug does not tie", enforced at the edge, not only when the palm branch calls
+    `rec_release()`).
+  - **`FX` (palm mute) and `ARP` (pinch) survived power cycles.** They lived in the settings record
+    and the unit whose symptoms were reported had `mute = 1` saved, so every later recording was
+    muted (`rec_strike` writes `R_MUTE` when `set.mute` is on). `settings_load()` now clears both:
+    they are live switches, the record keeps their bytes, and power-on starts with both off. (The
+    manual's Saving list never named them as saved.)
+- Tests (`spinal-synth/tests/basic.txt`): boot starts with `mute 0` / `pinch 0`; at 80 bpm the live
+  palm choke has let go within 80 ms; a muted MIDI note struck ~20 ms before a step edge records
+  `m` on step 0 (451) and leaves step 1 empty; a saved `mute 1` / `pinch 1` does not survive a
+  reboot. Against the old code the three fail (`note 84`, `riff_step1 707`, `mute 1`, `pinch 1`).
+  **basic.txt 796 ok lines, 0 FAIL** (was 787).
+- Docs: `docs/UI.md` (FX / ARP rows, settings record), `docs/MANUAL.md` (Saving).
+- Verified: host `basic.txt` 796 ok lines, exit 0; `companion.txt` exit 0; `pack_check.py` 24
+  checks; `crate_tool_test.py` pass; `store_test.mjs` 136 checks after the site changes (130 then);
+  `lfo_shapes_check.py` 6170 checks; `track_test.py` 240 checks; `riff_test` 66 checks;
+  `crate_test` 99 checks; `crate_flash_check.py` on `crate.bin` and `crate-same.bin`. Device build
+  `9C82E41E`: image **340208 B** (+160), `.ram_text` 16552 B, `.data+.bss` 81540 B, pool 294840 B,
+  package 616816 B; web **184667 B** wasm. Installed on the FM-1 with the user's word (build
+  `9C82E41E`, 2026-12-31).
+- In the host simulator (FX on, patch 34, 155 bpm, pinch off): live palm note and recorded
+  playback both last one palm choke and peak within 0.3 dB (live −16.6, playback −16.9 dBFS),
+  where before the live note held 90 ms and its recorded playback was a 19 ms blip, a gap and an
+  un-muted root-only re-strike at the next step.
+
+## ALGO dial: one ring of nine again (2026-12-30)
+
+- The hand reported that scrolling forward from HOME past GLO (SETTINGS) wrapped straight back to
+  HOME, so THE RIFF, THE CRATE and GRAVEYARD never appeared on a forward scroll; THE CRATE could
+  only be reached by scrolling backward from GLO. Cause: `input()`'s `EN_ALGO` branch special-cased
+  `NPAGE_SET` to `e > 0 ? 0 : NPAGE_LAST - 1` (the 2026-12-28 "ALGO leaves SETTINGS" change),
+  splitting the dial into two loops: forward `1→2→3→4→5→6→1` and backward
+  `1→9→8→7→6→9→8→7→6`.
+- Fixed: the dial is one ring in both directions again, `p = ((int)set.page - 1 + e) % NPAGE_LAST`
+  (with the negative wrap): forward `1→2→…→6→7→8→9→1`, backward `1→9→8→…→6→5→…→1`. ALGO still
+  never acts on SETTINGS's rows (K1–K4 do); the 2026-12-28 decision that clockwise leaves SETTINGS
+  for AMP STACK and counter-clockwise for GRAVEYARD is superseded.
+- Tests: `tests/basic.txt` now walks a full forward lap from page 7 through 8, 9, 1..7 and a full
+  backward lap from 1 through 9, 8, 7, 6..1, and SETTINGS's neighbours from GLO and during a scan
+  (now page 7). **787 ok lines, 0 FAIL** (was 777).
+- Docs: `docs/UI.md`, `docs/MANUAL.md`, `docs/RECORDS.md`; `app.c`'s header and `input()` comments.
+- Verified: host `basic.txt` 787 ok lines, exit 0; `companion.txt` exit 0; `pack_check.py` 24
+  checks; `crate_tool_test.py` pass; `store_test.mjs` 130 checks; `lfo_shapes_check.py` 6170
+  checks; `track_test.py` 240 checks; `riff_test` 66 checks; `crate_test` 99 checks;
+  `crate_flash_check.py` on `crate.bin` and `crate-same.bin`; `screens.txt` 15 shots unchanged.
+  Device build `82E21590`: image **340048 B** (−16), `.ram_text` 16552 B, `.data+.bss` 81540 B,
+  pool 294840 B, package 616816 B; web **184572 B** wasm. Installed on the FM-1 with the user's
+  word (build `82E21590`, 2026-12-31; later superseded by `9C82E41E`).
+
+## R8 slice 5: the factory bootleg pack (2026-12-30)
+
+- A fresh FM-1's crate is no longer empty: the firmware compiles the first bootleg pack in — five
+  complete `.spn` records with 240 × 140 1-bit sleeves — and writes them into slots 0..4 on the first
+  boot.
+- **Folds into R6's factory Setlist** (the 64 patches stay; the records start from five of their
+  faces): slot 0 `THE RIFF` (SETLIST[0], 155 bpm, E PENTA, GALLOP/ANALOG, RIFF), 1 `BIG BOTTOM`
+  (SETLIST[1], octave −1, 132 bpm, BOOM/666.8, BOTTOM), 2 `GOES TO 11` (SETLIST[2], 176 bpm,
+  D-BEAT/BLAST, RIFF), 3 `STONEHENGE` (SETLIST[4], E NAT MINOR, 128 bpm, BOOM/666.8, RIFF), 4
+  `SHREDDER` (SETLIST[18], E HARM MIN, 168 bpm, PUNK/ANALOG, LEAD). All five are 4428-byte sleeve
+  records with 4-bar tunes; the table is in `spinal-synth/docs/RECORDS.md`.
+- Sources: `spinal-synth/tracks/pack/NN-name.txt` (text + `COVER` line) and
+  `spinal-synth/art/records/NN-name.png`. `spinal-synth/art/make_covers.py` cuts the sleeves from the
+  app's own art (`band.h` `BAND_FACE`/`BAND_SKULL`, `stack.h` `STACK_SKULL`, `past11.h`
+  `PAST_BITS[2]`, `art/splash-stone.png`); `spinal-synth/tracks/pack2c.py` builds each text with
+  `tools/track.py` and writes `spinal-synth/pack.h` (`PACK_N` 5, `PACK_0`..`PACK_4`, `PACK_DATA[]`,
+  `PACK_LEN[]`; 22140 B of const flash data).
+- Seeding: `app_init` → `crate_seed_pack()` when `set.pack` is 0 and the crate holds no live and no
+  buried record; each record is copied through `crate_buf` (the flash program's source must be RAM)
+  and written with `crate_write_slot`, then `crate_scan()`. `set.pack` is set to 1: the pack is given
+  once, so burying every record and clearing the graveyard leaves the crate empty across boots. The
+  flag rides the two tail padding bytes SPN7 already had after the grid (offset 154):
+  `sizeof(settings_t)` stays 156, the magic stays SPN7, saved grids keep every byte, and no reset is
+  paid; an old record's zeroed padding reads 0, so an upgraded unit with an empty crate gets the pack
+  on its first boot.
+- Tests: new `spinal-synth/tests/pack_check.py` — sleeves vs `art/make_covers.py`; `pack.h` vs
+  `tracks/pack2c.py`; each packed record vs `tools/track.py`'s build of its text; `tests/pack.txt` in
+  a fresh host simulator (boot writes 5, THE CRATE wears record 0, PLAY, PRESET walks 1..4 and wraps,
+  SAVE + reboot keep the sleeve, bury all + clear + reboot does not re-seed) — **24 checks, 0
+  failures**. `tests/basic.txt` checks the fresh pack (`crate_live 5`) at the top, wipes it (new
+  host-only `crate wipe`) for the R1–R6 sections, and wipes again after the `oldrec` reset seeded it:
+  **777 ok lines, 0 FAIL**. The pack's own script also proves the upgrade path with the host-only
+  `oldpack` command (a stored SPN7 record whose padding reads `pack = 0`): an empty crate gets the
+  pack on its first boot, a crate with records gets none on top. `tests/crate_tool_test.py` checks
+  the pack over SysEx (INFO live 5, slots 0..4 byte for byte, CLI put lands in slot 5): pass.
+  `tests/store_test.mjs`: **130 checks, 0 failures**.
+- Docs and shots: `docs/RECORDS.md` (the pack table and mechanism), `docs/MANUAL.md` (the factory
+  records and the re-shot screens), `docs/UI.md`, `README.md`, `spinal-synth/README.md`,
+  `site/landing.html` (later replaced, see the site section above), `AGENTS.md`,
+  `spinal-synth/docs/plan-drafts/README.md`,
+  `.github/workflows/release.yml` (runs `pack_check.py`);
+  `spinal-synth/docs/img/screen-crate.png` and `screen-graveyard.png` re-shot from
+  `tests/screens.txt` (15 shots; only those two changed).
+- Verified: host `basic.txt` 777 ok lines, exit 0; `companion.txt` exit 0; `riff_test` 66 checks;
+  `crate_test` 99 checks; `crate_flash_check.py` on `crate.bin` and `crate-same.bin`;
+  `crate_tool_test.py` pass; `store_test.mjs` 130 checks; `pack_check.py` 24 checks;
+  `lfo_shapes_check.py` 6170 checks; `tests/track_test.py` 240 checks. Device build `328551F9`:
+  image **340064 B** (+22352), `.ram_text` 16552 B, `.data+.bss` 81540 B, pool 294840 B, package
+  616816 B; web **184595 B** wasm. Flashed later as `328551F9`; superseded by `82E21590` and
+  `9C82E41E`. The five records were put on the unit's crate with `tools/crate.py put` on 2026-12-31
+  (slots 0..4, read back 5 live, 0 buried).
+
 ## Release 1.2 and GitHub Releases (2026-12-30)
 
 - Release 1.2 is the first release published on GitHub. `.github/workflows/release.yml` was fixed
@@ -153,6 +316,9 @@ Phase 0 is done (clean fm1-base fork, template renamed and building). Everything
 
 ## ALGO leaves SETTINGS (2026-12-28)
 
+- **Superseded 2026-12-30** (see "ALGO dial: one ring of nine again" at the top of this file): the
+  clockwise→AMP STACK / counter-clockwise→GRAVEYARD exit split the dial in two loops; the dial is
+  one ring of nine again. What stands: ALGO never acts on SETTINGS's rows.
 - SETTINGS (page 6, opened by GLO) is a normal ALGO dial stop, but ALGO no longer acts on its rows:
   clockwise leaves for AMP STACK (page 1), counter-clockwise for GRAVEYARD (page 9). It still lands
   on SETTINGS from page 5 (+1) or page 7 (−1).
@@ -594,7 +760,7 @@ EDIT-held FX page is a placeholder for R4's RIFF & FX page; FX tap tempo at 140 
 - Later inside R7: a pixel favicon (the flame), the thrash logo as the page's header mark (drafts kept: `art/splash-type.*`, `art/splash-base.*`), and the site landing page in the same language.
 - **Landed 2026-12-22: the mark and the favicon.** The boot splash is the site's mark: `art/png2site.py` composites `art/splash-stone.png` onto the instrument's black as `site/img/mark.png` (240 x 240), the words **SPINAL / SYNTH** over the stones in **Heorot Expanded** (Iconian Fonts; the set layer is kept as `art/splash-text.png` and the font is not shipped — it is not ours to redistribute, so `--font` sets it again from a local copy), and centres the candle's flame on a 32 x 32 blackout as `site/img/favicon.png`. (A 1-bit reduction of the thrash reference was tried first and set aside by the hand: it is not the splash. It stays in git's history.) `tools/manual_html.py` gained `--mark` (a hero over the home page's title, intrinsic 240 x 240 so nothing shifts) and `--icon`; `tools/make_site.py` passes them from `site/img/` when the files exist, so the manual page gets the favicon at `../img/` too, and the home link at the root is `./` rather than `../`. Checked in the browser at 900 and 390 px wide (Playwright): the stones read, the tab icon serves, the mobile width scales to 55vw.
 
-### R8 — The Bootleg Crate (records) — in progress (slices 1–4 landed: 2026-12-23, 2026-12-27, 2026-12-28)
+### R8 — The Bootleg Crate (records) — done (slices 1–5 landed: 2026-12-23, 2026-12-27, 2026-12-28, 2026-12-30)
 - A record is a playable pattern: a tune (64 steps), the band (macro positions, wave/filter/kit/drums, scale lock, tempo/swing/gate/bars, LFO amounts) and a 1-bit cover, in one small file. Crate in flash, **PLAY puts the needle down**, a tombstone per buried slot, store/maker web pages over Web MIDI, `tools/track.py` / `tools/crate.py`.
 - **Clean-room rule:** fm1-lofm (the inspiration) is GPL-3.0-only — concepts and their README only, never their code; our format is our own (`.spn`). LICENSING.md discipline.
 - **Slice 1 landed 2026-12-23 (host-side Python only, no firmware): the `.spn` format, `tools/track.py` and the round-trip tests.** `SPN8`, version 1, little-endian packed: 4-byte magic, u16 version, u16 reserved 0, 16-byte NUL-padded name (≤15), 32-byte tagline (≤31), `mp[5][4]` (20 B, 0..11), wave/fmode/kit/pat, locked/tonic/mode, i8 octave, bpm/swing/gate/bars, `lfo_amt[3]` + `lfo_sel`, the 64 `riff_step` grid (128 B, riff.h's exact bytes including `+`), `cover_w`/`cover_h` u16, MSB-first 1-bit cover (1 = ink), trailing zlib CRC-32 (u32 LE). Fixed part 224 B + CRC = 228 B; 96×96 cover → 1380 B (`4 KB filler`), 240×140 → 4428 B (`8 KB sleeve`); max 240×240 → 7428 B, ceiling 8192 B. Text source is canonical (page-numbered `PAGE1`..`PAGE5` lines, `LOCK ON|OFF KEY MODE`, `LFO f,p,a`, `LFO SEL`, `STEPS` in riff.h grammar, `COVER` build-only) with firmware defaults for everything but `NAME`/`STEPS`. `tools/track.py` exposes `parse_text`, `format_text`, `build_record`, `pack`, `unpack`, `check`, `crc32`, `load_cover`, `parse_step_token`, `step_token`, `parse_steps`, `format_steps`, `TrackError`; CLI `build TEXT [-o OUT] [--cover IMG]` (default `build/records/<stem>.spn`), `unpack FILE [-o TEXT]`, `check FILE`. Four defaults blessed by the hand 2026-12-23: magic `SPN8`/v1/CRC last; band inline and self-contained; page-numbered macro lines; covers allow both 96×96 and 240×140. Verification: `python3 tests/track_test.py` → **`track: 240 checks, 0 failures`** (riff.h grammar parity tables, text → .spn → text identity with and without a cover, golden bytes with CRC `C3D26A88`, every bad file/field/text rejection, MSB-first cover packing, CLI build/unpack/check + corruption); `riff_test`: **66 checks, 0 failures**; `python3 tools/track.py build spinal-synth/tracks/01-the-riff.txt -o build/records/01-the-riff.spn` → `built build/records/01-the-riff.spn: 228 B, cover none, 4 KB filler` (sha256 `cb97d92f…f25b86a`), `check` → `ok build/records/01-the-riff.spn: 'THE RIFF', 228 B, cover none, 4 KB filler`. Sample record: `spinal-synth/tracks/01-the-riff.txt`. Next: slice 2 (firmware crate partition, loader, record select + needle-down UI, graveyard).
@@ -610,7 +776,8 @@ EDIT-held FX page is a placeholder for R4's RIFF & FX page; FX tap tempo at 140 
   `node spinal-synth/tests/store_test.mjs` — **129 checks, 0 failures** (spn.js byte-for-byte against
   track.py for text, cover, unpack and errors; crate.js encode/decode against crate.py; the JS Client
   against `spinal-synth_host --serve`; beat seeding; the make_site copy). Docs: `docs/RECORDS.md`,
-  `docs/MANUAL.md`, `site/landing.md`, `README.md`. Slice 5 (the factory bootleg pack) remains.
+  `docs/MANUAL.md`, `site/landing.md`, `README.md`. Slice 5 (the factory bootleg pack) landed
+  2026-12-30 — see the section at the top of this file.
 - Full spec: `spinal-synth/docs/RECORDS.md`.
 
 ## Platform constraints (verified — the app must live inside these)

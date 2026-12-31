@@ -1,10 +1,10 @@
 # R8 — The Bootleg Crate (records)
 
-Status: **in progress — slice 1 (the `.spn` format, `tools/track.py`, round-trip tests) landed 2026-12-23;
+Status: **done — slice 1 (the `.spn` format, `tools/track.py`, round-trip tests) landed 2026-12-23;
 slices 2 and 3 (the firmware crate, the loader, THE CRATE and GRAVEYARD, and the USB-MIDI SysEx exchange +
 `tools/crate.py`) landed 2026-12-27; slice 4 (the store and maker pages and their headless tests) landed
-2026-12-28.**
-Slice 5 remains (the factory bootleg pack). Full spec so PLAN.md stays lean.
+2026-12-28; slice 5 (the factory bootleg pack built into the firmware) landed 2026-12-30.**
+Full spec so PLAN.md stays lean.
 
 Inspiration: `fm1-lofm` by Stephen Cummins (a lofi record player for the FM-1, GPL-3.0-only).
 **Inspiration only — see the licence rule below.**
@@ -37,7 +37,8 @@ sleeve).
 ## The text source
 
 `spinal-synth/tracks/NN-name.txt` is the source of truth (text, reviewable, diffable). `tools/track.py`
-packs it; `tools/track.py unpack` prints the canonical text back.
+packs it; `tools/track.py unpack` prints the canonical text back. `spinal-synth/tracks/01-the-riff.txt`
+is the sample; the factory bootleg pack's five texts live in `spinal-synth/tracks/pack/` (slice 5, below).
 
 The **STEPS grammar is decided** (2026-12-10, R5's first slice): positional, one token per step, always
 sixty-four, canonical flag order, implemented once in `spinal-synth/riff.h` (`riff_parse` /
@@ -158,11 +159,15 @@ and a trailing zlib CRC-32.
 - Tests: `tests/track_test.py` (240 checks, run `python3 tests/track_test.py`) covers grammar parity with
   `riff_test.c`, text → .spn → text identity, the golden bytes and CRC `C3D26A88`, every rejection, cover
   packing, and the CLI. The repo's sample record is `spinal-synth/tracks/01-the-riff.txt`.
+- The factory pack's tools (slice 5): `spinal-synth/art/make_covers.py` (art → the five
+  `spinal-synth/art/records/*.png` sleeves), `spinal-synth/tracks/pack2c.py` (texts + covers →
+  `spinal-synth/pack.h`), and `spinal-synth/tests/pack_check.py` (all three layers, plus
+  `spinal-synth/tests/pack.txt` in the host simulator).
 
 ## On the FM-1 (landed 2026-12-27, slice 2)
 
-The two pages are the ALGO dial's eighth and ninth stops (nine stops now, wrapping; on `SETTINGS`
-ALGO leaves the page: clockwise → AMP STACK, counter-clockwise → GRAVEYARD):
+The two pages are the ALGO dial's eighth and ninth stops (nine stops, wrapping both ways; on `SETTINGS`
+ALGO never turns rows: clockwise → THE RIFF, counter-clockwise → RIFF & FX):
 
 - **THE CRATE (page 8)** is the record player. Its body is the sleeve: a 240 × 140 cover window at the top
   (the cover drawn 1:1 — a 240×140 sleeve fills it, a smaller one like 96×96 is centred, a taller one up to
@@ -196,9 +201,9 @@ ALGO leaves the page: clockwise → AMP STACK, counter-clockwise → GRAVEYARD):
   record's name. The settings file from a computer also detaches.
 - **`BARS` is now read**: the sequencer loops steps `0 .. bars*16-1` (the kit masks loop the same
   span), so a 2-bar record plays its first 32 steps only and wraps there.
-- **A fresh unit's crate is empty**: records arrive over USB with `tools/crate.py` (the SysEx exchange,
-  slice 3), the [record store](store/) or the [record maker](store/make.html) (slice 4), or in slice 5's
-  factory pack.
+- **A fresh unit's crate comes with the factory bootleg pack**: five records in slots 0..4, each with a
+  240 × 140 sleeve (slice 5, below). More records arrive over USB with `tools/crate.py` (the SysEx
+  exchange, slice 3), the [record store](store/) or the [record maker](store/make.html) (slice 4).
 
 ### The crate in flash (the layout `tools/crate.py` and the pages will mirror)
 
@@ -301,6 +306,52 @@ into the site as `store/`. Both pages share `style.css`, `spn.js` (the `.spn` co
   cover, unpack, errors), `crate.js` encode/decode against `tools/crate.py`, the JS `Client` against
   `spinal-synth_host --serve`, beat seeding, and the site copy.
 
+## The factory bootleg pack (slice 5, landed 2026-12-30)
+
+A fresh unit's crate is not empty: the firmware ships with the first bootleg pack, five complete
+`.spn` records, and writes them into slots 0..4 on its first boot. It **folds into** R6's factory
+Setlist rather than replacing it: the 64 factory patches stay as they are, and the five records
+start from five of their faces.
+
+| Slot | Record | From the Setlist | Band | Cover (240 × 140) |
+| --- | --- | --- | --- | --- |
+| 0 | `THE RIFF` | `SETLIST[0]` THE RIFF | E PENTA, octave 0, 155 bpm, GALLOP, ANALOG, RIFF, 4 bars | the band's three faces (`band.h` `BAND_FACE`) |
+| 1 | `BIG BOTTOM` | `SETLIST[1]` BIG BOTTOM | E PENTA, octave −1, 132 bpm, BOOM, 666.8, BOTTOM, 4 bars | the AMP STACK skull (`stack.h` `STACK_SKULL`) |
+| 2 | `GOES TO 11` | `SETLIST[2]` GOES TO 11 | E PENTA, octave 0, 176 bpm, D-BEAT, BLAST, RIFF, 4 bars | the collapse, past eleven (`past11.h` `PAST_BITS[2]`) |
+| 3 | `STONEHENGE` | `SETLIST[4]` STONEHENGE | E NAT MINOR, octave 0, 128 bpm, BOOM, 666.8, RIFF, 4 bars | the stones standing (`art/splash-stone.png`) |
+| 4 | `SHREDDER` | `SETLIST[18]` SHREDDER | E HARM MIN, octave 0, 168 bpm, PUNK, ANALOG, LEAD, 4 bars | the band as skulls (`band.h` `BAND_SKULL`) |
+
+- **Sources:** `spinal-synth/tracks/pack/NN-name.txt` (the text, with `COVER` lines) and
+  `spinal-synth/art/records/NN-name.png` (the sleeves).
+- **Sleeves:** `python3 spinal-synth/art/make_covers.py` cuts the five 240 × 140 1-bit PNGs from
+  the app's own art (`band.h`, `stack.h`, `past11.h`, `art/splash-stone.png`); 255 = ink, 0 = paper.
+  Each record is a 4428-byte sleeve record (8 KB envelope) and fills THE CRATE's sleeve window 1:1.
+- **Header:** `python3 spinal-synth/tracks/pack2c.py` builds every `tracks/pack/*.txt` with
+  `tools/track.py` and writes `spinal-synth/pack.h`: `PACK_N` (5), `PACK_0`..`PACK_4` (each
+  record's exact `.spn` bytes), `PACK_DATA[]` and `PACK_LEN[]`. Checked in; do not edit by hand.
+- **Seeding (`app.c`, `app_init` → `crate_seed_pack`):** at boot, if `set.pack` is 0 and the crate
+  holds no live and no buried record, each record is copied through `crate_buf` (the flash
+  program reads its source from RAM) and written with `crate_write_slot` into slots 0..4; the
+  boot then rescans. It happens once: `set.pack` is set to 1, so burying every record and clearing
+  the graveyard leaves the crate empty, and later boots do not put the pack back. The flag is saved
+  with the next settings write (SAVE, bury and clear all write the settings record). It rides the
+  two bytes of tail padding SPN7 already had (offset 154, after the grid), so `sizeof(settings_t)`
+  stays 156, the magic stays `SPN7`, every saved record keeps its grid byte for byte, and no reset
+  is paid. A fresh unit's defaults have `pack = 0`; an old SPN7 record's zeroed padding reads 0
+  too, so a unit upgraded with an empty crate gets the pack on its first boot as well.
+- **Wearing is the crate's ordinary path:** entering THE CRATE wears the first live record, PRESET
+  and SELECT browse and wrap, PLAY runs the tune, SAVE writes the band and tune back keeping the
+  name, tagline and cover byte for byte.
+- **Tests:** `python3 spinal-synth/tests/pack_check.py` checks the sleeves against
+  `art/make_covers.py`, `pack.h` against `tracks/pack2c.py`, each packed record against
+  `tools/track.py`'s build of its text (`PACK_N` 5 records, each unpacking as a 240 × 140 sleeve),
+  and runs `spinal-synth/tests/pack.txt` in a fresh host simulator (the pack written at boot, THE
+  CRATE wearing and walking all five, PLAY, SAVE + reboot, and no re-seed after the crate is
+  emptied). `tests/basic.txt` starts by checking the fresh pack (`crate_live 5`) and then wipes it
+  for the R1–R6 sections; `tests/crate_tool_test.py` checks the pack over the SysEx exchange
+  (`INFO` live 5, slots 0..4 byte for byte, a put landing in slot 5); `tests/store_test.mjs` checks
+  the JS client sees it too.
+
 ## Milestone slices
 
 1. **Done 2026-12-23 (host only):** text grammar + `.spn` packing spec + `tools/track.py` +
@@ -314,7 +365,9 @@ into the site as `store/`. Both pages share `style.css`, `spn.js` (the `.spn` co
    simulator over `--serve`, 41 checks) + an INFO frame check at the end of `basic.txt`.
 4. **Done 2026-12-28:** store/make pages (`web/store/index.html`, `make.html`, `spn.js`, `crate.js`,
    `port.js`) + headless tests (`spinal-synth/tests/store_test.mjs`, 129 checks, 0 failures)
-5. first bootleg pack: five factory records with covers (folds into / replaces R6's factory setlist)
+5. **Done 2026-12-30:** the factory bootleg pack — five factory records with 240 × 140 covers in
+   `pack.h`, written into a fresh unit's crate at boot (folds into R6's factory setlist; see "The
+   factory bootleg pack" above).
 
 ## Decisions and open questions
 

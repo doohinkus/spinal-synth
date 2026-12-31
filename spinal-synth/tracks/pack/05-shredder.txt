@@ -1,0 +1,23 @@
+# R8 slice 5: the factory bootleg pack, record 5 of 5 (spinal-synth/docs/RECORDS.md).
+# The Setlist's SHREDDER (SETLIST[18]) as a lead: E harmonic minor, four bars of it.
+NAME    SHREDDER
+TAGLINE the band, down to the bone
+COVER   ../../art/records/05-shredder.png
+TEMPO   168
+SWING   0
+GATE    6
+LOCK    ON E HARM MIN
+OCTAVE  0
+BARS    4
+DRUMS   PUNK
+KIT     ANALOG
+WAVE    LEAD
+FILTER  LADDER
+PAGE1   CRUNCH 11 REZO 3 SHRED 11 VOLUME 9
+PAGE2   SHAPE 9 DETUNE 11 XMOD 11 BIG BOTTOM 5
+PAGE3   RATE 3 AMOUNT 3 SHAPE 0 DEST 1
+PAGE4   ATTACK 1 DECAY 4 SUSTAIN 9 RELEASE 2
+PAGE5   TEMPO 6 CHORUS 4 DELAY 6 REVERB 5
+LFO     0,3,0
+LFO SEL PITCH
+STEPS   1> 3 4 5> 5 4 3 4 5^ 5 7 6 5 4 3 2 3> 3 4 5 5r2 5 7^ 7 6 5 4 3 4 5^ 5 5 1 1 3 3 4 4 5 5 6 6 7 7 7r2 7 5 5 1> 1r2 1 3 4 5 6 7 7> 7r3 6 5 4 3 2 1

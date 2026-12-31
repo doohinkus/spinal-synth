@@ -105,7 +105,7 @@ all you did was the tap.**
 | OCT− · OCT+ | Set the octave, from −2 to +2. |
 | PRESET | Walks the setlist: seventy-two stops, one a detent, wrapping, each loaded whole — the sixty-four factory patches, then the eight user slots, with a slot's own name once you've saved one there. The macros, the wave, the filter, the kit and the pattern all come with it. The row PATCH on the settings page is the same number. On THE CRATE page PRESET (and SELECT) browses the crate instead. |
 | MASTER | Sets the volume. Past ten the stones come down — the ONE LOUDER collapse plays once over the screen, and the one red the instrument keeps rides the meter. |
-| ALGO | The screen dial: nine stops, one detent a screen, wrapping, each one named as you land. SETTINGS is a stop too, but ALGO never turns its rows: turn clockwise to leave for AMP STACK (page 1), counter-clockwise for GRAVEYARD (page 9). |
+| ALGO | The screen dial: nine stops, one detent a screen, one ring either way — AMP STACK, OSCILLATORS, LFO, ENV, RIFF & FX, SETTINGS, THE RIFF, THE CRATE, GRAVEYARD and back to AMP STACK (and the reverse turning the other way), each one named as you land. SETTINGS is a stop too, but ALGO never turns its rows. |
 | SAVE | Keeps everything the record holds (see Saving). Its light shows while there's something to save. While a crate record is worn, SAVE writes your edits back into that record. |
 | REC | Punches the hand into the riff grid: press to start recording over the rolling bar — every key you play replaces only the step it lands in — and press again to stop with the bar playing on. A note from the bottom ten keys keeps its power-chord fifth when the grid plays it back, a quick tap rings as a normal note (only FX records a palm mute), and a note held across steps is one voice while you audition it. **Held a second, it clears the bar first** (the release does not also punch). Its light means the grid is taking punches. On SETTINGS's BLUETOOTH row a tap instead looks for devices (see MIDI and audio). On THE CRATE a hold buries the worn record; on GRAVEYARD a hold clears the tombstones (see The Bootleg Crate below). |
 | GLO | Opens and shuts the band's page (SETTINGS): thirteen rows of the band's own switches, in a window you walk. Its light shows while the page is up. |
@@ -138,9 +138,10 @@ While a crate record is worn (see The Bootleg Crate below), SAVE writes your edi
 that record — the band and the tune — and keeps its name, tagline and cover, then keeps the boot
 state too so power-off returns to the same record. The crate is separate from the settings record
 and from the patch bank: records live in their own slots and are not touched by SAVE TO or by a
-Setlist patch load (which simply takes the face back from the record). The saved settings record
-is SPN7 now (156 bytes); an older saved record is reset once on the first boot after this update
-(the Setlist and the records in the crate are kept).
+Setlist patch load (which simply takes the face back from the record). The palm mute (FX) and the
+pinch harmonic (ARP) are live switches and always start off when the FM-1 powers on. The saved
+settings record is SPN7 now (156 bytes); an older saved record is reset once on the first boot
+after this update (the Setlist and the records in the crate are kept).
 
 ![PRESET walked from THE RIFF to BIG BOTTOM: the patch says its name, the four bars land on the unison's own numbers, OCT +1, and the strip reads FREE — the BOTTOM glides one line, so there's no scale to name](img/screen-settings.png "BIG BOTTOM, worn by the knob")
 
@@ -150,7 +151,7 @@ is SPN7 now (156 bytes); an older saved record is reset once on the first boot a
 
 Press GLO and the sixth screen comes up: the band's own switches in a windowed list. **SELECT**
 walks the rows (the list scrolls under the cursor); **K1–K4** turn whichever row the cursor holds;
-**ALGO** leaves the page (clockwise for AMP STACK, counter-clockwise for GRAVEYARD); **PRESET**
+**ALGO** moves the dial on (clockwise for THE RIFF, counter-clockwise for RIFF & FX); **PRESET**
 walks the patches, as everywhere; GLO again, or HOME, leaves it too.
 
 | Row | What it does |
@@ -208,13 +209,18 @@ computer's.
 
 ### The Bootleg Crate — pages eight and nine
 
-![THE CRATE, page eight: a 96 x 96 cover in the sleeve window, the record's name and tagline underneath, 1/1 and SLOT 1 on the right](img/screen-crate.png "THE CRATE")
+![THE CRATE, page eight: the factory sleeve of THE RIFF in the sleeve window, the record's name and tagline underneath, 1/5, 8 KB SLEEVE and SLOT 1 on the right](img/screen-crate.png "THE CRATE")
 
 A record is one small file: a tune (sixty-four steps), the band it's played with, and a cover. The
 FM-1 keeps up to thirty-two of them in its flash, and the ALGO dial's eighth stop, **THE CRATE**,
 is the record player. The cover fills the sleeve window at the top of the screen, with the record's
 name below it, then its tagline, how many records there are (`n/N`), whether it's a 4 KB filler or an
 8 KB sleeve, and either `SLOT n` or `EDITED` when you've changed something since it was loaded.
+
+A fresh FM-1 already has five factory records in the crate: **THE RIFF**, **BIG BOTTOM**, **GOES
+TO 11**, **STONEHENGE** and **SHREDDER**, each with its own sleeve. They are written into the first
+boot once; burying them (and clearing the graveyard) leaves the crate empty, and later boots do not
+bring them back.
 
 - **SELECT or PRESET** browses the records, wrapping, and wears each one whole: the macros, the
   wave, the filter, the kit and pattern, the key lock with its key and mode, the octave, the clock,
@@ -229,9 +235,9 @@ name below it, then its tagline, how many records there are (`n/N`), whether it'
   tagline and cover kept exactly as they were. Power-off then returns to the same record.
 - A Setlist patch (PRESET on any other page, the PATCH row, SAVE TO) takes the face back and
   leaves the crate. The SETTINGS PATCH row shows the record's name while one is worn.
-- A fresh FM-1's crate is empty until records are put on over USB with `tools/crate.py`, the
-  [record store](../store/) or the [record maker](../store/make.html) in Chrome or Edge. An empty
-  screen says `CRATE EMPTY`.
+- More records go on over USB with `tools/crate.py`, the [record store](../store/) or the
+  [record maker](../store/make.html) in Chrome or Edge. With nothing live in the crate the page
+  says `CRATE EMPTY`.
 
 ![GRAVEYARD, page nine: a tombstone and the buried record's name](img/screen-graveyard.png "GRAVEYARD")
 

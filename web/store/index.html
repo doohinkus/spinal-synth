@@ -2,25 +2,46 @@
 <!-- SPDX-License-Identifier: MPL-2.0
      R8 slice 4: The Bootleg Crate record store (spinal-synth/docs/RECORDS.md, "The pages").
      Talks to the FM-1's crate over Web MIDI (SysEx), with the protocol in crate.js and the .spn
-     records in spn.js. tools/make_site.py copies web/store/ into the site as store/. -->
+     records in spn.js. tools/make_site.py copies web/store/ into the site as store/; the page
+     reads the site's theme.css, site.js, fonts/ and img/ from the site root (../). -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="text-scale" content="scale">
 <title>The Bootleg Crate · Spinal Synth</title>
 <meta name="description" content="Put records on your FM-1's Bootleg Crate, see their sleeves, take them off, or clear the graveyard.">
+<link rel="icon" href="../img/favicon.png" type="image/png">
 <link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../theme.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
+<a class="skip" href="#content">Skip to content</a>
+<div class="sheet">
+<header class="site-top">
+  <a class="logo" href="../">
+    <img src="../img/wordmark.png" alt="Spinal Synth" width="149" height="75">
+    <img src="../img/stones.png" alt="" width="179" height="101">
+  </a>
+  <nav aria-label="Site">
+    <button class="menu-button" type="button" popovertarget="site-menu" popovertargetaction="toggle" aria-controls="site-menu">Menu</button>
+    <ul id="site-menu" class="site-menu" popover="auto">
+      <li><a href="../emu/">Demo</a></li>
+      <li><a href="../install/">Install</a></li>
+      <li><a href="../manual/">Manual</a></li>
+      <li><a href="../store/" aria-current="page">Bootleg Crate</a></li>
+      <li><a href="https://github.com/doohinkus/spinal-synth">Source</a></li>
+    </ul>
+  </nav>
+</header>
+<main id="content" tabindex="-1">
   <h1>The Bootleg Crate</h1>
   <p class="lede">Your FM-1's records, one sleeve at a time. Connect the FM-1 by USB, then put records on, take them off, or clear the graveyard.</p>
-  <nav class="topnav" aria-label="Spinal Synth pages">
-    <a href="../">Home</a>
-    <a href="index.html">The Bootleg Crate</a>
+  <nav class="topnav" aria-label="The Bootleg Crate pages">
+    <a href="index.html" aria-current="page">The crate</a>
     <a href="make.html">Make a record</a>
-    <a href="../manual/">Manual</a>
   </nav>
 
   <div class="status" id="statusBox">
@@ -75,11 +96,12 @@
     <p id="empty" class="small" hidden>The crate is empty. Put a record on, or make one first.</p>
     <div id="sleeves" class="sleeves"></div>
   </section>
-
-  <footer>
-    <p>Spinal Synth · The Bootleg Crate · <a href="../">the instrument</a> · <a href="../manual/">the manual</a></p>
-  </footer>
 </main>
+<footer class="site-foot">
+  <p>M-VAVE and FM-1 are trademarks of their owners. Spinal Synth is not affiliated with M-VAVE.</p>
+</footer>
+</div>
+<script src="../site.js" defer></script>
 <script type="module" src="store.js"></script>
 </body>
 </html>

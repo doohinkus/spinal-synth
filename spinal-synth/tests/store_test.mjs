@@ -281,6 +281,13 @@ print(json.dumps({
       try {
         await link.run(300);
         const client = new crate.Client(link, { timeout: 1000, tries: 3 });
+        const fresh = await client.info();
+        check(fresh.version === 1 && fresh.slots === 32 && fresh.live === 5 && fresh.buried === 0,
+          "a fresh unit boots with the factory bootleg pack: 5 live, 0 buried", fresh);
+        // R8 slice 5: empty the crate (bury the five factory records, clear the graveyard) so the
+        // exchange below starts from nothing
+        for (let s = 0; s < 5; s++) await client.bury(s);
+        await client.clear();
         const info = await client.info();
         check(info.version === 1 && info.slots === 32 && info.live === 0 && info.buried === 0,
           "INFO: protocol 1, 32 slots, empty", info);
@@ -349,6 +356,26 @@ print(json.dumps({
       fs.existsSync(path.join(site, "store", "make.html")) && fs.existsSync(path.join(site, "store", "spn.js")) &&
       fs.existsSync(path.join(site, "store", "crate.js")) && fs.existsSync(path.join(site, "store", "port.js")),
       "tools/make_site.py copies web/store/ into the site", r.stderr.trim().slice(0, 200));
+    // the front page is site/landing.html with its placeholders filled and its art beside it
+    const idx = fs.existsSync(path.join(site, "index.html")) ? fs.readFileSync(path.join(site, "index.html"), "utf8") : "";
+    check(idx.includes("Version 1.1") && idx.includes("firmware/spinal-synth-1.1.fwsc") &&
+      idx.includes('href="emu/"') && idx.includes('href="store/"') && idx.includes('href="manual/"') &&
+      idx.includes("img/clown.png") && !idx.includes("{{"),
+      "index.html is site/landing.html filled in (version, package, nav, art)", idx.slice(0, 120));
+    check(["clown.png", "wordmark.png", "stones.png", "favicon.png"].every((f) => fs.existsSync(path.join(site, "img", f))),
+      "the landing page's art is in site/img/");
+    check(fs.existsSync(path.join(site, "manual", "index.html")),
+      "the manual is still built beside the landing page");
+    check(["theme.css", "site.js", "img/clown.png", "img/wordmark.png", "img/stones.png", "img/favicon.png"]
+      .every((f) => fs.existsSync(path.join(site, f))),
+      "the site's theme.css, site.js and art are in the built site");
+    const read = (f) => fs.existsSync(path.join(site, f)) ? fs.readFileSync(path.join(site, f), "utf8") : "";
+    check(read("manual/index.html").includes('href="../theme.css"') &&
+      read("manual/index.html").includes('class="manual"'),
+      "the manual links ../theme.css and wears the manual body class");
+    check(["store/index.html", "store/make.html", "install/index.html", "companion/index.html", "emu/index.html"]
+      .every((f) => read(f).includes("theme.css")),
+      "every page links the site theme");
   }
 } finally {
   cleanup();

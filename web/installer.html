@@ -9,6 +9,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Install · {{NAME}}</title>
+<link rel="icon" href="../img/favicon.png" type="image/png">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../theme.css">
 <style>
   /* light: the coral and the dim brown darkened just enough for 4.5:1 on the cream (and white on the coral) */
   :root { --bg: #faf4e8; --fg: #48392f; --dim: #6e5c4b; --accent: #b84a1e; --on-accent: #fff; --bad: #a3271b; --focus: #1f6fd1; }
@@ -56,9 +59,40 @@
   dialog .row { display: flex; gap: 12px; justify-content: flex-end; margin: 24px 0 0; }
   button.plain { background: none; color: var(--fg); border: 1px solid var(--dim); }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  /* ----------------------------------------------------------------- the Spinal Synth theme
+   * Fork-local (this repo ships one app): the site's none-more-black palette and Departure Mono
+   * (web/fonts, SIL OFL 1.1) over the base installer's CSS. The selectors match the base's own
+   * light/dark ones so this block wins whatever the OS colour scheme or data-theme says. */
+  :root, :root:not([data-theme="light"]), :root[data-theme="light"], :root[data-theme="dark"] {
+    --bg: #000000; --fg: #f2f2f2; --dim: #a8a8a8; --accent: #ffe600; --on-accent: #000000;
+    --bad: #ff6b60; --focus: #ffe600; color-scheme: dark;
+  }
+  body { font-family: "Departure Mono", ui-monospace, Menlo, monospace; }
+  h1, h2 { font-family: inherit; text-transform: uppercase; letter-spacing: .03em; }
+  button { border-radius: 0; font-weight: 700; }
+  button.plain, textarea, #log, .backup, dialog, .backup { border-radius: 0; }
+  main { max-inline-size: 46rem; padding-block-start: 1.4rem; }
+  footer { max-inline-size: 46rem; }
 </style>
 </head>
 <body>
+<div class="sheet">
+<header class="site-top">
+  <a class="logo" href="../">
+    <img src="../img/wordmark.png" alt="Spinal Synth" width="149" height="75">
+    <img src="../img/stones.png" alt="" width="179" height="101">
+  </a>
+  <nav aria-label="Site">
+    <button class="menu-button" type="button" popovertarget="site-menu" popovertargetaction="toggle" aria-controls="site-menu">Menu</button>
+    <ul id="site-menu" class="site-menu" popover="auto">
+      <li><a href="../emu/">Demo</a></li>
+      <li><a href="../install/" aria-current="page">Install</a></li>
+      <li><a href="../manual/">Manual</a></li>
+      <li><a href="../store/">Bootleg Crate</a></li>
+      <li><a href="https://github.com/doohinkus/spinal-synth">Source</a></li>
+    </ul>
+  </nav>
+</header>
 <main>
   <button type="button" class="lang" id="lang" lang="ja">日本語</button>
   <h1>Install {{NAME}}</h1>
@@ -126,9 +160,11 @@
 </dialog>
 <footer>
   <p class="small">{{NAME}} is built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (@kurogedelic), <a href="https://hugelton.com" target="_blank" rel="noopener">Hügelton Instruments<span class="sr" data-t="newtab"> (opens in a new tab)</span></a>.{{CREDITS}}<br>
-    Fonts: Barlow Semi Condensed (SIL OFL 1.1). M-VAVE and FM-1 are trademarks of their respective owners.<br>
+    Fonts: Departure Mono and Barlow Semi Condensed (SIL OFL 1.1). M-VAVE and FM-1 are trademarks of their respective owners.<br>
     <span data-t="license"></span> <a href="{{REPO}}" target="_blank" rel="noopener">{{REPO_SHORT}}<span class="sr" data-t="newtab"> (opens in a new tab)</span></a></p>
 </footer>
+</div>
+<script src="../site.js" defer></script>
 <script type="module">
 /*LIB*/
 const $ = (id) => document.getElementById(id);

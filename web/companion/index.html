@@ -15,6 +15,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FM-1 Companion</title>
 <meta name="description" content="Keep an FM-1's files on this computer: back them up, put them back, and change its settings. Chrome or Edge.">
+<link rel="icon" href="../img/favicon.png" type="image/png">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../theme.css">
 <style>
 :root { --bg: #faf4e8; --fg: #48392f; --dim: #6e5c4b; --rule: #e6dccb; --card: #fffaf1; --accent: #b84a1e; --on-accent: #fff;
         --teal: #1f7a71; --bad: #a3271b; --focus: #1f6fd1; color-scheme: light; }
@@ -74,9 +77,38 @@ ul.report { margin: 8px 0 0; padding-left: 20px; font-size: 14px; }
   .param { grid-template-columns: 1fr 1fr; } .param .ctl { grid-column: 1 / -1; grid-row: 2; }
   td.num { display: none; }
 }
+/* ----------------------------------------------------------------- the Spinal Synth theme
+ * Fork-local (this repo ships one app): the site's none-more-black palette and Departure Mono
+ * (web/fonts, SIL OFL 1.1) over the base companion page's CSS. The selectors match the base's own
+ * light/dark ones so this block wins whatever the OS colour scheme or data-theme says. */
+:root, :root:not([data-theme="light"]), :root[data-theme="light"], :root[data-theme="dark"] {
+  --bg: #000000; --fg: #f2f2f2; --dim: #a8a8a8; --rule: #2e2e2e; --card: #0b0b0b;
+  --accent: #ffe600; --on-accent: #000000; --teal: #ffe600; --bad: #ff6b60; --focus: #ffe600;
+  color-scheme: dark;
+}
+body { font-family: "Departure Mono", ui-monospace, Menlo, monospace; }
+h1, h2 { font-family: inherit; text-transform: uppercase; letter-spacing: .03em; }
+button, label.pick, .card, .status, .chip { border-radius: 0; }
 </style>
 </head>
 <body>
+<div class="sheet">
+<header class="site-top">
+  <a class="logo" href="../">
+    <img src="../img/wordmark.png" alt="Spinal Synth" width="149" height="75">
+    <img src="../img/stones.png" alt="" width="179" height="101">
+  </a>
+  <nav aria-label="Site">
+    <button class="menu-button" type="button" popovertarget="site-menu" popovertargetaction="toggle" aria-controls="site-menu">Menu</button>
+    <ul id="site-menu" class="site-menu" popover="auto">
+      <li><a href="../emu/">Demo</a></li>
+      <li><a href="../install/">Install</a></li>
+      <li><a href="../manual/">Manual</a></li>
+      <li><a href="../store/">Bootleg Crate</a></li>
+      <li><a href="https://github.com/doohinkus/spinal-synth">Source</a></li>
+    </ul>
+  </nav>
+</header>
 <main>
 <h1>FM-1 Companion</h1>
 <p class="lede">Use this page to keep your FM-1's files on this computer: download one, send one back, or back them all up
@@ -114,6 +146,11 @@ cable, or open the firmware's emulator in another tab. It works in Chrome and Ed
   <p class="small">Changes you make on the FM-1 show here while this page is open.</p>
 </section>
 </main>
+<footer class="site-foot">
+  <p>M-VAVE and FM-1 are trademarks of their owners. Spinal Synth is not affiliated with M-VAVE.</p>
+</footer>
+</div>
+<script src="../site.js" defer></script>
 
 <script type="module">
 import { Companion, findCompanions, KINDS, F_READ, F_WRITE, F_DELETE, F_PLAYING } from "./companion.js";

@@ -1,0 +1,23 @@
+# R8 slice 5: the factory bootleg pack, record 3 of 5 (spinal-synth/docs/RECORDS.md).
+# The Setlist's GOES TO 11 (SETLIST[2]): every knob past ten, power chords, the blast beat.
+NAME    GOES TO 11
+TAGLINE one louder than eleven
+COVER   ../../art/records/03-goes-to-11.png
+TEMPO   176
+SWING   0
+GATE    6
+LOCK    ON E PENTA
+OCTAVE  0
+BARS    4
+DRUMS   D-BEAT
+KIT     BLAST
+WAVE    RIFF
+FILTER  LADDER
+PAGE1   CRUNCH 11 REZO 9 SHRED 11 VOLUME 11
+PAGE2   SHAPE 9 DETUNE 11 XMOD 11 BIG BOTTOM 6
+PAGE3   RATE 1 AMOUNT 6 SHAPE 0 DEST 0
+PAGE4   ATTACK 0 DECAY 3 SUSTAIN 10 RELEASE 1
+PAGE5   TEMPO 6 CHORUS 9 DELAY 9 REVERB 9
+LFO     6,0,0
+LFO SEL FILTER
+STEPS   1+ 1m+ 1m+ 1+ 1m+ 1m+ 1+ 1m+ 1+ 1m+ 1m+ 1+ 1m+ 1m+ 3^ 3^ 1+ 1m+ 1m+ 1+ 1m+ 1m+ 1+ 1m+ 4+ 4m+ 4m+ 4+ 3+ 3m+ 3+ 3m+ 5+ 5m+ 5m+ 5+ 5m+ 5m+ 5+ 5m+ 5+ 5m+ 5m+ 5+ 5m+ 5m+ 4+ 4m+ 1+ 1m+ 1m+ 1+ 1m+ 1m+ 1+ 1m+ 1+ 1+ 1> 1> 5r3+ 5r3+ 5r2+ 5+

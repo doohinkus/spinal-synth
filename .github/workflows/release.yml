@@ -102,6 +102,7 @@ jobs:
         tools/build.py spinal-synth --host
         "spinal-synth/build/host/${pkg}_host" spinal-synth/tests/basic.txt spinal-synth/build/host
         "spinal-synth/build/host/${pkg}_host" spinal-synth/tests/companion.txt spinal-synth/build/host
+        python3 spinal-synth/tests/pack_check.py
         python3 spinal-synth/tests/lfo_shapes_check.py
         sh tests/run_tests.sh
       packages: build/release-assets/*

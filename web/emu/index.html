@@ -8,6 +8,7 @@
 <title>{{NAME}} in the browser</title>
 <meta name="description" content="{{NAME}} for the M-VAVE FM-1, in the browser: the same code the FM-1 runs.">
 <link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../theme.css">
 <style>
 /* light: --muted, --accent and --teal darkened just enough for 4.5:1 on the cream */
 :root { --ground: #faf4e8; --ink: #48392f; --muted: #6e5c4b; --rule: #e6dccb; --accent: #b84a1e; --teal: #1b776e; --card: #fffaf1;
@@ -79,20 +80,19 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
  * scheme above — the page has no light mode any more; black chassis, white ink, and the only red
  * on it is eleven. Type: Departure Mono (SIL OFL 1.1, web/fonts) on the panel and the page. */
 :root, :root:not([data-theme="light"]), :root[data-theme="light"], :root[data-theme="dark"] {
-  --ground: #0a0a0a; --ink: #ececec; --muted: #8f8f8f; --rule: #242424; --card: #161616;
-  --accent: #d22828; --teal: #dcdcdc; --bad: #ff6b60; --focus: #d22828; color-scheme: dark;
+  --ground: #000000; --ink: #f2f2f2; --muted: #a8a8a8; --rule: #2e2e2e; --card: #0b0b0b;
+  --accent: #ffe600; --teal: #ffe600; --bad: #ff6b60; --focus: #ffe600; color-scheme: dark;
   --panel-lit: #d22828; --panel-lit-ink: #f4f4f4; --panel-lit-white: #f4f4f4; --panel-lit-black: #d22828;
   --panel-dim: #3a3a3a; --panel-dim-white: #cfcfcf; --panel-dim-black: #7a7a7a;
 }
 body { font-family: 'Departure Mono', ui-monospace, Menlo, monospace; letter-spacing: .01em; padding-top: 18px; }
-h1 { font: 400 clamp(1.5rem, 4vw, 2.6rem)/1.1 'Departure Mono', ui-monospace, monospace; color: #fff;
-     text-shadow: 0 0 14px rgba(210, 40, 40, .5); }
+h1 { font: 700 clamp(1.5rem, 4vw, 2.6rem)/1.1 'Departure Mono', ui-monospace, monospace; color: #fff; }
 svg text { font-family: 'Departure Mono', ui-monospace, monospace; }
 .devicebox { max-width: 1200px; margin: 0 auto; }
 #screen { box-shadow: 0 0 0 2px #1e1e1e, 0 0 26px 2px rgba(210, 40, 40, .2); }
-.start button { font-family: 'Departure Mono', ui-monospace, monospace; background: #d22828; color: #0a0a0a;
-                border-radius: 2px; letter-spacing: .12em; box-shadow: 0 0 0 3px #0a0a0a, 0 0 34px rgba(210, 40, 40, .45); }
-.hit:focus-visible { outline-color: #d22828; }
+.start button { font-family: 'Departure Mono', ui-monospace, monospace; background: #ffe600; color: #000;
+                border-radius: 2px; letter-spacing: .12em; box-shadow: 0 0 0 3px #000, 0 0 34px rgba(255, 230, 0, .35); }
+.hit:focus-visible { outline-color: #ffe600; }
 .bar button, .speak button, kbd { font-family: 'Departure Mono', ui-monospace, monospace; background: #141414; border-color: #3a3a3a; }
 .hint { display: flex; flex-wrap: wrap; gap: .35rem .7rem; justify-content: center; color: var(--muted);
         font-size: .8rem; margin: 1.1rem auto 0; max-width: 1040px; }
@@ -101,10 +101,25 @@ svg text { font-family: 'Departure Mono', ui-monospace, monospace; }
 </style>
 </head>
 <body>
-<header>
-  <h1>{{NAME}}</h1>
+<div class="sheet">
+<header class="site-top">
+  <a class="logo" href="../">
+    <img src="../img/wordmark.png" alt="Spinal Synth" width="149" height="75">
+    <img src="../img/stones.png" alt="" width="179" height="101">
+  </a>
+  <nav aria-label="Site">
+    <button class="menu-button" type="button" popovertarget="site-menu" popovertargetaction="toggle" aria-controls="site-menu">Menu</button>
+    <ul id="site-menu" class="site-menu" popover="auto">
+      <li><a href="../emu/" aria-current="page">Demo</a></li>
+      <li><a href="../install/">Install</a></li>
+      <li><a href="../manual/">Manual</a></li>
+      <li><a href="../store/">Bootleg Crate</a></li>
+      <li><a href="https://github.com/doohinkus/spinal-synth">Source</a></li>
+    </ul>
+  </nav>
 </header>
 <main>
+<h1 class="sr">{{NAME}} in the browser</h1>
 <h2 class="sr">The FM-1</h2>
 <p class="turn">Turn your phone sideways for bigger controls.</p>
 <div class="devicebox">
@@ -161,7 +176,10 @@ svg text { font-family: 'Departure Mono', ui-monospace, monospace; }
 <footer class="cr">
   <span>SPINAL SYNTH — the full-Tap VA riff machine for the M-VAVE FM-1 — turned up to 11</span>
   <span>MPL-2.0 · built on Charles Vestal's fm1-base · Departure Mono, SIL OFL 1.1</span>
+  <span>M-VAVE and FM-1 are trademarks of their owners. Spinal Synth is not affiliated with M-VAVE.</span>
 </footer>
+</div>
+<script src="../site.js" defer></script>
 
 
 <script>

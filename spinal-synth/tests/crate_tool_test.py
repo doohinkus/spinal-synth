@@ -5,9 +5,9 @@
 
 Drives the host simulator (`spinal-synth/build/host/spinal-synth_host --serve OUTDIR`) as an FM-1 over
 USB-MIDI, the way tests/companion_test.py drives the companion services. Checked: the INFO answer,
-an empty crate, putting and getting records of every cover envelope, the error statuses (no
-transfer, out of order, a bad record, a full crate), burying and clearing the graveyard, and the
-crate.py CLI itself.
+the factory bootleg pack a fresh unit boots with (slice 5), an empty crate, putting and getting
+records of every cover envelope, the error statuses (no transfer, out of order, a bad record, a full
+crate), burying and clearing the graveyard, and the crate.py CLI itself.
 
     python3 spinal-synth/tests/crate_tool_test.py"""
 import pathlib
@@ -24,6 +24,8 @@ import fm1_companion as COMP   # noqa: E402
 import track          # noqa: E402
 
 HOST = ROOT / "spinal-synth" / "build" / "host" / "spinal-synth_host"
+PACK_DIR = ROOT / "spinal-synth" / "tracks" / "pack"
+PACK_N = 5                 # the factory bootleg pack: slots 0..4 on a fresh unit (pack.h, slice 5)
 fails = 0
 
 
@@ -63,8 +65,33 @@ def start(out):
     return link, crate.Client(link, timeout=0.5, tries=3)
 
 
+def empty_crate(c):
+    """A fresh FM-1 boots with the factory pack in slots 0..4: bury them all and clear the graveyard."""
+    for s in range(PACK_N):
+        c.bury(s)
+    c.clear()
+
+
+def test_factory_pack(out):
+    link, c = start(out)
+    i = c.info()
+    check("a fresh unit boots with the factory pack: 5 live, 0 buried", i["live"] == PACK_N and i["buried"] == 0, i)
+    texts = sorted(PACK_DIR.glob("*.txt"))
+    check("tracks/pack holds one text per factory record", len(texts) == PACK_N, len(texts))
+    for s, path in enumerate(texts):
+        data = build_record(path)
+        rec = track.unpack(data)
+        e = c.slot(s)
+        check(f"slot {s} is '{rec['name']}', {len(data)} B, cover 240x140",
+              e["state"] == "live" and e["name"] == rec["name"] and e["len"] == len(data)
+              and (e["cover_w"], e["cover_h"]) == (240, 140), e)
+        check(f"slot {s} reads back byte for byte as tracks/pack/{path.name}", c.get(s) == data)
+    link.close()
+
+
 def test_basics(out):
     link, c = start(out)
+    empty_crate(c)
     i = c.info()
     check("protocol 1, 32 slots, empty", i["version"] == 1 and i["slots"] == 32 and i["live"] == 0
           and i["buried"] == 0, i)
@@ -99,6 +126,7 @@ def test_basics(out):
 
 def test_errors(out):
     link, c = start(out)
+    empty_crate(c)
     # DATA with no transfer open
     st, _ = c.request(crate.OP_DATA, struct.pack("<HH", 0, 1) + b"\x00")
     check("DATA without BEGIN -> no transfer", st == 8, st)
@@ -143,6 +171,7 @@ def test_errors(out):
 
 def test_grave_and_full(out):
     link, c = start(out)
+    empty_crate(c)
     filler = build_record(ROOT / "spinal-synth" / "tracks" / "01-the-riff.txt")
     for k in range(32):
         c.put(filler)
@@ -169,21 +198,25 @@ def test_cli(out):
     sim = f"{HOST} --serve {out}"
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "crate.py"), "--serve-cmd", sim, "info"],
                         capture_output=True, text=True)
-    check("CLI info exits 0", r.returncode == 0 and "crate protocol 1" in r.stdout, (r.returncode, r.stdout, r.stderr))
+    check("CLI info exits 0 and sees the factory pack",
+          r.returncode == 0 and f"crate protocol 1: 32 slots, {PACK_N} live, 0 buried" in r.stdout,
+          (r.returncode, r.stdout, r.stderr))
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "crate.py"), "--serve-cmd", sim, "put",
                          str(ROOT / "spinal-synth" / "tracks" / "01-the-riff.txt")],
                         capture_output=True, text=True)
-    check("CLI put of a track text exits 0", r.returncode == 0 and "-> slot 0" in r.stdout,
-          (r.returncode, r.stdout, r.stderr))
+    check("CLI put of a track text exits 0, into the first slot after the pack",
+          r.returncode == 0 and f"-> slot {PACK_N}" in r.stdout, (r.returncode, r.stdout, r.stderr))
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "crate.py"), "--serve-cmd", sim, "list"],
                         capture_output=True, text=True)
-    check("CLI list exits 0", r.returncode == 0 and "crate: 0 live, 0 buried, 32 slots" in r.stdout,
-          (r.returncode, r.stdout, r.stderr))
+    check("CLI list exits 0 and shows the pack",
+          r.returncode == 0 and f"crate: {PACK_N} live, 0 buried, 32 slots" in r.stdout
+          and "THE RIFF" in r.stdout and "SHREDDER" in r.stdout, (r.returncode, r.stdout, r.stderr))
 
 
 def main():
     out = pathlib.Path(tempfile.mkdtemp(prefix="crate_tool_"))
     try:
+        test_factory_pack(out)
         test_basics(out)
         test_errors(out)
         test_grave_and_full(out)

@@ -8,20 +8,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="text-scale" content="scale">
 <title>Make a record · Spinal Synth</title>
 <meta name="description" content="Make a Bootleg Crate record for your FM-1 in the browser: type the text, start from a beat, add a cover, download or send it over USB.">
+<link rel="icon" href="../img/favicon.png" type="image/png">
 <link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../theme.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
+<a class="skip" href="#content">Skip to content</a>
+<div class="sheet">
+<header class="site-top">
+  <a class="logo" href="../">
+    <img src="../img/wordmark.png" alt="Spinal Synth" width="149" height="75">
+    <img src="../img/stones.png" alt="" width="179" height="101">
+  </a>
+  <nav aria-label="Site">
+    <button class="menu-button" type="button" popovertarget="site-menu" popovertargetaction="toggle" aria-controls="site-menu">Menu</button>
+    <ul id="site-menu" class="site-menu" popover="auto">
+      <li><a href="../emu/">Demo</a></li>
+      <li><a href="../install/">Install</a></li>
+      <li><a href="../manual/">Manual</a></li>
+      <li><a href="../store/" aria-current="page">Bootleg Crate</a></li>
+      <li><a href="https://github.com/doohinkus/spinal-synth">Source</a></li>
+    </ul>
+  </nav>
+</header>
+<main id="content" tabindex="-1">
   <h1>Make a record</h1>
   <p class="lede">A record is a tune, the band that plays it, and a cover. Type the text, build the <code>.spn</code> in this browser, then download it or send it straight to the FM-1.</p>
-  <nav class="topnav" aria-label="Spinal Synth pages">
-    <a href="../">Home</a>
-    <a href="index.html">The Bootleg Crate</a>
-    <a href="make.html">Make a record</a>
-    <a href="../manual/">Manual</a>
+  <nav class="topnav" aria-label="The Bootleg Crate pages">
+    <a href="index.html">The crate</a>
+    <a href="make.html" aria-current="page">Make a record</a>
   </nav>
 
   <div class="status" id="statusBox">
@@ -86,10 +106,12 @@
     <progress id="bar" max="100" value="0" hidden aria-label="Send progress"></progress>
   </section>
 
-  <footer>
-    <p>Spinal Synth · The Bootleg Crate · <a href="index.html">see the crate</a> · <a href="../manual/">the manual</a></p>
-  </footer>
 </main>
+<footer class="site-foot">
+  <p>M-VAVE and FM-1 are trademarks of their owners. Spinal Synth is not affiliated with M-VAVE.</p>
+</footer>
+</div>
+<script src="../site.js" defer></script>
 <script type="module" src="make.js"></script>
 </body>
 </html>

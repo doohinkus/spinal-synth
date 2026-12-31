@@ -2,6 +2,17 @@
 #   spinal-synth/build/host/spinal-synth_host spinal-synth/tests/basic.txt spinal-synth/build/host
 # R8 slice 2's crate section needs the .spn fixtures under build/records/ (see the end of this
 # file, or spinal-synth/docs/plan-drafts/R8-2-CRATE.md's "Fixtures").
+# R8 slice 5: a fresh unit boots with the factory bootleg pack in the crate (five records, slots 0..4,
+# pack.h). The R1-R6 sections below were written for a crate with nothing in it, so this file starts
+# by wiping it; the factory pack's own test is pack.txt, run by pack_check.py.
+expect crate_live 5
+expect crate_buried 0
+expect crate_cur -1
+crate wipe
+expect crate_live 0
+expect crate_buried 0
+expect mute 0                  # the palm mute (FX) and the pinch (ARP) are live switches: power-on starts clean
+expect pinch 0
 wait 400
 expect splash 1
 shot splash.png
@@ -375,8 +386,9 @@ wait 60
 said SHAPE SINE
 # UI slice A: SEQ goes where its label points — the sequencer's screen, page 7 — and the knob
 # it left behind is the screen dial now: nine stops since R8 slice 2 (THE CRATE is page 8, GRAVEYARD
-# page 9), wrapping. SETTINGS is a stop too, but ALGO never edits its rows: clockwise leaves it
-# for AMP STACK, counter-clockwise for GRAVEYARD.
+# page 9), one ring either way. (2026-12-28 made SETTINGS exit clockwise to AMP STACK and
+# counter-clockwise to GRAVEYARD, which split the dial in two loops and hid pages 7-9 from a forward
+# scroll; fixed 2026-12-30.) ALGO never edits SETTINGS's rows: K1-K4 do.
 tap SEQ
 wait 40
 expect page 7
@@ -392,24 +404,31 @@ said PAGE GRAVEYARD
 spin ALGO 1
 wait 40
 expect page 1
-spin ALGO -1
+said PAGE AMP STACK
+spin ALGO 1
 wait 40
-expect page 9
-spin ALGO -1
+expect page 2
+spin ALGO 1
 wait 40
-expect page 8
-spin ALGO -1
+expect page 3
+spin ALGO 1
 wait 40
-expect page 7
-spin ALGO -1
+expect page 4
+spin ALGO 1
+wait 40
+expect page 5
+spin ALGO 1
 wait 40
 expect page 6
 said PAGE SETTINGS
 spin ALGO 1
 wait 40
+expect page 7
+said PAGE THE RIFF
+# backwards from page 1: GRAVEYARD, THE CRATE, THE RIFF, SETTINGS, and on to AMP STACK again
+tap HOME
+wait 40
 expect page 1
-said PAGE AMP STACK
-expect glove 0
 spin ALGO -1
 wait 40
 expect page 9
@@ -417,12 +436,30 @@ said PAGE GRAVEYARD
 spin ALGO -1
 wait 40
 expect page 8
+said PAGE THE CRATE
 spin ALGO -1
 wait 40
 expect page 7
 spin ALGO -1
 wait 40
 expect page 6
+said PAGE SETTINGS
+spin ALGO -1
+wait 40
+expect page 5
+spin ALGO -1
+wait 40
+expect page 4
+spin ALGO -1
+wait 40
+expect page 3
+spin ALGO -1
+wait 40
+expect page 2
+spin ALGO -1
+wait 40
+expect page 1
+expect glove 0
 spin ALGO -1
 wait 40
 expect page 9
@@ -763,6 +800,31 @@ wait 40
 midi 80 4F 00
 wait 200
 expect riff_step0 257
+# the live palm choke is the grid's m choke (a fifth of a step: 37 ms at 80 bpm), not a fixed
+# 90 ms: after 80 ms the live note has already let go (the UI frame and the strike's own moment
+# add up to at most 64 ms; a 90 ms gate would still be holding)
+seq stop
+wait 150
+key 20 down 100
+wait 80
+expect note -1
+key 20 up
+wait 150
+# ... and a palm-muted note never writes a tie: the strike lands ~20 ms before the step edge, inside
+# the choke, so the tie watcher runs while the key is still held; the grid gets m on step 0 and
+# nothing on step 1 (MIDI note 67 = 0x80|67, R_MUTE only: 195 | 1 << 8 = 451)
+rec clear
+seq start
+wait 165
+midi 90 43 64
+wait 100
+midi 80 43 00
+wait 200
+riff_now
+expect riff_step0 451
+expect riff_step1 0
+seq stop
+wait 150
 tap FX
 wait 30
 # a power-chord key records its root with the + flag (the fifth comes back on playback) and,
@@ -1460,7 +1522,7 @@ wait 120
 expect look 1
 spin ALGO 1
 wait 120
-expect page 1
+expect page 7
 expect look 0
 tap HOME
 wait 40
@@ -1526,33 +1588,34 @@ spin K1 -1
 wait 60
 expect tempo 155
 # GLO's page is a dial stop like any other now: ALGO never edits its rows. Clockwise leaves it
-# for AMP STACK, counter-clockwise for GRAVEYARD; SEQ still reaches the sequencer from here.
+# for THE RIFF (page 7), counter-clockwise for RIFF & FX (page 5); SEQ still reaches the
+# sequencer from here.
 tap GLO
 wait 60
 expect page 6
 spin ALGO 1
 wait 40
-expect page 1
-said PAGE AMP STACK
+expect page 7
+said PAGE THE RIFF
 expect glove 0
 tap GLO
 wait 60
 expect page 6
 spin ALGO -1
 wait 40
-expect page 9
-said PAGE GRAVEYARD
+expect page 5
+said PAGE RIFF & FX
 tap SEQ
 wait 60
 expect page 7
-# the dial stops on SETTINGS on the way down (−1 from the sequencer lands there), and the next
-# turn leaves it again; HOME still gets out too
+# the dial stops on SETTINGS on the way down (−1 from the sequencer lands there), and turns
+# through it both ways; HOME still gets out too
 spin ALGO -1
 wait 40
 expect page 6
 spin ALGO 1
 wait 40
-expect page 1
+expect page 7
 expect glove 0
 tap SEQ
 wait 60
@@ -1561,7 +1624,7 @@ wait 40
 expect page 6
 spin ALGO -1
 wait 40
-expect page 9
+expect page 5
 tap HOME
 wait 40
 expect page 1
@@ -2016,6 +2079,9 @@ panic
 seq stop
 tap HOME
 wait 40
+# (the oldrec reset above brought the defaults back, so the boot wrote the factory pack; this section
+# starts from an empty crate: the factory pack has its own test, pack.txt / pack_check.py)
+crate wipe
 expect crate_live 0
 expect crate_buried 0
 expect crate_cur -1
@@ -2279,3 +2345,17 @@ said GRAVEYARD EMPTY
 sysex F0 7D 26 0D 0A 00 F7
 expect_sysex F0 7D 26 0D 0A 00 20 00 10 00 00 10 68 01 40 00 F7
 sysex_out
+# the palm mute (FX) and the pinch (ARP) are live switches: SAVE stores the record, but power-on
+# starts clean, so a session that ended with FX lit cannot leave every later note muted
+tap FX
+wait 40
+expect mute 1
+tap ARP
+wait 40
+expect pinch 1
+tap SAVE
+wait 30
+reboot
+wait 600
+expect mute 0
+expect pinch 0
