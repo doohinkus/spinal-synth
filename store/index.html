@@ -1,0 +1,107 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0
+     R8 slice 4: The Bootleg Crate record store (spinal-synth/docs/RECORDS.md, "The pages").
+     Talks to the FM-1's crate over Web MIDI (SysEx), with the protocol in crate.js and the .spn
+     records in spn.js. tools/make_site.py copies web/store/ into the site as store/; the page
+     reads the site's theme.css, site.js, fonts/ and img/ from the site root (../). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="text-scale" content="scale">
+<title>The Bootleg Crate · Spinal Synth</title>
+<meta name="description" content="Put records on your FM-1's Bootleg Crate, see their sleeves, take them off, or clear the graveyard.">
+<link rel="icon" href="../img/favicon.png" type="image/png">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../theme.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="sheet">
+<header class="site-top">
+  <a class="logo" href="../">
+    <img src="../img/wordmark.png" alt="Spinal Synth" width="149" height="75">
+    <img src="../img/stones.png" alt="" width="179" height="101">
+  </a>
+  <nav aria-label="Site">
+    <button class="menu-button" type="button" popovertarget="site-menu" popovertargetaction="toggle" aria-controls="site-menu">Menu</button>
+    <ul id="site-menu" class="site-menu" popover="auto">
+      <li><a href="../emu/">Demo</a></li>
+      <li><a href="../install/">Install</a></li>
+      <li><a href="../manual/">Manual</a></li>
+      <li><a href="../store/" aria-current="page">Bootleg Crate</a></li>
+      <li><a href="https://github.com/doohinkus/spinal-synth">Source</a></li>
+    </ul>
+  </nav>
+</header>
+<main id="content" tabindex="-1">
+  <h1>The Bootleg Crate</h1>
+  <p class="lede">Your FM-1's records, one sleeve at a time. Connect the FM-1 by USB, then put records on, take them off, or clear the graveyard.</p>
+  <nav class="topnav" aria-label="The Bootleg Crate pages">
+    <a href="index.html" aria-current="page">The crate</a>
+    <a href="make.html">Make a record</a>
+  </nav>
+
+  <div class="status" id="statusBox">
+    <p id="status" role="status">Plug the FM-1 into this computer with a USB data cable, then press Connect.</p>
+    <p id="alert" role="alert"></p>
+  </div>
+
+  <section class="card" aria-labelledby="connecth">
+    <h2 id="connecth">Connect</h2>
+    <p class="small">This page uses Web MIDI, so use Chrome or Edge and allow MIDI access when the browser asks. The FM-1 keeps playing while you browse its crate.</p>
+    <div class="row">
+      <button id="connect" class="primary" type="button">Connect to FM-1</button>
+    </div>
+    <div id="portpick" hidden>
+      <p class="small">Is the FM-1 under another name? A computer can show an FM-1's port under another device's name.</p>
+      <ul id="portlist" class="ports"></ul>
+      <p id="pickstatus" class="small" role="status"></p>
+    </div>
+  </section>
+
+  <section id="crate" hidden aria-labelledby="crateh">
+    <h2 id="crateh">The crate</h2>
+    <p id="info" class="lede"></p>
+
+    <section class="card" aria-labelledby="puth">
+      <h2 id="puth">Put a record on</h2>
+      <p class="small">Choose a <code>.spn</code> record, or a track text file (<code>NAME</code>/<code>STEPS</code> and the rest). A record goes into the first empty slot. To replace one, take it off and clear the graveyard first.</p>
+      <div class="row">
+        <label class="pick">Choose a record&hellip;<input type="file" id="file" accept=".spn,.txt,text/plain"></label>
+        <button id="put" class="primary" type="button" disabled>Put on FM-1</button>
+      </div>
+      <p id="fileInfo" class="small" hidden></p>
+      <progress id="bar" max="100" value="0" hidden aria-label="Upload progress"></progress>
+    </section>
+
+    <section class="card" aria-labelledby="graveh" id="gravebox" hidden>
+      <h2 id="graveh">The graveyard</h2>
+      <p class="small" id="graveInfo"></p>
+      <div class="row">
+        <button id="clear" class="quiet" type="button">Clear graveyard&hellip;</button>
+      </div>
+      <div id="clearask" hidden>
+        <p>This erases the buried records for good and frees their slots.</p>
+        <div class="row">
+          <button id="clearyes" class="primary" type="button">Erase buried records</button>
+          <button id="clearno" class="quiet" type="button">Cancel</button>
+        </div>
+      </div>
+    </section>
+
+    <h2>Sleeves</h2>
+    <p id="empty" class="small" hidden>The crate is empty. Put a record on, or make one first.</p>
+    <div id="sleeves" class="sleeves"></div>
+  </section>
+</main>
+<footer class="site-foot">
+  <p>M-VAVE and FM-1 are trademarks of their owners. Spinal Synth is not affiliated with M-VAVE.</p>
+</footer>
+</div>
+<script src="../site.js" defer></script>
+<script type="module" src="store.js"></script>
+</body>
+</html>

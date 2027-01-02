@@ -1,0 +1,117 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0
+     R8 slice 4: the Bootleg Crate record maker (spinal-synth/docs/RECORDS.md, "The pages").
+     Type a record's text source, seed STEPS from a beat, pick a cover, build the .spn in the
+     browser (spn.js mirrors tools/track.py), download it or send it to the FM-1 (crate.js mirrors
+     tools/crate.py). tools/make_site.py copies web/store/ into the site as store/. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="text-scale" content="scale">
+<title>Make a record · Spinal Synth</title>
+<meta name="description" content="Make a Bootleg Crate record for your FM-1 in the browser: type the text, start from a beat, add a cover, download or send it over USB.">
+<link rel="icon" href="../img/favicon.png" type="image/png">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../theme.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="sheet">
+<header class="site-top">
+  <a class="logo" href="../">
+    <img src="../img/wordmark.png" alt="Spinal Synth" width="149" height="75">
+    <img src="../img/stones.png" alt="" width="179" height="101">
+  </a>
+  <nav aria-label="Site">
+    <button class="menu-button" type="button" popovertarget="site-menu" popovertargetaction="toggle" aria-controls="site-menu">Menu</button>
+    <ul id="site-menu" class="site-menu" popover="auto">
+      <li><a href="../emu/">Demo</a></li>
+      <li><a href="../install/">Install</a></li>
+      <li><a href="../manual/">Manual</a></li>
+      <li><a href="../store/" aria-current="page">Bootleg Crate</a></li>
+      <li><a href="https://github.com/doohinkus/spinal-synth">Source</a></li>
+    </ul>
+  </nav>
+</header>
+<main id="content" tabindex="-1">
+  <h1>Make a record</h1>
+  <p class="lede">A record is a tune, the band that plays it, and a cover. Type the text, build the <code>.spn</code> in this browser, then download it or send it straight to the FM-1.</p>
+  <nav class="topnav" aria-label="The Bootleg Crate pages">
+    <a href="index.html">The crate</a>
+    <a href="make.html" aria-current="page">Make a record</a>
+  </nav>
+
+  <div class="status" id="statusBox">
+    <p id="status" role="status">Type the record's text and press Make record.</p>
+    <p id="alert" role="alert"></p>
+  </div>
+
+  <section class="card" aria-labelledby="beath">
+    <h2 id="beath">Start from a beat</h2>
+    <p class="small">Seeds the <code>STEPS</code> line (and the <code>DRUMS</code> line) from the FM-1's own drum patterns — the kick lane of <code>DRUM_L</code> in <code>app.c</code>, one step per bit.</p>
+    <div class="beats" id="beats">
+      <button type="button" class="quiet" data-beat="GALLOP">GALLOP</button>
+      <button type="button" class="quiet" data-beat="D-BEAT">D-BEAT</button>
+      <button type="button" class="quiet" data-beat="PUNK">PUNK</button>
+      <button type="button" class="quiet" data-beat="BOOM">BOOM</button>
+      <button type="button" class="quiet" data-beat="HALF">HALF</button>
+    </div>
+    <div class="row">
+      <button type="button" class="quiet" id="reset">Reset the text</button>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="texth">
+    <h2 id="texth">The record text</h2>
+    <p class="small">The same text source as <code>spinal-synth/tracks/NN-name.txt</code>: <code>NAME</code> and <code>STEPS</code> are required; every other line starts at the firmware's own defaults. <code>STEPS</code> is sixty-four tokens, one per step.</p>
+    <textarea id="text" spellcheck="false" aria-label="Record text source"></textarea>
+  </section>
+
+  <section class="card" aria-labelledby="coverh">
+    <h2 id="coverh">Cover (optional)</h2>
+    <p class="small">Black-and-white art up to 240×240. Light pixels (brighter than mid-grey) become ink, matching the FM-1's 1-bit sleeves. A 96×96 cover makes a 4 KB filler record; 240×140 makes an 8 KB sleeve.</p>
+    <div class="row">
+      <label class="pick">Choose a cover image&hellip;<input type="file" id="cover" accept="image/*"></label>
+      <button id="clearcover" class="quiet" type="button" hidden>Remove cover</button>
+    </div>
+    <p id="coverInfo" class="small">No cover.</p>
+    <div class="preview">
+      <div class="coverbox" id="previewbox"><span class="nocover">NO COVER</span></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="buildh">
+    <h2 id="buildh">Build it</h2>
+    <div class="row">
+      <button id="build" class="primary" type="button">Make record</button>
+      <button id="download" class="quiet" type="button" disabled>Download .spn</button>
+    </div>
+    <p id="buildInfo" class="small" hidden></p>
+  </section>
+
+  <section class="card" aria-labelledby="sendh">
+    <h2 id="sendh">Put it on the FM-1</h2>
+    <p class="small">Connect the FM-1 by USB and press Send. Chrome or Edge will ask once to allow MIDI. The record goes into the first empty slot of the crate.</p>
+    <div class="row">
+      <button id="send" class="primary" type="button" disabled>Send to FM-1</button>
+    </div>
+    <div id="portpick" hidden>
+      <p class="small">Is the FM-1 under another name? A computer can show an FM-1's port under another device's name.</p>
+      <ul id="portlist" class="ports"></ul>
+      <p id="pickstatus" class="small" role="status"></p>
+    </div>
+    <progress id="bar" max="100" value="0" hidden aria-label="Send progress"></progress>
+  </section>
+
+</main>
+<footer class="site-foot">
+  <p>M-VAVE and FM-1 are trademarks of their owners. Spinal Synth is not affiliated with M-VAVE.</p>
+</footer>
+</div>
+<script src="../site.js" defer></script>
+<script type="module" src="make.js"></script>
+</body>
+</html>
