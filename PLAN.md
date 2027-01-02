@@ -3,6 +3,39 @@
 Custom firmware for the M-VAVE FM-1: a heavy-metal / synth-metal riff machine that goes to 11.
 Phase 0 is done (clean fm1-base fork, template renamed and building). Everything below is app-level work in `spinal-synth/`.
 
+## Release 1.3 (2027-01-01)
+
+- Release 1.3 ships what the unit has run since `9C82E41E` — the factory bootleg pack (R8 slice 5),
+  the ALGO dial as one ring of nine again, the recorder's palm mute and live switches — together
+  with the site's one look and the 2026-12-31 supply-chain updates (Node 24.24.0, the build image's
+  newer digest, Pillow accepted, the two action SHAs pinned).
+- Manual release card updated (`spinal-synth/docs/MANUAL.md`: `spinal-synth-1.3.fwsc`, Spinal Synth
+  1.3, identity `FM-1_57010300`, package 616816 B, image 340208 B, 81540 B of 98304 B RAM) in commit
+  `b237f29` "release 1.3: manual card"; tagged `v1.3` and pushed to `origin` with `main`.
+- The tag-triggered **Build and attest firmware** workflow (run `53257026573`): prepare ✓, firmware /
+  build ✓ (6m33s), verify ✓. Release "Spinal Synth 1.3" is public with assets
+  `spinal-synth-1.3.fwsc` (616816 B, sha256 `58337cf7…`), `spinal-synth-1.3-app.bin` (340208 B),
+  `spinal-synth-1.3.rfm1` (325927 B), `firmware.json` and `SHA256SUMS`; the attested build is
+  `758B0785`.
+- Local release build (`tools/build.py spinal-synth --release 1.3`): build `758B0785`, identity
+  `FM-1_57010300`, image **340208 B**, `.ram_text` 16552 B of 32768, `.data+.bss` 81540 B of 98304,
+  pool 294840 B of 344064, package **616816 B**; release web build (`--web --release 1.3`) **184669 B**
+  wasm. The local package is not byte-identical to the attested one (same size and build number; the
+  attested release asset is the one shipped, sha256 `58337cf7…`).
+- Site republished with the attested package: `tools/publish_site.sh spinal-synth 1.3 <release
+  asset>` → gh-pages commit `4ad4190` ("Site for spinal-synth 1.3 (from b237f29)"). The live site
+  serves 1.3: 35 HTML/CSS/JS/firmware files all 200, and
+  `firmware/spinal-synth-1.3.fwsc` is byte-identical to the release asset (sha256 `58337cf7…`).
+- Verified before the tag: host `basic.txt` 796 ok lines, 0 FAIL, exit 0; `companion.txt` exit 0;
+  `pack_check.py` 24 checks; `lfo_shapes_check.py` 6170 checks; `track_test.py` 240 checks;
+  `riff_test` 66 checks; `crate_test` 99 checks; `crate_tool_test.py` pass; `crate_flash_check.py`
+  on `crate.bin` and `crate-same.bin` pass; `store_test.mjs` 136 checks; `screens.txt` exit 0 with no
+  tracked shot changed.
+- Workflows on the tag push: host tests ✓ (main and tag), Build and attest firmware ✓, **supply chain
+  failed** on a new build-image finding, `DEBIAN-CVE-2026-159686` (gcc-14 14.2.0-19, published
+  2026-12-25, no fixed version in Debian yet), which is not yet in `tools/osv-build-image.toml`.
+- The hand's panel pass on 1.3 is pending.
+
 ## Supply chain: Node 24.24.0, the build image's newer digest, Pillow accepted (2026-12-31)
 
 - The **supply chain** workflow failed on the push of `89d7ff8` (run 52933802705, job 163882835791):
