@@ -129,3 +129,8 @@ reason = "openssl (GOST key exchange: a renegotiation can skip CertificateVerify
 id = "DEBIAN-CVE-2026-72896"
 ignoreUntil = 2027-01-15
 reason = "openssl (CCM key installed before the IV length, tag length or L value: nonces silently truncated) in the distroless build image: no fix in any Debian release yet (published 2026-12-29); the compiler uses no TLS, QUIC or CMS; offline, unprivileged compile-only container"
+
+[[IgnoredVulns]]
+id = "DEBIAN-CVE-2026-159686"
+ignoreUntil = 2027-01-15
+reason = "gcc-14 (CMSE Armv8-M codegen) in the distroless build image: no fix in any Debian release yet (published 2026-12-25); the image has only gcc-14's runtime libraries, is linux/amd64, offline and compile-only"
