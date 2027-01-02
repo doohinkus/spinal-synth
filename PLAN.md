@@ -31,9 +31,14 @@ Phase 0 is done (clean fm1-base fork, template renamed and building). Everything
   `riff_test` 66 checks; `crate_test` 99 checks; `crate_tool_test.py` pass; `crate_flash_check.py`
   on `crate.bin` and `crate-same.bin` pass; `store_test.mjs` 136 checks; `screens.txt` exit 0 with no
   tracked shot changed.
-- Workflows on the tag push: host tests ✓ (main and tag), Build and attest firmware ✓, **supply chain
-  failed** on a new build-image finding, `DEBIAN-CVE-2026-159686` (gcc-14 14.2.0-19, published
-  2026-12-25, no fixed version in Debian yet), which is not yet in `tools/osv-build-image.toml`.
+- Workflows on the tag push: host tests ✓ (main and tag), Build and attest firmware ✓; the supply
+  chain run failed on a new build-image finding, `DEBIAN-CVE-2026-159686` (gcc-14 14.2.0-19,
+  published 2026-12-25, no fixed version in any Debian release and the distroless tag's digest
+  unchanged). Fixed the same day in `55cbb23`: accepted in `tools/osv-build-image.toml` with a reason
+  and the same 2027-01-15 expiry (the image holds gcc-14's runtime libraries, not the compiler, and is
+  linux/amd64, offline, compile-only). Local and CI `tools/osv_scan.sh python node build-image espeak`
+  → `osv_scan: clean`; supply chain run `53259230584` ✓ (the 25 build-image entries and the Pillow
+  entry in `tools/osv-python.toml` expire 2027-01-15 and must be re-checked before then).
 - The hand's panel pass on 1.3 is pending.
 
 ## Supply chain: Node 24.24.0, the build image's newer digest, Pillow accepted (2026-12-31)
